@@ -1,0 +1,150 @@
+{
+  "schema_version": "auxos.task.v1",
+  "cases": [
+    {
+      "file": "ambiguous_target_duplicate_binding.json",
+      "command": "validate",
+      "expected_error": "AmbiguousTarget"
+    },
+    {
+      "file": "ambiguous_target_empty.json",
+      "command": "validate",
+      "expected_error": "AmbiguousTarget"
+    },
+    {
+      "file": "ambiguous_target_unresolved_alias.json",
+      "command": "validate",
+      "expected_error": "AmbiguousTarget"
+    },
+    {
+      "file": "ambiguous_target_unresolved_resolution.json",
+      "command": "validate",
+      "expected_error": "AmbiguousTarget"
+    },
+    {
+      "file": "ambiguous_target_wildcard.json",
+      "command": "validate",
+      "expected_error": "AmbiguousTarget"
+    },
+    {
+      "file": "direct_two_node_cycle.json",
+      "command": "validate",
+      "expected_error": "UnboundedCycle"
+    },
+    {
+      "file": "duplicate_json_key.json",
+      "command": "validate",
+      "expected_error": "InvalidSchema"
+    },
+    {
+      "file": "evidence_unredacted_secret.json",
+      "command": "validate",
+      "expected_error": "InvalidSchema"
+    },
+    {
+      "file": "external_dispatch_unapproved.json",
+      "command": "validate",
+      "expected_error": "InsufficientAuthority"
+    },
+    {
+      "file": "float_budget_value.json",
+      "command": "validate",
+      "expected_error": "InvalidSchema"
+    },
+    {
+      "file": "indirect_three_node_cycle.json",
+      "command": "validate",
+      "expected_error": "UnboundedCycle"
+    },
+    {
+      "file": "invalid_budget_exceeds_delegation_depth.json",
+      "command": "validate",
+      "expected_error": "BudgetExceeded"
+    },
+    {
+      "file": "invalid_budget_loop_exceeds_task.json",
+      "command": "validate",
+      "expected_error": "BudgetExceeded"
+    },
+    {
+      "file": "invalid_budget_zero_cpu.json",
+      "command": "validate",
+      "expected_error": "InvalidSchema"
+    },
+    {
+      "file": "stale_approval_destination.json",
+      "command": "verify-approval",
+      "expected_error": "StaleApproval"
+    },
+    {
+      "file": "stale_approval_expired.json",
+      "command": "verify-approval",
+      "expected_error": "StaleApproval"
+    },
+    {
+      "file": "stale_approval_input_version.json",
+      "command": "verify-approval",
+      "expected_error": "StaleApproval"
+    },
+    {
+      "file": "stale_approval_payload_digest.json",
+      "command": "verify-approval",
+      "expected_error": "StaleApproval"
+    },
+    {
+      "file": "stale_approval_plan_digest.json",
+      "command": "verify-approval",
+      "expected_error": "StaleApproval"
+    },
+    {
+      "file": "stale_approval_policy_version.json",
+      "command": "verify-approval",
+      "expected_error": "StaleApproval"
+    },
+    {
+      "file": "supervised_loop_cycle_in_body.json",
+      "command": "validate",
+      "expected_error": "UnboundedCycle"
+    },
+    {
+      "file": "supervised_loop_exceeds_max_bound.json",
+      "command": "validate",
+      "expected_error": "UnboundedCycle"
+    },
+    {
+      "file": "supervised_loop_missing_budget.json",
+      "command": "validate",
+      "expected_error": "UnboundedCycle"
+    },
+    {
+      "file": "supervised_loop_missing_stop_condition.json",
+      "command": "validate",
+      "expected_error": "UnboundedCycle"
+    },
+    {
+      "file": "supervised_loop_zero_bound.json",
+      "command": "validate",
+      "expected_error": "UnboundedCycle"
+    },
+    {
+      "file": "tampered_task_id.json",
+      "command": "validate",
+      "expected_error": "InvalidSchema"
+    },
+    {
+      "file": "unknown_required_field.json",
+      "command": "validate",
+      "expected_error": "UnknownRequiredField"
+    },
+    {
+      "file": "unknown_schema_field.json",
+      "command": "validate",
+      "expected_error": "UnknownRequiredField"
+    },
+    {
+      "file": "unsupported_schema_version.json",
+      "command": "validate",
+      "expected_error": "InvalidSchema"
+    }
+  ]
+}

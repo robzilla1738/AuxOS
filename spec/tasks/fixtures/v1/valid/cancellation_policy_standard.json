@@ -1,0 +1,12 @@
+{
+  "schema_version": "auxos.task.v1",
+  "kind": "cancellation_policy",
+  "drain_mode": "drain_inflight",
+  "grace_window_ms": 5000,
+  "compensation_task_ref": "task_template:compensate_publish_v1",
+  "triggers": [
+    "user_stop",
+    "grant_revoked",
+    "deadline_exceeded"
+  ]
+}

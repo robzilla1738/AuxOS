@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://auxos.local/spec/tasks/v1/budget.schema.json",
+  "title": "AuxOS Budget (v1)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "kind",
+    "cpu_ms",
+    "memory_bytes",
+    "storage_bytes",
+    "device_units",
+    "external_calls",
+    "max_delegation_depth"
+  ],
+  "properties": {
+    "schema_version": { "const": "auxos.task.v1" },
+    "kind": { "const": "budget" },
+    "must_understand": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "maxItems": 0
+    },
+    "cpu_ms": { "type": "integer", "minimum": 1, "maximum": 86400000 },
+    "memory_bytes": { "type": "integer", "minimum": 1, "maximum": 1099511627776 },
+    "storage_bytes": { "type": "integer", "minimum": 0, "maximum": 1099511627776 },
+    "device_units": { "type": "integer", "minimum": 0, "maximum": 1000000000 },
+    "external_calls": { "type": "integer", "minimum": 0, "maximum": 10000 },
+    "max_delegation_depth": { "type": "integer", "minimum": 0, "maximum": 8 }
+  }
+}

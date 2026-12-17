@@ -1,0 +1,152 @@
+{
+  "purpose": "Synthesize meeting notes — résumé & café draft on private branch",
+  "schema_version": "auxos.task.v1",
+  "kind": "task_contract",
+  "session_id": "sess-2026-12-17-basic",
+  "principal": "user:robert",
+  "created_epoch_ms": 1797546000000,
+  "pinned_inputs": [
+    {
+      "resolution": "explicit",
+      "origin": "user.local_file",
+      "sensitivity": "workspace",
+      "allowed_readers": [
+        "user:robert",
+        "agent:notes-drafter"
+      ],
+      "content_digest": "5bbb2bac38ba8f22f8fd6d2bc969730fd859fc3e077cd94794484a84d9b8b5e3",
+      "object_id": "",
+      "binding_name": "q4_notes"
+    },
+    {
+      "resolution": "picker_resolved",
+      "origin": "user.picker_selection",
+      "sensitivity": "private",
+      "allowed_readers": [
+        "user:robert"
+      ],
+      "content_digest": "2414ac1b83e77d6ed22c1c69adb20904acbcd880adae327e3ea04c3b98eafe4c",
+      "object_id": "obj://workspace/main/docs/style-guide.md",
+      "binding_name": "style_guide"
+    }
+  ],
+  "plan": {
+    "supervised_loops": [],
+    "nodes": [
+      {
+        "depends_on": [],
+        "cancellation_rule": {
+          "drain_mode": "drain_inflight",
+          "grace_window_ms": 5000,
+          "compensation_task_ref": null,
+          "triggers": [
+            "user_stop",
+            "grant_revoked",
+            "deadline_exceeded"
+          ]
+        },
+        "max_spend": {
+          "max_delegation_depth": 2,
+          "external_calls": 0,
+          "device_units": 500,
+          "storage_bytes": 67108864,
+          "memory_bytes": 268435456,
+          "cpu_ms": 4000
+        },
+        "deadline_ms": 10000,
+        "side_effects": [
+          {
+            "kind": "pure"
+          }
+        ],
+        "outputs": [
+          {
+            "sensitivity": "private",
+            "value_type": "auxos.doc.markdown.v1",
+            "name": "outline"
+          }
+        ],
+        "inputs": [
+          {
+            "source": "pinned:q4_notes",
+            "value_type": "auxos.doc.markdown.v1",
+            "name": "notes"
+          },
+          {
+            "source": "pinned:style_guide",
+            "value_type": "auxos.doc.markdown.v1",
+            "name": "style"
+          }
+        ],
+        "operation": "notes.extract_outline",
+        "node_id": "extract_outline"
+      },
+      {
+        "depends_on": [
+          "extract_outline"
+        ],
+        "cancellation_rule": {
+          "drain_mode": "drain_inflight",
+          "grace_window_ms": 5000,
+          "compensation_task_ref": null,
+          "triggers": [
+            "user_stop",
+            "grant_revoked",
+            "deadline_exceeded"
+          ]
+        },
+        "max_spend": {
+          "max_delegation_depth": 2,
+          "external_calls": 0,
+          "device_units": 500,
+          "storage_bytes": 67108864,
+          "memory_bytes": 268435456,
+          "cpu_ms": 4000
+        },
+        "deadline_ms": 10000,
+        "side_effects": [
+          {
+            "target_object_id": "obj://workspace/drafts/q4-summary.md",
+            "branch_id": "branch:attempt-alpha-01",
+            "kind": "local_branch_write"
+          }
+        ],
+        "outputs": [
+          {
+            "sensitivity": "private",
+            "value_type": "auxos.branch.diff.v1",
+            "name": "draft_diff"
+          }
+        ],
+        "inputs": [
+          {
+            "source": "node:extract_outline.outline",
+            "value_type": "auxos.doc.markdown.v1",
+            "name": "outline"
+          }
+        ],
+        "operation": "branch.write_markdown",
+        "node_id": "write_draft"
+      }
+    ]
+  },
+  "budget": {
+    "max_delegation_depth": 2,
+    "external_calls": 0,
+    "device_units": 500,
+    "storage_bytes": 67108864,
+    "memory_bytes": 268435456,
+    "cpu_ms": 10000
+  },
+  "cancellation": {
+    "drain_mode": "drain_inflight",
+    "grace_window_ms": 5000,
+    "compensation_task_ref": null,
+    "triggers": [
+      "user_stop",
+      "grant_revoked",
+      "deadline_exceeded"
+    ]
+  },
+  "task_id": "91725c4be4c95c1623f085fcdfe3e1cedb86ffde05187940a6bf3c3749bf741c"
+}

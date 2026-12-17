@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://auxos.local/spec/tasks/v1/error_record.schema.json",
+  "title": "AuxOS ErrorRecord (v1)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "kind",
+    "code",
+    "message",
+    "field_path",
+    "task_id",
+    "node_id",
+    "retryable",
+    "recorded_epoch_ms"
+  ],
+  "properties": {
+    "schema_version": { "const": "auxos.task.v1" },
+    "kind": { "const": "error_record" },
+    "must_understand": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "maxItems": 0
+    },
+    "code": {
+      "enum": [
+        "InvalidSchema",
+        "AmbiguousTarget",
+        "UnknownRequiredField",
+        "UnboundedCycle",
+        "InsufficientAuthority",
+        "StaleApproval",
+        "BudgetExceeded",
+        "OutcomeUnknown",
+        "Cancelled"
+      ]
+    },
+    "message": { "type": "string", "minLength": 1 },
+    "field_path": { "type": ["string", "null"] },
+    "task_id": { "type": ["string", "null"], "pattern": "^[0-9a-f]{64}$" },
+    "node_id": { "type": ["string", "null"], "minLength": 1 },
+    "retryable": { "type": "boolean" },
+    "recorded_epoch_ms": { "type": "integer", "minimum": 0, "maximum": 9223372036854775807 }
+  }
+}

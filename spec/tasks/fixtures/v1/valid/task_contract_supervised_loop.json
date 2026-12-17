@@ -1,0 +1,249 @@
+{
+  "schema_version": "auxos.task.v1",
+  "kind": "task_contract",
+  "principal": "user:robert",
+  "session_id": "sess-2026-12-17-loop",
+  "purpose": "Iteratively optimize startup latency on an isolated branch",
+  "created_epoch_ms": 1797546010000,
+  "pinned_inputs": [
+    {
+      "binding_name": "repo_snapshot",
+      "object_id": "obj://workspace/repos/auxos-bench",
+      "content_digest": "ec26aa63e7b7487440b923bb1ea1c62ff3e6925b5e816cff240c45831e97b836",
+      "allowed_readers": [
+        "user:robert",
+        "agent:optimizer-1"
+      ],
+      "sensitivity": "workspace",
+      "origin": "tool.git_snapshot",
+      "resolution": "explicit"
+    }
+  ],
+  "plan": {
+    "nodes": [
+      {
+        "node_id": "prepare_branch",
+        "operation": "branch.fork_snapshot",
+        "inputs": [
+          {
+            "name": "base",
+            "value_type": "auxos.repo.tree.v1",
+            "source": "pinned:repo_snapshot"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "branch_ref",
+            "value_type": "auxos.branch.ref.v1",
+            "sensitivity": "workspace"
+          }
+        ],
+        "side_effects": [
+          {
+            "kind": "local_branch_write",
+            "branch_id": "branch:perf-try-1",
+            "target_object_id": "obj://workspace/repos/auxos-bench"
+          }
+        ],
+        "deadline_ms": 5000,
+        "max_spend": {
+          "cpu_ms": 2000,
+          "memory_bytes": 134217728,
+          "storage_bytes": 8388608,
+          "device_units": 50,
+          "external_calls": 0,
+          "max_delegation_depth": 1
+        },
+        "cancellation_rule": {
+          "drain_mode": "drain_inflight",
+          "grace_window_ms": 5000,
+          "compensation_task_ref": null,
+          "triggers": [
+            "user_stop",
+            "grant_revoked",
+            "deadline_exceeded"
+          ]
+        },
+        "depends_on": []
+      },
+      {
+        "node_id": "collect_final_report",
+        "operation": "bench.summarize",
+        "inputs": [
+          {
+            "name": "metrics",
+            "value_type": "auxos.bench.metrics.v1",
+            "source": "node:run_benchmark.metrics"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "report",
+            "value_type": "auxos.doc.markdown.v1",
+            "sensitivity": "workspace"
+          }
+        ],
+        "side_effects": [
+          {
+            "kind": "pure"
+          }
+        ],
+        "deadline_ms": 5000,
+        "max_spend": {
+          "cpu_ms": 2000,
+          "memory_bytes": 134217728,
+          "storage_bytes": 8388608,
+          "device_units": 50,
+          "external_calls": 0,
+          "max_delegation_depth": 1
+        },
+        "cancellation_rule": {
+          "drain_mode": "drain_inflight",
+          "grace_window_ms": 5000,
+          "compensation_task_ref": null,
+          "triggers": [
+            "user_stop",
+            "grant_revoked",
+            "deadline_exceeded"
+          ]
+        },
+        "depends_on": [
+          "refine_patch_loop"
+        ]
+      }
+    ],
+    "supervised_loops": [
+      {
+        "loop_id": "refine_patch_loop",
+        "depends_on": [
+          "prepare_branch"
+        ],
+        "max_iterations": 4,
+        "stop_condition": {
+          "kind": "convergence_threshold",
+          "expression": "metrics.startup_ms <= 250 && metrics.tests_failed == 0",
+          "target_output": "run_benchmark.metrics"
+        },
+        "per_iteration_budget": {
+          "cpu_ms": 2000,
+          "memory_bytes": 134217728,
+          "storage_bytes": 8388608,
+          "device_units": 50,
+          "external_calls": 0,
+          "max_delegation_depth": 1
+        },
+        "body_nodes": [
+          {
+            "node_id": "propose_patch",
+            "operation": "patch.generate",
+            "inputs": [
+              {
+                "name": "branch",
+                "value_type": "auxos.branch.ref.v1",
+                "source": "node:prepare_branch.branch_ref"
+              }
+            ],
+            "outputs": [
+              {
+                "name": "candidate_diff",
+                "value_type": "auxos.patch.diff.v1",
+                "sensitivity": "workspace"
+              }
+            ],
+            "side_effects": [
+              {
+                "kind": "local_branch_write",
+                "branch_id": "branch:perf-try-1",
+                "target_object_id": "obj://workspace/repos/auxos-bench/src/init.rs"
+              }
+            ],
+            "deadline_ms": 3000,
+            "max_spend": {
+              "cpu_ms": 1000,
+              "memory_bytes": 67108864,
+              "storage_bytes": 4194304,
+              "device_units": 25,
+              "external_calls": 0,
+              "max_delegation_depth": 1
+            },
+            "cancellation_rule": {
+              "drain_mode": "drain_inflight",
+              "grace_window_ms": 5000,
+              "compensation_task_ref": null,
+              "triggers": [
+                "user_stop",
+                "grant_revoked",
+                "deadline_exceeded"
+              ]
+            },
+            "depends_on": []
+          },
+          {
+            "node_id": "run_benchmark",
+            "operation": "bench.execute",
+            "inputs": [
+              {
+                "name": "diff",
+                "value_type": "auxos.patch.diff.v1",
+                "source": "node:propose_patch.candidate_diff"
+              }
+            ],
+            "outputs": [
+              {
+                "name": "metrics",
+                "value_type": "auxos.bench.metrics.v1",
+                "sensitivity": "workspace"
+              }
+            ],
+            "side_effects": [
+              {
+                "kind": "pure"
+              }
+            ],
+            "deadline_ms": 3000,
+            "max_spend": {
+              "cpu_ms": 1000,
+              "memory_bytes": 67108864,
+              "storage_bytes": 4194304,
+              "device_units": 25,
+              "external_calls": 0,
+              "max_delegation_depth": 1
+            },
+            "cancellation_rule": {
+              "drain_mode": "drain_inflight",
+              "grace_window_ms": 5000,
+              "compensation_task_ref": null,
+              "triggers": [
+                "user_stop",
+                "grant_revoked",
+                "deadline_exceeded"
+              ]
+            },
+            "depends_on": [
+              "propose_patch"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "budget": {
+    "cpu_ms": 20000,
+    "memory_bytes": 268435456,
+    "storage_bytes": 67108864,
+    "device_units": 500,
+    "external_calls": 0,
+    "max_delegation_depth": 2
+  },
+  "cancellation": {
+    "triggers": [
+      "user_stop",
+      "budget_exceeded",
+      "grant_revoked"
+    ],
+    "grace_window_ms": 3000,
+    "drain_mode": "checkpoint_and_stop",
+    "compensation_task_ref": null
+  },
+  "task_id": "7a94dcb0dbecb1dc19c1c774b28b1acaa2da4555c43a0a72d3458eb33b7a60bc"
+}

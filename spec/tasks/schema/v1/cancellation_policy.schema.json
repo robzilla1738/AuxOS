@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://auxos.local/spec/tasks/v1/cancellation_policy.schema.json",
+  "title": "AuxOS CancellationPolicy (v1)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "kind",
+    "triggers",
+    "grace_window_ms",
+    "drain_mode",
+    "compensation_task_ref"
+  ],
+  "properties": {
+    "schema_version": { "const": "auxos.task.v1" },
+    "kind": { "const": "cancellation_policy" },
+    "must_understand": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "maxItems": 0
+    },
+    "triggers": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "user_stop",
+          "grant_revoked",
+          "deadline_exceeded",
+          "budget_exceeded",
+          "parent_cancelled",
+          "policy_changed"
+        ]
+      }
+    },
+    "grace_window_ms": { "type": "integer", "minimum": 0, "maximum": 300000 },
+    "drain_mode": {
+      "enum": ["immediate_abort", "drain_inflight", "checkpoint_and_stop"]
+    },
+    "compensation_task_ref": {
+      "type": ["string", "null"],
+      "minLength": 1
+    }
+  }
+}

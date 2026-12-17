@@ -1,0 +1,33 @@
+{
+  "schema_version": "auxos.task.v1",
+  "binding": {
+    "policy_version": "auxos.policy.2026-12-17.v1",
+    "expiry_epoch_ms": 1797549620000,
+    "pinned_input_versions": [
+      {
+        "content_digest": "2069493f7506d116e7ee533c83475ee6fcb8e9c18427f082392a32911497fced",
+        "object_id": "obj://workspace/releases/r0/manifest.json"
+      }
+    ],
+    "destination_identity": "https://releases.auxos.example/v1/artifacts",
+    "payload_digest": "2598c0cbc0096559037ecbef0da73b03d46eb1ded04310eb0cf1b1f7f720a5dd",
+    "canonical_plan_digest": "42ffa677525a004536ca441f6c4f69fb2c82eb5be7503016ef69c2c17b08982e",
+    "approver_principal": "user:robert",
+    "kind": "approval_binding",
+    "schema_version": "auxos.task.v1",
+    "approval_id": "74e579378b4611d1afe0fcdc1ee8ba1f31f8ff53c4ee691c063020faa6853172"
+  },
+  "context": {
+    "canonical_plan_digest": "42ffa677525a004536ca441f6c4f69fb2c82eb5be7503016ef69c2c17b08982e",
+    "payload_digest": "2598c0cbc0096559037ecbef0da73b03d46eb1ded04310eb0cf1b1f7f720a5dd",
+    "destination_identity": "https://releases.auxos.example/v1/artifacts",
+    "pinned_input_versions": [
+      {
+        "content_digest": "2069493f7506d116e7ee533c83475ee6fcb8e9c18427f082392a32911497fced",
+        "object_id": "obj://workspace/releases/r0/manifest.json"
+      }
+    ],
+    "current_epoch_ms": 1797549560000,
+    "policy_version": "auxos.policy.2026-12-18.v2"
+  }
+}

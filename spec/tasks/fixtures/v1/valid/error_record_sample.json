@@ -1,0 +1,11 @@
+{
+  "recorded_epoch_ms": 1797546055000,
+  "retryable": true,
+  "node_id": "dispatch_release",
+  "task_id": "edb3a533bc3919626730f3cf7d65d582b398830d619834b619e69a15e5aa690d",
+  "field_path": "plan.nodes[1].side_effects[0]",
+  "message": "provider reply lost after dispatch; reconcile via status query before retry",
+  "code": "OutcomeUnknown",
+  "kind": "error_record",
+  "schema_version": "auxos.task.v1"
+}

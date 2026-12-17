@@ -1,0 +1,10 @@
+{
+  "schema_version": "auxos.task.v1",
+  "kind": "budget",
+  "max_delegation_depth": 3,
+  "external_calls": 2,
+  "device_units": 500,
+  "storage_bytes": 67108864,
+  "memory_bytes": 268435456,
+  "cpu_ms": 30000
+}

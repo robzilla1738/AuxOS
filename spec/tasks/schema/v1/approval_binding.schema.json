@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://auxos.local/spec/tasks/v1/approval_binding.schema.json",
+  "title": "AuxOS ApprovalBinding (v1)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "kind",
+    "approval_id",
+    "approver_principal",
+    "canonical_plan_digest",
+    "payload_digest",
+    "destination_identity",
+    "pinned_input_versions",
+    "expiry_epoch_ms",
+    "policy_version"
+  ],
+  "properties": {
+    "schema_version": { "const": "auxos.task.v1" },
+    "kind": { "const": "approval_binding" },
+    "must_understand": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "maxItems": 0
+    },
+    "approval_id": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "approver_principal": { "type": "string", "minLength": 1 },
+    "canonical_plan_digest": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "payload_digest": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "destination_identity": { "type": "string", "minLength": 1 },
+    "pinned_input_versions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["object_id", "content_digest"],
+        "properties": {
+          "object_id": { "type": "string", "minLength": 1 },
+          "content_digest": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+        }
+      }
+    },
+    "expiry_epoch_ms": { "type": "integer", "minimum": 1, "maximum": 9223372036854775807 },
+    "policy_version": { "type": "string", "minLength": 1 }
+  }
+}

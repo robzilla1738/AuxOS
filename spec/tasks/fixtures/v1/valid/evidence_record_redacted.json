@@ -1,0 +1,44 @@
+{
+  "schema_version": "auxos.task.v1",
+  "kind": "evidence_record",
+  "prev_event_digest": null,
+  "task_id": "edb3a533bc3919626730f3cf7d65d582b398830d619834b619e69a15e5aa690d",
+  "node_id": "dispatch_release",
+  "principal": "service:effect-executor",
+  "decision": "dispatched",
+  "effect_status": "confirmed",
+  "measured_costs": {
+    "cpu_ms": 412,
+    "memory_peak_bytes": 18874368,
+    "storage_bytes_written": 4096,
+    "device_units": null,
+    "external_calls": 1,
+    "accounting_quality": "measured"
+  },
+  "input_digests": [
+    "2069493f7506d116e7ee533c83475ee6fcb8e9c18427f082392a32911497fced"
+  ],
+  "output_digests": [
+    "58b87a6676b63bb8ace99b6859804d1bfa921b08f5a158a403f96c3d0ad63dc7"
+  ],
+  "component_versions": [
+    {
+      "name": "auxos-effect-executor",
+      "version": "0.1.0",
+      "digest": "5832e7b04ba19c9c632160bd8f318ba3b174c6066c1befa5bab23acf3314596a"
+    },
+    {
+      "name": "auxos-policy-engine",
+      "version": "2026.12.17",
+      "digest": "7088e2b4d3c53042f666a32968f65ce15520622daeef574d511e72b82c2eeeb8"
+    }
+  ],
+  "redaction": {
+    "raw_prompts_excluded": true,
+    "credentials_excluded": true,
+    "document_contents_excluded": true,
+    "policy": "default_redacted"
+  },
+  "recorded_epoch_ms": 1797546060000,
+  "event_id": "caf51a14ec81109b420f6410f4f8854c812e9f60dcb2996dec42037c7f3309e1"
+}

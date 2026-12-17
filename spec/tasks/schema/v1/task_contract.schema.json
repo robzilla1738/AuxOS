@@ -1,0 +1,265 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://auxos.local/spec/tasks/v1/task_contract.schema.json",
+  "title": "AuxOS TaskContract (v1)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "kind",
+    "task_id",
+    "principal",
+    "session_id",
+    "purpose",
+    "pinned_inputs",
+    "plan",
+    "budget",
+    "cancellation",
+    "created_epoch_ms"
+  ],
+  "properties": {
+    "schema_version": { "const": "auxos.task.v1" },
+    "kind": { "const": "task_contract" },
+    "must_understand": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "maxItems": 0
+    },
+    "task_id": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "principal": { "type": "string", "minLength": 1 },
+    "session_id": { "type": "string", "minLength": 1 },
+    "purpose": { "type": "string", "minLength": 1 },
+    "pinned_inputs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "binding_name",
+          "object_id",
+          "content_digest",
+          "allowed_readers",
+          "sensitivity",
+          "origin",
+          "resolution"
+        ],
+        "properties": {
+          "binding_name": { "type": "string", "minLength": 1 },
+          "object_id": { "type": "string", "minLength": 1 },
+          "content_digest": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "allowed_readers": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": { "type": "string", "minLength": 1 }
+          },
+          "sensitivity": { "enum": ["public", "workspace", "private", "restricted"] },
+          "origin": { "type": "string", "minLength": 1 },
+          "resolution": { "enum": ["explicit", "picker_resolved"] }
+        }
+      }
+    },
+    "plan": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["nodes", "supervised_loops"],
+      "properties": {
+        "nodes": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/action_node_body" }
+        },
+        "supervised_loops": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "loop_id",
+              "body_nodes",
+              "depends_on",
+              "max_iterations",
+              "stop_condition",
+              "per_iteration_budget"
+            ],
+            "properties": {
+              "loop_id": { "type": "string", "minLength": 1 },
+              "body_nodes": {
+                "type": "array",
+                "minItems": 1,
+                "items": { "$ref": "#/$defs/action_node_body" }
+              },
+              "depends_on": {
+                "type": "array",
+                "uniqueItems": true,
+                "items": { "type": "string", "minLength": 1 }
+              },
+              "max_iterations": { "type": "integer", "minimum": 1, "maximum": 64 },
+              "stop_condition": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["kind", "expression", "target_output"],
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "predicate_match",
+                      "convergence_threshold",
+                      "artifact_verified",
+                      "explicit_signal"
+                    ]
+                  },
+                  "expression": { "type": "string", "minLength": 1 },
+                  "target_output": { "type": "string", "minLength": 1 }
+                }
+              },
+              "per_iteration_budget": { "$ref": "#/$defs/budget_body" }
+            }
+          }
+        }
+      }
+    },
+    "budget": { "$ref": "#/$defs/budget_body" },
+    "cancellation": { "$ref": "#/$defs/cancellation_body" },
+    "created_epoch_ms": { "type": "integer", "minimum": 0, "maximum": 9223372036854775807 }
+  },
+  "$defs": {
+    "budget_body": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "cpu_ms",
+        "memory_bytes",
+        "storage_bytes",
+        "device_units",
+        "external_calls",
+        "max_delegation_depth"
+      ],
+      "properties": {
+        "cpu_ms": { "type": "integer", "minimum": 1, "maximum": 86400000 },
+        "memory_bytes": { "type": "integer", "minimum": 1, "maximum": 1099511627776 },
+        "storage_bytes": { "type": "integer", "minimum": 0, "maximum": 1099511627776 },
+        "device_units": { "type": "integer", "minimum": 0, "maximum": 1000000000 },
+        "external_calls": { "type": "integer", "minimum": 0, "maximum": 10000 },
+        "max_delegation_depth": { "type": "integer", "minimum": 0, "maximum": 8 }
+      }
+    },
+    "cancellation_body": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["triggers", "grace_window_ms", "drain_mode", "compensation_task_ref"],
+      "properties": {
+        "triggers": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "user_stop",
+              "grant_revoked",
+              "deadline_exceeded",
+              "budget_exceeded",
+              "parent_cancelled",
+              "policy_changed"
+            ]
+          }
+        },
+        "grace_window_ms": { "type": "integer", "minimum": 0, "maximum": 300000 },
+        "drain_mode": {
+          "enum": ["immediate_abort", "drain_inflight", "checkpoint_and_stop"]
+        },
+        "compensation_task_ref": { "type": ["string", "null"], "minLength": 1 }
+      }
+    },
+    "action_node_body": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "node_id",
+        "operation",
+        "inputs",
+        "outputs",
+        "side_effects",
+        "deadline_ms",
+        "max_spend",
+        "cancellation_rule",
+        "depends_on"
+      ],
+      "properties": {
+        "node_id": { "type": "string", "minLength": 1 },
+        "operation": { "type": "string", "minLength": 1 },
+        "inputs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "value_type", "source"],
+            "properties": {
+              "name": { "type": "string", "minLength": 1 },
+              "value_type": { "type": "string", "minLength": 1 },
+              "source": { "type": "string", "minLength": 1 }
+            }
+          }
+        },
+        "outputs": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "value_type", "sensitivity"],
+            "properties": {
+              "name": { "type": "string", "minLength": 1 },
+              "value_type": { "type": "string", "minLength": 1 },
+              "sensitivity": { "enum": ["public", "workspace", "private", "restricted"] }
+            }
+          }
+        },
+        "side_effects": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["kind"],
+                "properties": { "kind": { "const": "pure" } }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["kind", "branch_id", "target_object_id"],
+                "properties": {
+                  "kind": { "const": "local_branch_write" },
+                  "branch_id": { "type": "string", "minLength": 1 },
+                  "target_object_id": { "type": "string", "minLength": 1 }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["kind", "destination_identity", "deduplication_mode", "requires_approval"],
+                "properties": {
+                  "kind": { "const": "external_dispatch" },
+                  "destination_identity": { "type": "string", "minLength": 1 },
+                  "deduplication_mode": {
+                    "enum": ["idempotency_key", "provider_status_query", "none_require_human_reconcile"]
+                  },
+                  "requires_approval": { "const": true }
+                }
+              }
+            ]
+          }
+        },
+        "deadline_ms": { "type": "integer", "minimum": 1, "maximum": 86400000 },
+        "max_spend": { "$ref": "#/$defs/budget_body" },
+        "cancellation_rule": { "$ref": "#/$defs/cancellation_body" },
+        "depends_on": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1 }
+        }
+      }
+    }
+  }
+}

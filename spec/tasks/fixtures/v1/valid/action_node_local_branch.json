@@ -1,0 +1,49 @@
+{
+  "schema_version": "auxos.task.v1",
+  "kind": "action_node",
+  "node_id": "write_notes_draft",
+  "operation": "branch.write_markdown",
+  "inputs": [
+    {
+      "name": "source_digest",
+      "value_type": "auxos.doc.markdown.v1",
+      "source": "literal_digest:b3d759486833ca6ce7f4b820ff4e7a7fd880fed90e202907ca9f6cfe8695a668"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "diff",
+      "value_type": "auxos.branch.diff.v1",
+      "sensitivity": "workspace"
+    }
+  ],
+  "side_effects": [
+    {
+      "kind": "local_branch_write",
+      "branch_id": "branch:notes-draft-02",
+      "target_object_id": "obj://workspace/drafts/notes.md"
+    }
+  ],
+  "deadline_ms": 15000,
+  "max_spend": {
+    "max_delegation_depth": 2,
+    "external_calls": 0,
+    "device_units": 500,
+    "storage_bytes": 67108864,
+    "memory_bytes": 268435456,
+    "cpu_ms": 8000
+  },
+  "cancellation_rule": {
+    "drain_mode": "drain_inflight",
+    "grace_window_ms": 5000,
+    "compensation_task_ref": null,
+    "triggers": [
+      "user_stop",
+      "grant_revoked",
+      "deadline_exceeded"
+    ]
+  },
+  "depends_on": [
+    "collect_inputs"
+  ]
+}

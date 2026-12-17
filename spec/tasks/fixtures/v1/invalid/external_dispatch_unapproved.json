@@ -1,0 +1,137 @@
+{
+  "schema_version": "auxos.task.v1",
+  "kind": "task_contract",
+  "principal": "user:robert",
+  "session_id": "sess-2026-12-17-release",
+  "purpose": "Publish signed Release 0 manifest to release endpoint",
+  "created_epoch_ms": 1797546020000,
+  "pinned_inputs": [
+    {
+      "binding_name": "release_manifest",
+      "object_id": "obj://workspace/releases/r0/manifest.json",
+      "content_digest": "2069493f7506d116e7ee533c83475ee6fcb8e9c18427f082392a32911497fced",
+      "allowed_readers": [
+        "user:robert",
+        "service:effect-executor"
+      ],
+      "sensitivity": "public",
+      "origin": "tool.reproducible_build",
+      "resolution": "explicit"
+    }
+  ],
+  "plan": {
+    "nodes": [
+      {
+        "node_id": "verify_manifest",
+        "operation": "release.verify_manifest",
+        "inputs": [
+          {
+            "name": "manifest",
+            "value_type": "auxos.release.manifest.v1",
+            "source": "pinned:release_manifest"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "payload",
+            "value_type": "auxos.http.payload.v1",
+            "sensitivity": "public"
+          }
+        ],
+        "side_effects": [
+          {
+            "kind": "pure"
+          }
+        ],
+        "deadline_ms": 5000,
+        "max_spend": {
+          "max_delegation_depth": 1,
+          "external_calls": 0,
+          "device_units": 500,
+          "storage_bytes": 67108864,
+          "memory_bytes": 268435456,
+          "cpu_ms": 5000
+        },
+        "cancellation_rule": {
+          "drain_mode": "drain_inflight",
+          "grace_window_ms": 5000,
+          "compensation_task_ref": null,
+          "triggers": [
+            "user_stop",
+            "grant_revoked",
+            "deadline_exceeded"
+          ]
+        },
+        "depends_on": []
+      },
+      {
+        "node_id": "dispatch_release",
+        "operation": "http.post_release",
+        "inputs": [
+          {
+            "name": "body",
+            "value_type": "auxos.http.payload.v1",
+            "source": "node:verify_manifest.payload"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "receipt",
+            "value_type": "auxos.dispatch.receipt.v1",
+            "sensitivity": "workspace"
+          }
+        ],
+        "side_effects": [
+          {
+            "kind": "external_dispatch",
+            "destination_identity": "https://releases.auxos.example/v1/artifacts",
+            "deduplication_mode": "idempotency_key",
+            "requires_approval": false
+          }
+        ],
+        "deadline_ms": 10000,
+        "max_spend": {
+          "max_delegation_depth": 1,
+          "external_calls": 1,
+          "device_units": 500,
+          "storage_bytes": 67108864,
+          "memory_bytes": 268435456,
+          "cpu_ms": 15000
+        },
+        "cancellation_rule": {
+          "drain_mode": "drain_inflight",
+          "grace_window_ms": 5000,
+          "compensation_task_ref": "task_template:retract_release_v1",
+          "triggers": [
+            "user_stop",
+            "grant_revoked",
+            "deadline_exceeded"
+          ]
+        },
+        "depends_on": [
+          "verify_manifest"
+        ]
+      }
+    ],
+    "supervised_loops": []
+  },
+  "budget": {
+    "max_delegation_depth": 1,
+    "external_calls": 1,
+    "device_units": 500,
+    "storage_bytes": 67108864,
+    "memory_bytes": 268435456,
+    "cpu_ms": 15000
+  },
+  "cancellation": {
+    "drain_mode": "drain_inflight",
+    "grace_window_ms": 5000,
+    "compensation_task_ref": "task_template:retract_release_v1",
+    "triggers": [
+      "user_stop",
+      "grant_revoked",
+      "deadline_exceeded"
+    ]
+  },
+  "task_id": "edb3a533bc3919626730f3cf7d65d582b398830d619834b619e69a15e5aa690d"
+}

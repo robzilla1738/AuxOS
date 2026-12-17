@@ -1,0 +1,34 @@
+[workspace]
+
+[package]
+name = "auxos-tasks"
+version = "0.1.0"
+edition = "2021"
+description = "Versioned AuxOS v1 task, effect, budget, error, cancellation, evidence, and approval schemas with canonical encoding and stable IDs."
+
+[lib]
+name = "auxos_tasks"
+path = "src/lib.rs"
+
+[[bin]]
+name = "auxos-task-cli"
+path = "src/bin/auxos-task-cli.rs"
+
+[dependencies]
+
+[lints.rust]
+unsafe_code = "forbid"
+unsafe_op_in_unsafe_fn = "deny"
+missing_debug_implementations = "deny"
+unreachable_pub = "deny"
+unused_results = "warn"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+undocumented_unsafe_blocks = "deny"
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+dbg_macro = "deny"
