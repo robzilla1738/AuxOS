@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "task_id": "BOARD",
+  "primary_board": "primary-x86_64",
+  "alternate_boards": [
+    "alternate-x86_64"
+  ],
+  "emulated_reference_boards": [
+    "qemu-q35-reference"
+  ],
+  "boards": [
+    {
+      "id": "primary-x86_64",
+      "role": "primary",
+      "path": "boards/primary-x86_64.json"
+    },
+    {
+      "id": "alternate-x86_64",
+      "role": "alternate",
+      "path": "boards/alternate-x86_64.json"
+    },
+    {
+      "id": "qemu-q35-reference",
+      "role": "emulated_reference",
+      "path": "boards/qemu-q35-reference.json"
+    }
+  ]
+}

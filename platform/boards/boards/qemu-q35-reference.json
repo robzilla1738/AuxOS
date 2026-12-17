@@ -1,0 +1,296 @@
+{
+  "schema_version": 1,
+  "board_id": "qemu-q35-reference",
+  "name": "QEMU 10.2.1 x86-64 Q35 + EDK2 OVMF Fixed Virtual Reference Machine",
+  "kind": "emulated_vm",
+  "architecture": "x86_64",
+  "qualification_status": "emulated_only",
+  "board_identity": {
+    "manufacturer": "QEMU",
+    "model": "auxos-qemu-x86_64-q35-v1 (QEMU 10.2.1, -M q35)",
+    "sku_profile": "Pinned Release 0 BOOT VM (boot/qemu/machine.json): QEMU 10.2.1, -M q35, -cpu qemu64,+smap,+smep, -m 256M, -smp 1, -rtc base=2026-01-01T00:00:00,clock=vm, -no-reboot -display none -serial stdio -monitor none -net none. Later VM fixtures (DMA/BLOCK/SURFACE/NET) attach virtual devices on top of this base. Emulated CI/dev target ONLY; never eligible for physical qualification.",
+    "board_revision": "qemu-10.2.1-q35-v1",
+    "serial_number_redacted": "emulated_vm_no_physical_serial"
+  },
+  "cpu_chipset": {
+    "vendor": "QEMU-TCG",
+    "processor_family": "x86-64 Q35 Virtual CPU",
+    "processor_model": "qemu64,+smap,+smep (1 vCPU in R0 BOOT fixture)",
+    "chipset": "Emulated Intel Q35 (ICH9)",
+    "memory_topology": "256 MiB fixed virtual RAM in R0 BOOT fixture (boot/qemu/machine.json)",
+    "cpuid_signature": "emulated_virtual_cpu"
+  },
+  "firmware": {
+    "type": "EDK2 OVMF UEFI x86-64 (open-source, pinned in build/pins.lock.json)",
+    "measured_version": "edk2-x86_64-code.fd (QEMU 10.2.1)",
+    "measured_build_sha256": "33090cc07675baa5190d9f1e84bf5176b33bcbfa9bacac522961150cdb6dbb2a",
+    "vars_template_sha256": "5d2ac383371b408398accee7ec27c8c09ea5b74a0de0ceea6513388b15be5d1e",
+    "secure_boot_custom_keys": "supported_documented",
+    "update_mechanism": "Read-only /opt/homebrew/share/qemu/edk2-x86_64-code.fd paired with isolated temp copy of edk2-i386-vars.fd",
+    "required_uefi_settings": [
+      "Boot purely via pinned EDK2 OVMF x86-64 firmware (no legacy BIOS/CSM)",
+      "Fixed RTC base=2026-01-01T00:00:00,clock=vm and -no-reboot for deterministic cold boot logs"
+    ],
+    "terms_and_redistribution": "BSD-2-Clause-Patent open-source EDK2 OVMF firmware; software emulation cannot model proprietary physical UEFI/AGESA/FSP quirks."
+  },
+  "debug_interfaces": {
+    "primary_serial": "Emulated ISA 16550A COM1 (I/O port 0x3F8, IRQ4) via -serial stdio in boot/qemu/machine.json",
+    "secondary_serial": "None in R0 BOOT fixture (-monitor none)",
+    "out_of_band_power": "QEMU isa-debug-exit at iobase=0xf4, iosize=0x04 (test/harness builds only)",
+    "usb_debug": "Not used on QEMU; COM1 stdio captures deterministic boot and panic output"
+  },
+  "iommu": {
+    "architecture": "Emulated Intel VT-d (intel-iommu; NOT enabled in R0 boot/qemu/machine.json, added by future DMA VM fixture)",
+    "acpi_table": "DMAR",
+    "dma_remapping": "documented_spec",
+    "interrupt_remapping": "documented_spec",
+    "pcie_acs_expectation": "Absent from R0 BOOT fixture; software-modeled VT-d in future DMA VM fixture cannot verify physical silicon ACS errata or hidden peer-to-peer DMA leaks.",
+    "flr_expectation": "Software-modeled PCIe FLR in future DMA/IO VM fixtures; cannot verify physical device wedge/hang recovery.",
+    "iommu_group_layout": "not_enabled_in_r0_boot_fixture"
+  },
+  "expansion_fallback": {
+    "pcie_slots": "Virtual PCIe root ports attached per-task by later VM fixtures (DMA/BLOCK/SURFACE/NET)",
+    "graphics_reset_mitigation": "Not applicable; emulated_vm cannot qualify GPU compute reset or NPU accelerators."
+  },
+  "peripherals": [
+    {
+      "subsystem": "serial_debug",
+      "name": "QEMU Emulated ISA 16550A COM1 (Present in R0 BOOT fixture)",
+      "device_class": "serial_uart_16550",
+      "identity": {
+        "vendor_id": "PNP0501",
+        "device_id": "IO:0x03f8",
+        "subsystem_id": null,
+        "revision": "16550A",
+        "identity_status": "documented_spec"
+      },
+      "status": "candidate",
+      "isolation_model": "kernel_console_owned",
+      "reset_capability": "uart_fifo_and_lcr_reinit",
+      "driver_target_task": "BOOT",
+      "documentation_gaps": [
+        "Present in R0 boot/qemu/machine.json (-serial stdio); validates BOOT serial protocol and panic format only and cannot establish physical UART qualification (METAL)."
+      ],
+      "verification_criteria": {
+        "detected": "Emulated COM1 responds during BOOT QEMU fixture.",
+        "functional": "100 consecutive cold QEMU boots emit deterministic machine and memory records.",
+        "qualified": "Not eligible: emulated_vm devices can never be marked qualified."
+      },
+      "evidence_ref": null,
+      "evidence_sha256": null
+    },
+    {
+      "subsystem": "dma_iommu",
+      "name": "QEMU Emulated Intel VT-d (Absent from R0 BOOT fixture; added by DMA VM fixture)",
+      "device_class": "iommu_vtd",
+      "identity": {
+        "vendor_id": "ACPI:DMAR",
+        "device_id": null,
+        "subsystem_id": null,
+        "revision": null,
+        "identity_status": "documented_spec"
+      },
+      "status": "candidate",
+      "isolation_model": "emulated_iommu_protocol_only",
+      "reset_capability": "emulated_iotlb_invalidation",
+      "driver_target_task": "DMA",
+      "documentation_gaps": [
+        "Not attached in R0 boot/qemu/machine.json; added by a future DMA VM fixture (-machine kernel-irqchip=split -device intel-iommu). Intel VT-d has no PCI device ID (discovered via ACPI DMAR).",
+        "Software-emulated VT-d exercises DMAR parsing and translation logic only; cannot verify physical silicon DMA isolation or PCIe ACS."
+      ],
+      "verification_criteria": {
+        "detected": "ACPI DMAR parsed and emulated VT-d MMIO DRHD registers read in DMA VM fixture.",
+        "functional": "Emulated DMA domain translation and fault reporting exercised in DMA VM tests.",
+        "qualified": "Not eligible: emulated_vm devices can never be marked qualified."
+      },
+      "evidence_ref": null,
+      "evidence_sha256": null
+    },
+    {
+      "subsystem": "display",
+      "name": "QEMU OVMF UEFI GOP / Bochs VGA (Disabled via -display none in R0 BOOT; added by SURFACE VM fixture)",
+      "device_class": "display_controller",
+      "identity": {
+        "vendor_id": "0x1234",
+        "device_id": "0x1111",
+        "subsystem_id": null,
+        "revision": null,
+        "identity_status": "documented_spec"
+      },
+      "status": "candidate",
+      "isolation_model": "compositor_owned_framebuffer",
+      "reset_capability": "emulated_mode_reinit",
+      "driver_target_task": "SURFACE",
+      "documentation_gaps": [
+        "Disabled in R0 boot/qemu/machine.json (-display none); enabled by the SURFACE VM fixture.",
+        "Emulated linear GOP framebuffer validates CPU Rune presentation and surface handoff only; does not exercise physical EDID, 120 Hz scanout, or hardware display-engine resets."
+      ],
+      "verification_criteria": {
+        "detected": "UEFI GOP framebuffer descriptor passed cleanly in SURFACE VM fixture.",
+        "functional": "Native Rune CPU paint path renders grant inspector on emulated framebuffer (SURFACE).",
+        "qualified": "Not eligible: emulated_vm devices can never be marked qualified."
+      },
+      "evidence_ref": null,
+      "evidence_sha256": null
+    },
+    {
+      "subsystem": "storage",
+      "name": "QEMU Emulated PCIe NVMe Controller (Absent from R0 BOOT; added by BLOCK VM fixture)",
+      "device_class": "nvme_block_controller",
+      "identity": {
+        "vendor_id": "0x1b36",
+        "device_id": "0x0010",
+        "subsystem_id": null,
+        "revision": null,
+        "identity_status": "documented_spec"
+      },
+      "status": "candidate",
+      "isolation_model": "emulated_iommu_domain_supervised_driver",
+      "reset_capability": "emulated_nvme_cc_en_reset",
+      "driver_target_task": "BLOCK",
+      "documentation_gaps": [
+        "Not attached in R0 boot/qemu/machine.json; added by the BLOCK VM fixture.",
+        "Emulated NVMe validates block driver protocol and seeded crash-flush interruption testing only; cannot prove physical SSD volatile write-cache flush durability."
+      ],
+      "verification_criteria": {
+        "detected": "QEMU NVMe PCI device enumerated and Identify Namespace succeeded in BLOCK VM fixture.",
+        "functional": "BLOCK and STORE crash-recovery suites pass against emulated NVMe.",
+        "qualified": "Not eligible: emulated_vm devices can never be marked qualified."
+      },
+      "evidence_ref": null,
+      "evidence_sha256": null
+    },
+    {
+      "subsystem": "input_usb",
+      "name": "QEMU Emulated xHCI + USB HID (Absent from R0 BOOT; added by SURFACE VM fixture)",
+      "device_class": "usb_xhci_controller",
+      "identity": {
+        "vendor_id": "0x1b36",
+        "device_id": "0x000d",
+        "subsystem_id": null,
+        "revision": null,
+        "identity_status": "documented_spec"
+      },
+      "status": "candidate",
+      "isolation_model": "emulated_iommu_domain_input_router",
+      "reset_capability": "emulated_xhci_hcrst",
+      "driver_target_task": "SURFACE",
+      "documentation_gaps": [
+        "Not attached in R0 boot/qemu/machine.json; added by the SURFACE VM fixture.",
+        "Emulated xHCI validates HID protocol and scripted keyboard input only; physical USB-PHY hotplug and BIOS handoff quirks require physical hardware."
+      ],
+      "verification_criteria": {
+        "detected": "QEMU xHCI enumerated and HID descriptors parsed in SURFACE VM fixture.",
+        "functional": "Scripted keyboard input drives native Rune grant inspector in SURFACE.",
+        "qualified": "Not eligible: emulated_vm devices can never be marked qualified."
+      },
+      "evidence_ref": null,
+      "evidence_sha256": null
+    },
+    {
+      "subsystem": "network_wired",
+      "name": "QEMU Emulated Intel e1000e NIC (Disabled via -net none in R0 BOOT; added by NET VM fixture)",
+      "device_class": "ethernet_wired_nic",
+      "identity": {
+        "vendor_id": "0x8086",
+        "device_id": "0x10d3",
+        "subsystem_id": null,
+        "revision": null,
+        "identity_status": "documented_spec"
+      },
+      "status": "candidate",
+      "isolation_model": "emulated_iommu_domain_supervised_driver",
+      "reset_capability": "emulated_nic_reset",
+      "driver_target_task": "NET",
+      "documentation_gaps": [
+        "Disabled in R0 boot/qemu/machine.json (-net none); added by the NET VM fixture.",
+        "Emulated e1000e validates socket broker, DNS/TLS, and endpoint policy fixtures only; cannot establish physical PHY link, AMT coexistence, or hardware DMA behavior."
+      ],
+      "verification_criteria": {
+        "detected": "QEMU e1000e PCI device enumerated and MAC address read in NET VM fixture.",
+        "functional": "Authorized fixture exchange and undeclared-destination denial pass in NET.",
+        "qualified": "Not eligible: emulated_vm devices can never be marked qualified."
+      },
+      "evidence_ref": null,
+      "evidence_sha256": null
+    },
+    {
+      "subsystem": "power_reset",
+      "name": "QEMU Q35 ACPI FADT + isa-debug-exit 0xf4 (Present in R0 BOOT fixture)",
+      "device_class": "acpi_power_reset",
+      "identity": {
+        "vendor_id": "ACPI:FADT",
+        "device_id": null,
+        "subsystem_id": null,
+        "revision": null,
+        "identity_status": "documented_spec"
+      },
+      "status": "candidate",
+      "isolation_model": "kernel_and_power_service_privileged",
+      "reset_capability": "emulated_acpi_s5_and_isa_debug_exit_test_only",
+      "driver_target_task": "BOOT",
+      "documentation_gaps": [
+        "Present in R0 boot/qemu/machine.json (with test-only isa-debug-exit at iobase=0xf4); emulated ACPI cannot test real S0ix/S3 wake restoration, thermal throttling, or RAPL energy telemetry."
+      ],
+      "verification_criteria": {
+        "detected": "ACPI FADT parsed during QEMU UEFI boot.",
+        "functional": "Deterministic exit codes and clean emulated power-off verified in VM harness.",
+        "qualified": "Not eligible: emulated_vm devices can never be marked qualified."
+      },
+      "evidence_ref": null,
+      "evidence_sha256": null
+    },
+    {
+      "subsystem": "gpu",
+      "name": "None (No Physical GPU Compute Engine in QEMU Q35)",
+      "device_class": "gpu_compute_and_render",
+      "identity": {
+        "vendor_id": null,
+        "device_id": null,
+        "subsystem_id": null,
+        "revision": null,
+        "identity_status": "documented_spec"
+      },
+      "status": "unsupported",
+      "isolation_model": "not_applicable_emulated_vm",
+      "reset_capability": "none",
+      "driver_target_task": "GPU",
+      "documentation_gaps": [
+        "QEMU Q35 provides no physical GPU compute queue, hardware reset fault model, or real power/engine counters; GPU accounting and reset isolation require physical workstation hardware."
+      ],
+      "verification_criteria": {
+        "detected": "Not applicable on emulated_vm.",
+        "functional": "Not applicable on emulated_vm.",
+        "qualified": "Not eligible: GPU qualification requires physical hardware."
+      },
+      "evidence_ref": null,
+      "evidence_sha256": null
+    },
+    {
+      "subsystem": "npu",
+      "name": "None (No Physical NPU in QEMU Q35)",
+      "device_class": "npu_accelerator",
+      "identity": {
+        "vendor_id": null,
+        "device_id": null,
+        "subsystem_id": null,
+        "revision": null,
+        "identity_status": "documented_spec"
+      },
+      "status": "unsupported",
+      "isolation_model": "not_applicable_emulated_vm",
+      "reset_capability": "none",
+      "driver_target_task": "NPROBE",
+      "documentation_gaps": [
+        "QEMU Q35 provides no physical NPU. Per AuxOS-Roadmap.md section 13, a simulated NPU proves protocol coverage only and cannot establish NPROBE or NPU qualification."
+      ],
+      "verification_criteria": {
+        "detected": "Not applicable on emulated_vm.",
+        "functional": "Not applicable on emulated_vm.",
+        "qualified": "Not eligible: NPROBE/NPU qualification requires physical hardware."
+      },
+      "evidence_ref": null,
+      "evidence_sha256": null
+    }
+  ]
+}

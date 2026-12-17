@@ -1,0 +1,314 @@
+{
+  "schema_version": 1,
+  "board_id": "primary-x86_64",
+  "name": "Lenovo ThinkStation P3 Tiny Gen 2 (Intel Core Ultra 7 265 vPro)",
+  "kind": "physical_workstation",
+  "architecture": "x86_64",
+  "qualification_status": "candidate",
+  "board_identity": {
+    "manufacturer": "Lenovo",
+    "model": "ThinkStation P3 Tiny Gen 2",
+    "sku_profile": "Intel Core Ultra 7 265 vPro, Intel Q870 chipset, integrated Intel Xe graphics (no discrete NVIDIA GPU), rear RS-232 punch-out serial port option, 32-64 GB DDR5 SO-DIMM/CSODIMM, M.2 2280 PCIe 4.0 NVMe SSD",
+    "board_revision": "pending_physical_probe",
+    "serial_number_redacted": "pending_physical_probe"
+  },
+  "cpu_chipset": {
+    "vendor": "Intel",
+    "processor_family": "Core Ultra Series 2 (Arrow Lake-S)",
+    "processor_model": "Core Ultra 7 265 (vPro Enterprise)",
+    "chipset": "Intel Q870",
+    "memory_topology": "2x DDR5 SO-DIMM/CSODIMM slots up to 128 GB (user-serviceable)",
+    "cpuid_signature": "pending_physical_probe"
+  },
+  "firmware": {
+    "type": "UEFI 2.x (Lenovo enterprise AMI Aptio-derived)",
+    "measured_version": "pending_physical_probe",
+    "measured_build_sha256": "pending_physical_probe",
+    "secure_boot_custom_keys": "supported_documented",
+    "update_mechanism": "LVFS / fwupd and Lenovo UEFI capsule",
+    "required_uefi_settings": [
+      "Enable Intel VT-d and Interrupt Remapping",
+      "Disable Intel VMD so M.2 NVMe drives enumerate as standard PCIe NVMe class 0x010802",
+      "Enable physical rear punch-out RS-232 serial port and verify ACPI SPCR table",
+      "Enable Intel AMT Serial-over-LAN (SOL) for out-of-band console and power cycling",
+      "Disable CSM and Fast Boot to enforce pure x86-64 UEFI boot handoff"
+    ],
+    "terms_and_redistribution": "Proprietary UEFI, Intel FSP, and CSME firmware delivered via vendor capsules; user-enrolled Secure Boot keys supported. GPU GuC/HuC/DMC and Intel NPU firmware require redistributable signed binary blobs from linux-firmware."
+  },
+  "debug_interfaces": {
+    "primary_serial": "Rear punch-out physical RS-232 COM port (16550-compatible UART; verify I/O port vs MMIO base via ACPI SPCR in METAL)",
+    "secondary_serial": "Intel AMT Serial-over-LAN (SOL) PCI 16550 UART over Intel I219-LM Ethernet",
+    "out_of_band_power": "Intel AMT remote power control plus external switched PDU for RECOVER power-cut rig",
+    "usb_debug": "xHCI Debug Capability (DbC) candidate on USB root ports (verify physical port routing during METAL)"
+  },
+  "iommu": {
+    "architecture": "Intel VT-d",
+    "acpi_table": "DMAR",
+    "dma_remapping": "documented_spec",
+    "interrupt_remapping": "documented_spec",
+    "pcie_acs_expectation": "Dedicated root-port ACS expected on CPU/Q870 PCIe 4.0 x8 slot and M.2 NVMe root ports; verify exact IOMMU group separation of integrated GPU, NPU, xHCI, and I219-LM during METAL and DMA.",
+    "flr_expectation": "PCIe Function-Level Reset (FLR) expected on NVMe, I219-LM, xHCI, Xe iGPU, and Intel NPU; verify DMA quiescence and post-reset register recovery under fault injection.",
+    "iommu_group_layout": "pending_physical_probe"
+  },
+  "expansion_fallback": {
+    "pcie_slots": "1x internal low-profile PCIe 4.0 x8 slot (accepts discrete open-driver GPU for display/compute separation or multi-port PCIe 16550 UART card)",
+    "graphics_reset_mitigation": "If Xe-LPG compute reset disrupts display scanout or fails Release 2/3 accounting bounds, separate display and inference across engines via the PCIe 4.0 slot or migrate to alternate-x86_64."
+  },
+  "peripherals": [
+    {
+      "subsystem": "serial_debug",
+      "name": "Rear Punch-Out RS-232 UART + Intel AMT Serial-over-LAN (SOL)",
+      "device_class": "serial_uart_16550",
+      "identity": {
+        "vendor_id": "pending_physical_probe",
+        "device_id": "pending_physical_probe",
+        "subsystem_id": "pending_physical_probe",
+        "revision": "pending_physical_probe",
+        "identity_status": "pending_physical_probe"
+      },
+      "status": "candidate",
+      "isolation_model": "kernel_console_owned",
+      "reset_capability": "uart_fifo_and_lcr_reinit",
+      "driver_target_task": "METAL",
+      "documentation_gaps": [
+        "Exact ACPI SPCR entry, SuperIO/LPSS COM1 base (I/O 0x3F8 vs MMIO), and IRQ routing are pending_physical_probe on ThinkStation P3 Tiny Gen 2 firmware.",
+        "Intel AMT SOL PCI BDF, device_id, and subsystem_id on Intel Q870 CSME are pending_physical_probe.",
+        "Confirm rear punch-out RS-232 FRU cable/header kit is installed on the procured workstation SKU."
+      ],
+      "verification_criteria": {
+        "detected": "ACPI SPCR parsed and 16550 LSR/scratch register probe succeeds during METAL boot.",
+        "functional": "Deterministic serial boot log and panic output captured at 115200 8N1 over physical RS-232 or AMT SOL.",
+        "qualified": "Repeated cold boots emit complete serial memory maps reconciled against UEFI firmware with zero dropped panic frames."
+      },
+      "evidence_ref": null,
+      "evidence_sha256": null
+    },
+    {
+      "subsystem": "dma_iommu",
+      "name": "Intel VT-d IOMMU and Interrupt Remapping (Arrow Lake-S / Q870, ACPI DMAR)",
+      "device_class": "iommu_vtd",
+      "identity": {
+        "vendor_id": "ACPI:DMAR",
+        "device_id": "pending_physical_probe",
+        "subsystem_id": null,
+        "revision": "pending_physical_probe",
+        "identity_status": "pending_physical_probe"
+      },
+      "status": "candidate",
+      "isolation_model": "hardware_iommu_domain_per_group",
+      "reset_capability": "iommu_iotlb_and_iec_invalidation",
+      "driver_target_task": "DMA",
+      "documentation_gaps": [
+        "Intel VT-d exposes MMIO DRHD units via ACPI DMAR (no PCI function ID); exact DRHD register bases, VER_REG revision, RMRR/SATC/SIDP ranges, and PCIe ACS group topology are pending_physical_probe.",
+        "Verify whether integrated Q870 endpoints (I219-LM, xHCI, Xe iGPU, Intel NPU) reside in independent IOMMU groups without bus aliasing.",
+        "Verify VT-d CAP/ECAP register support for 4-level/5-level translation, queued invalidation, and interrupt remapping."
+      ],
+      "verification_criteria": {
+        "detected": "ACPI DMAR parsed and VT-d CAP/ECAP/VER registers read from all DRHD MMIO bases.",
+        "functional": "DMA translation and interrupt remapping enabled; test DMA outside mapped domain faults cleanly.",
+        "qualified": "Physical IOMMU isolation, buffer lifetime revocation, and reset quarantine pass DMA acceptance tests."
+      },
+      "evidence_ref": null,
+      "evidence_sha256": null
+    },
+    {
+      "subsystem": "display",
+      "name": "Intel Xe-LPG Display Engine (UEFI GOP + DisplayPort 1.4 / HDMI 2.1)",
+      "device_class": "display_controller",
+      "identity": {
+        "vendor_id": "0x8086",
+        "device_id": "0x7d67",
+        "subsystem_id": "pending_physical_probe",
+        "revision": "pending_physical_probe",
+        "identity_status": "documented_spec"
+      },
+      "status": "candidate",
+      "isolation_model": "compositor_owned_scanout_iommu_domain",
+      "reset_capability": "display_pipe_reset_separate_verification_required",
+      "driver_target_task": "IO",
+      "documentation_gaps": [
+        "Exact Arrow Lake-S iGPU PCI subsystem_id, silicon revision, and UEFI GOP framebuffer format/stride are pending_physical_probe.",
+        "Intel DMC display microcontroller firmware is a redistributable signed binary blob from linux-firmware.",
+        "Physical verification required for 2560x1440 @ 120 Hz EDID mode-setting and DisplayPort/HDMI hotplug stability (Release 3 Interaction scorecard).",
+        "Must verify that a compute queue reset on the shared Xe-LPG silicon cannot blank or corrupt the compositor protected approval surface."
+      ],
+      "verification_criteria": {
+        "detected": "PCI display function enumerated and UEFI GOP framebuffer handoff validated.",
+        "functional": "Native display driver reads EDID, sets 2560x1440 mode, and flips compositor buffers with completion fences.",
+        "qualified": "Physical hotplug, driver restart, and 120 Hz deadline checks pass without corrupting protected approval scanout."
+      },
+      "evidence_ref": null,
+      "evidence_sha256": null
+    },
+    {
+      "subsystem": "storage",
+      "name": "M.2 2280 PCIe 4.0 x4 NVMe SSD (Intel VMD Disabled)",
+      "device_class": "nvme_block_controller",
+      "identity": {
+        "vendor_id": "pending_physical_probe",
+        "device_id": "pending_physical_probe",
+        "subsystem_id": "pending_physical_probe",
+        "revision": "pending_physical_probe",
+        "identity_status": "pending_physical_probe"
+      },
+      "status": "candidate",
+      "isolation_model": "dedicated_iommu_domain_supervised_driver",
+      "reset_capability": "pcie_flr_and_nvme_cc_en_reset",
+      "driver_target_task": "IO",
+      "documentation_gaps": [
+        "Installed OEM M.2 NVMe vendor_id, device_id, subsystem_id, and SSD firmware revision are pending_physical_probe.",
+        "Verify UEFI disables Intel VMD cleanly so all M.2 slots enumerate directly as PCIe class 0x010802 NVMe.",
+        "Verify NVMe Flush/FUA persistence honesty under physical power-cut testing (RECOVER)."
+      ],
+      "verification_criteria": {
+        "detected": "Standard PCIe NVMe controller enumerated with VMD disabled and Identify Controller/Namespace data captured.",
+        "functional": "Supervised userspace NVMe driver performs isolated IOMMU DMA read/write/flush and clean driver restart.",
+        "qualified": "Zero lost acknowledged writes or torn roots across physical power-cut rig runs and driver restart drills."
+      },
+      "evidence_ref": null,
+      "evidence_sha256": null
+    },
+    {
+      "subsystem": "input_usb",
+      "name": "Intel Q870 Integrated xHCI USB 3.2 Host Controller (HID Keyboard / Pointer)",
+      "device_class": "usb_xhci_controller",
+      "identity": {
+        "vendor_id": "0x8086",
+        "device_id": "pending_physical_probe",
+        "subsystem_id": "pending_physical_probe",
+        "revision": "pending_physical_probe",
+        "identity_status": "pending_physical_probe"
+      },
+      "status": "candidate",
+      "isolation_model": "dedicated_iommu_domain_input_router",
+      "reset_capability": "xhci_hcrst_and_pcie_flr",
+      "driver_target_task": "IO",
+      "documentation_gaps": [
+        "Exact Intel Q870 xHCI PCI device_id, subsystem_id, revision, and front/rear port routing map are pending_physical_probe.",
+        "Verify UEFI-to-OS xHCI BIOS ownership handoff (USBLEGSUP/USBLEGCTLSTS) completes reliably on cold boot.",
+        "Confirm physical unplug/replug and supervised driver restart preserve input provenance with zero leaked DMA buffers."
+      ],
+      "verification_criteria": {
+        "detected": "xHCI PCI function enumerated, BIOS handoff completed, and root-hub HID keyboard/pointer descriptors read.",
+        "functional": "Supervised xHCI driver delivers physical HID events to the AuxOS input router and survives device unplug/replug.",
+        "qualified": "Physical unplug, driver restart, and input-to-photon latency tests pass with clean IOMMU buffer reclamation."
+      },
+      "evidence_ref": null,
+      "evidence_sha256": null
+    },
+    {
+      "subsystem": "network_wired",
+      "name": "Intel Ethernet Connection I219-LM (1GbE, vPro AMT-Capable)",
+      "device_class": "ethernet_wired_nic",
+      "identity": {
+        "vendor_id": "0x8086",
+        "device_id": "pending_physical_probe",
+        "subsystem_id": "pending_physical_probe",
+        "revision": "pending_physical_probe",
+        "identity_status": "pending_physical_probe"
+      },
+      "status": "candidate",
+      "isolation_model": "dedicated_iommu_domain_supervised_driver",
+      "reset_capability": "pcie_flr_and_mac_sw_reset",
+      "driver_target_task": "IO",
+      "documentation_gaps": [
+        "Exact Q870-generation Intel I219-LM PCI device_id, subsystem_id, and PHY revision are pending_physical_probe.",
+        "Verify CSME/AMT coexistence so OS driver reset and PHY init do not disrupt Intel AMT SOL or deadlock the shared MAC semaphore.",
+        "Verify independent PCIe FLR behavior on I219-LM without resetting adjacent Q870 PCH functions."
+      ],
+      "verification_criteria": {
+        "detected": "I219-LM PCI function enumerated, EEPROM/MAC address read, and PHY link state detected.",
+        "functional": "Supervised NIC driver exchanges authenticated fixture packets over IOMMU-mapped rings and recovers from link loss and restart.",
+        "qualified": "Physical cable unplug, driver restart, and scoped socket policy tests pass with bounded resource reclamation."
+      },
+      "evidence_ref": null,
+      "evidence_sha256": null
+    },
+    {
+      "subsystem": "power_reset",
+      "name": "ACPI FADT / EC Power-Off, Cold Reset, and Thermal/Energy Telemetry",
+      "device_class": "acpi_power_reset",
+      "identity": {
+        "vendor_id": "ACPI:FADT",
+        "device_id": "pending_physical_probe",
+        "subsystem_id": null,
+        "revision": "pending_physical_probe",
+        "identity_status": "pending_physical_probe"
+      },
+      "status": "candidate",
+      "isolation_model": "kernel_and_power_service_privileged",
+      "reset_capability": "acpi_reset_reg_and_s5_poweroff",
+      "driver_target_task": "IO",
+      "documentation_gaps": [
+        "Exact ACPI FADT revision, RESET_REG, PM1a_CNT_BLK, and S0ix Low Power S0 Idle flags are pending_physical_probe.",
+        "Confirm whether firmware exposes ACPI S3 or S0ix-only standby; 100-cycle suspend/resume qualification belongs to Release 3 POWER.",
+        "Verify Intel RAPL package/PP0 energy counter MSRs (MSR_PKG_ENERGY_STATUS) and accuracy bounds for Release 3 Compute joules-per-task metrics."
+      ],
+      "verification_criteria": {
+        "detected": "ACPI FADT/FACP/DSDT tables parsed and power/reset register blocks validated.",
+        "functional": "Clean ACPI S5 power-off and cold reboot verified on physical hardware without firmware hang.",
+        "qualified": "Power-off, reboot, and thermal/energy telemetry pass IO and Release 3 POWER 100-cycle suspend/wake checks."
+      },
+      "evidence_ref": null,
+      "evidence_sha256": null
+    },
+    {
+      "subsystem": "gpu",
+      "name": "Intel Xe-LPG Integrated GPU (Arrow Lake-S Compute + Render)",
+      "device_class": "gpu_compute_and_render",
+      "identity": {
+        "vendor_id": "0x8086",
+        "device_id": "0x7d67",
+        "subsystem_id": "pending_physical_probe",
+        "revision": "pending_physical_probe",
+        "identity_status": "documented_spec"
+      },
+      "status": "candidate",
+      "isolation_model": "exclusive_or_brokered_guc_context_pending_reset_audit",
+      "reset_capability": "guc_engine_reset_and_pcie_flr_unverified",
+      "driver_target_task": "GPU",
+      "documentation_gaps": [
+        "Exact Arrow Lake-S Xe-LPG PCI subsystem_id, silicon stepping, and Xe-core fuse count are pending_physical_probe.",
+        "GuC and HuC microcontrollers require signed Intel binary firmware blobs from linux-firmware.",
+        "Per-client engine-time counters, transfer accounting error bounds, and post-job memory clearing must be measured on hardware during GPU.",
+        "Arrow Lake-S 4-Xe-core iGPU has modest compute throughput; if reset cannot protect display scanout or compute falls short, mark exclusive, add a discrete open-driver PCIe GPU, or migrate to alternate-x86_64."
+      ],
+      "verification_criteria": {
+        "detected": "Xe-LPG PCI device enumerated, MMIO/GTT BARs mapped under VT-d, and GuC firmware version probed.",
+        "functional": "Bounded compute workload submits, completes, resets hung queues without display loss, and zeros freed buffers.",
+        "qualified": "Independent reference accounting reconciliation publishes verified error bounds and reset-isolation policy (shared vs exclusive)."
+      },
+      "evidence_ref": null,
+      "evidence_sha256": null
+    },
+    {
+      "subsystem": "npu",
+      "name": "Intel AI Boost NPU (Arrow Lake-S Integrated NPU, ivpu)",
+      "device_class": "npu_accelerator",
+      "identity": {
+        "vendor_id": "0x8086",
+        "device_id": "pending_physical_probe",
+        "subsystem_id": "pending_physical_probe",
+        "revision": "pending_physical_probe",
+        "identity_status": "pending_physical_probe"
+      },
+      "status": "candidate",
+      "isolation_model": "iommu_backed_context_exclusive_until_preemption_verified",
+      "reset_capability": "pcie_flr_and_ivpu_cold_boot_reset_unverified",
+      "driver_target_task": "NPROBE",
+      "documentation_gaps": [
+        "Exact Arrow Lake-S NPU PCI device_id, subsystem_id, and silicon revision are pending_physical_probe.",
+        "Intel NPU firmware binary (intel-fw-npu / linux-firmware/intel/vpu) is a signed proprietary blob with versioned IPC ABI.",
+        "Hardware cycle/energy counters, fault containment, memory clearing on teardown, and FLR recovery from stalled graphs are unverified until NPROBE.",
+        "13 TOPS peak throughput may be insufficient for Release 3 PLACE targets; if NPROBE/NPU fails qualification, keep G3 NPU open or migrate to alternate-x86_64 (50 TOPS XDNA 2)."
+      ],
+      "verification_criteria": {
+        "detected": "NPU PCI function enumerated under VT-d and boot/firmware handshake probed during NPROBE.",
+        "functional": "Model blob loads, executes bounded inference, exposes counter telemetry (or explicit unavailable labels), and resets cleanly.",
+        "qualified": "Real inference on physical NPU passes quality, transfer accounting, memory clearing, and thermal load tests in NPU."
+      },
+      "evidence_ref": null,
+      "evidence_sha256": null
+    }
+  ]
+}

@@ -1,0 +1,307 @@
+{
+  "schema_version": 1,
+  "board_id": "alternate-x86_64",
+  "name": "Framework Desktop Mainboard (Mini-ITX, AMD Ryzen AI Max+ 395 / Strix Halo)",
+  "kind": "physical_workstation",
+  "architecture": "x86_64",
+  "qualification_status": "candidate",
+  "board_identity": {
+    "manufacturer": "Framework",
+    "model": "Framework Desktop Mainboard (Mini-ITX)",
+    "sku_profile": "AMD Ryzen AI Max+ 395 (Strix Halo, Zen 5, Radeon 8060S RDNA 3.5 iGPU, XDNA 2 NPU), 64-128 GB unified LPDDR5X, Realtek RTL8126 5GbE, dual M.2 2280 PCIe 4.0 NVMe, open-ended PCIe 4.0 x4 slot (mounted in standard Mini-ITX test bench/case for PCIe UART or discrete GPU access)",
+    "board_revision": "pending_physical_probe",
+    "serial_number_redacted": "pending_physical_probe"
+  },
+  "cpu_chipset": {
+    "vendor": "AMD",
+    "processor_family": "Ryzen AI Max 300 Series (Strix Halo, Zen 5)",
+    "processor_model": "Ryzen AI Max+ 395",
+    "chipset": "AMD Strix Halo Integrated SoC / FCH",
+    "memory_topology": "Unified 256-bit LPDDR5X (64 GB or 128 GB soldered, shared across CPU/GPU/NPU)",
+    "cpuid_signature": "pending_physical_probe"
+  },
+  "firmware": {
+    "type": "UEFI 2.x (InsydeH2O) + Open-Source Zephyr Embedded Controller (EC)",
+    "measured_version": "pending_physical_probe",
+    "measured_build_sha256": "pending_physical_probe",
+    "secure_boot_custom_keys": "supported_documented",
+    "update_mechanism": "LVFS / fwupd and UEFI capsule; open-source EC repository",
+    "required_uefi_settings": [
+      "Enable AMD-Vi (IOMMU), DMA Protection, and Interrupt Remapping",
+      "Disable USB4 PCIe tunneling by default to prevent external DMA trust-boundary bypass",
+      "Configure fixed UMA/unified memory carving policy for reproducible boot memory map",
+      "Disable Fast Boot and enforce pure x86-64 UEFI boot handoff"
+    ],
+    "terms_and_redistribution": "Proprietary AGESA/PSP UEFI firmware with open-source Zephyr EC firmware and user-owned Secure Boot keys. AMD GPU (PSP/SMU/MES/DMCUB/GC/SDMA) and XDNA 2 NPU firmware require redistributable signed binary blobs from linux-firmware."
+  },
+  "debug_interfaces": {
+    "primary_serial": "Standard PCIe 16550 UART add-in card installed in the Mini-ITX open-ended PCIe 4.0 x4 slot (requires standard Mini-ITX enclosure or open test bench)",
+    "secondary_serial": "Open-source Zephyr EC UART console and AMD FCH MMIO UART (verify ACPI SPCR availability during METAL)",
+    "out_of_band_power": "External switched PDU and EC power-control header for RECOVER power-cut rig (no Intel AMT equivalent)",
+    "usb_debug": "xHCI Debug Capability (DbC) candidate on USB4/USB-C ports (verify port routing during METAL)"
+  },
+  "iommu": {
+    "architecture": "AMD-Vi",
+    "acpi_table": "IVRS",
+    "dma_remapping": "documented_spec",
+    "interrupt_remapping": "documented_spec",
+    "pcie_acs_expectation": "Dedicated root-port ACS expected on dual M.2 NVMe slots, RTL8126 5GbE, and PCIe 4.0 x4 slot; verify exact IOMMU groups for integrated RDNA 3.5 GPU, XDNA 2 NPU, and USB4/xHCI controllers.",
+    "flr_expectation": "PCIe FLR expected on NVMe, RTL8126, xHCI, and PCIe x4 slot; verify AMD RDNA 3.5 mode2/soft reset and XDNA 2 NPU reset isolation on physical silicon.",
+    "iommu_group_layout": "pending_physical_probe"
+  },
+  "expansion_fallback": {
+    "pcie_slots": "1x open-ended PCIe 4.0 x4 slot (25W max power; externally accessible when mounted in a standard Mini-ITX case or open test bench)",
+    "graphics_reset_mitigation": "Serves as the vendor-independent fallback if primary Intel VT-d / Xe-LPG / NPU 3720 fails qualification; also supports discrete PCIe display/compute separation within the 25W PCIe x4 power budget."
+  },
+  "peripherals": [
+    {
+      "subsystem": "serial_debug",
+      "name": "PCIe 16550 UART Add-In Card + Open Zephyr EC / AMD FCH UART",
+      "device_class": "serial_uart_16550",
+      "identity": {
+        "vendor_id": "pending_physical_probe",
+        "device_id": "pending_physical_probe",
+        "subsystem_id": "pending_physical_probe",
+        "revision": "pending_physical_probe",
+        "identity_status": "pending_physical_probe"
+      },
+      "status": "candidate",
+      "isolation_model": "kernel_console_owned",
+      "reset_capability": "uart_fifo_and_lcr_reinit",
+      "driver_target_task": "METAL",
+      "documentation_gaps": [
+        "Stock Framework Desktop chassis has no rear DB9 RS-232 port or legacy 0x3F8 header; requires a standard Mini-ITX test bench/case with a PCIe 16550 UART card (or verified FCH MMIO UART / xHCI DbC).",
+        "Exact PCIe 16550 UART card vendor_id, device_id, BAR layout, and ACPI SPCR presence are pending_physical_probe."
+      ],
+      "verification_criteria": {
+        "detected": "PCIe 16550 UART BAR (or ACPI SPCR FCH UART) probed and UART LSR/scratch registers respond.",
+        "functional": "Deterministic serial boot log and panic frame captured at 115200 8N1 during METAL bring-up.",
+        "qualified": "Repeated cold boots emit complete serial memory maps reconciled against UEFI firmware."
+      },
+      "evidence_ref": null,
+      "evidence_sha256": null
+    },
+    {
+      "subsystem": "dma_iommu",
+      "name": "AMD-Vi IOMMU and Interrupt Remapping (Strix Halo / Zen 5)",
+      "device_class": "iommu_amdvi",
+      "identity": {
+        "vendor_id": "0x1022",
+        "device_id": "pending_physical_probe",
+        "subsystem_id": "pending_physical_probe",
+        "revision": "pending_physical_probe",
+        "identity_status": "pending_physical_probe"
+      },
+      "status": "candidate",
+      "isolation_model": "hardware_iommu_domain_per_group",
+      "reset_capability": "iommu_command_buffer_invalidation",
+      "driver_target_task": "DMA",
+      "documentation_gaps": [
+        "Exact AMD-Vi PCI function device_id, subsystem_id, ACPI IVRS table layout, IVMD exclusion ranges, and PCIe ACS group topology are pending_physical_probe.",
+        "Verify AMD-Vi interrupt remapping table (IRT) and unified-memory ATS/PRI isolation across iGPU and XDNA 2 NPU."
+      ],
+      "verification_criteria": {
+        "detected": "ACPI IVRS parsed and AMD-Vi PCI/MMIO capability and extended-feature registers read.",
+        "functional": "DMA remapping and interrupt remapping enabled; out-of-domain DMA faults cleanly into the AMD-Vi event log.",
+        "qualified": "Physical IOMMU isolation, buffer revocation, and reset quarantine pass DMA acceptance tests."
+      },
+      "evidence_ref": null,
+      "evidence_sha256": null
+    },
+    {
+      "subsystem": "display",
+      "name": "AMD DCN 3.5 Display Engine (UEFI GOP + DisplayPort 2.1 / HDMI 2.1)",
+      "device_class": "display_controller",
+      "identity": {
+        "vendor_id": "0x1002",
+        "device_id": "pending_physical_probe",
+        "subsystem_id": "pending_physical_probe",
+        "revision": "pending_physical_probe",
+        "identity_status": "pending_physical_probe"
+      },
+      "status": "candidate",
+      "isolation_model": "compositor_owned_scanout_iommu_domain",
+      "reset_capability": "dcn_pipe_reset_separate_verification_required",
+      "driver_target_task": "IO",
+      "documentation_gaps": [
+        "Exact Strix Halo Radeon 8060S (gfx1151) PCI device_id, subsystem_id, revision, and UEFI GOP framebuffer layout are pending_physical_probe.",
+        "AMD DMCUB display microcontroller firmware is a signed binary blob from linux-firmware/amdgpu.",
+        "Verify 2560x1440 @ 120 Hz DisplayPort 2.1 / HDMI 2.1 mode-setting and confirm GPU mode2 compute reset does not disturb protected approval scanout."
+      ],
+      "verification_criteria": {
+        "detected": "AMD display PCI function enumerated and UEFI GOP framebuffer handoff verified.",
+        "functional": "Native display driver reads EDID, sets 2560x1440 @ 120 Hz mode, and flips compositor buffers with explicit fences.",
+        "qualified": "Physical hotplug, driver restart, and 120 Hz frame deadlines pass without compromising protected approval scanout."
+      },
+      "evidence_ref": null,
+      "evidence_sha256": null
+    },
+    {
+      "subsystem": "storage",
+      "name": "Dual M.2 2280 PCIe 4.0 x4 NVMe Slots (Direct SoC PCIe)",
+      "device_class": "nvme_block_controller",
+      "identity": {
+        "vendor_id": "pending_physical_probe",
+        "device_id": "pending_physical_probe",
+        "subsystem_id": "pending_physical_probe",
+        "revision": "pending_physical_probe",
+        "identity_status": "pending_physical_probe"
+      },
+      "status": "candidate",
+      "isolation_model": "dedicated_iommu_domain_supervised_driver",
+      "reset_capability": "pcie_flr_and_nvme_cc_en_reset",
+      "driver_target_task": "IO",
+      "documentation_gaps": [
+        "Installed M.2 NVMe SSD vendor_id, device_id, subsystem_id, and controller firmware revision are pending_physical_probe.",
+        "Verify both M.2 root ports expose independent PCIe ACS groups and clean FLR without disturbing the sibling slot.",
+        "Verify NVMe Flush/FUA durability under physical power-cut testing (RECOVER)."
+      ],
+      "verification_criteria": {
+        "detected": "NVMe controller enumerated on direct PCIe 4.0 x4 root port and Identify data captured.",
+        "functional": "Supervised NVMe driver executes IOMMU-isolated DMA read/write/flush and clean restart.",
+        "qualified": "Zero lost acknowledged writes or partial roots across physical power-cut rig runs."
+      },
+      "evidence_ref": null,
+      "evidence_sha256": null
+    },
+    {
+      "subsystem": "input_usb",
+      "name": "AMD Strix Halo Integrated USB4 / xHCI Host Controllers (HID Keyboard / Pointer)",
+      "device_class": "usb_xhci_controller",
+      "identity": {
+        "vendor_id": "0x1022",
+        "device_id": "pending_physical_probe",
+        "subsystem_id": "pending_physical_probe",
+        "revision": "pending_physical_probe",
+        "identity_status": "pending_physical_probe"
+      },
+      "status": "candidate",
+      "isolation_model": "dedicated_iommu_domain_input_router",
+      "reset_capability": "xhci_hcrst_and_pcie_flr",
+      "driver_target_task": "IO",
+      "documentation_gaps": [
+        "Exact AMD xHCI/USB4 PCI device_ids, subsystem_ids, and port separation between USB4 and rear USB-A HID ports are pending_physical_probe.",
+        "Verify USB4 PCIe tunneling remains disabled in firmware/OS policy so external USB-C ports cannot bypass DMA isolation."
+      ],
+      "verification_criteria": {
+        "detected": "xHCI controllers enumerated, BIOS handoff completed, and HID keyboard/pointer descriptors parsed.",
+        "functional": "Supervised xHCI driver routes physical HID events and recovers cleanly from hot-unplug and restart.",
+        "qualified": "Physical unplug, restart, and input latency checks pass with zero leaked IOMMU mappings."
+      },
+      "evidence_ref": null,
+      "evidence_sha256": null
+    },
+    {
+      "subsystem": "network_wired",
+      "name": "Realtek RTL8126 5GbE PCIe Ethernet Controller",
+      "device_class": "ethernet_wired_nic",
+      "identity": {
+        "vendor_id": "0x10ec",
+        "device_id": "0x8126",
+        "subsystem_id": "pending_physical_probe",
+        "revision": "pending_physical_probe",
+        "identity_status": "documented_spec"
+      },
+      "status": "candidate",
+      "isolation_model": "dedicated_iommu_domain_supervised_driver",
+      "reset_capability": "pcie_flr_and_nic_sw_reset_unverified",
+      "driver_target_task": "IO",
+      "documentation_gaps": [
+        "Exact RTL8126 PCI subsystem_id and MAC/PHY revision are pending_physical_probe.",
+        "Realtek does not publish an open register-level programmer manual for RTL8126; driver bring-up depends on the open Linux r8169 source and hardware probing.",
+        "RTL8126 PHY microcode updates may require redistributable firmware blobs from linux-firmware/rtl_nic."
+      ],
+      "verification_criteria": {
+        "detected": "RTL8126 PCI function enumerated, MAC address read, and Ethernet PHY link state verified.",
+        "functional": "Supervised NIC driver exchanges authenticated fixture packets over AMD-Vi mapped rings and survives restart.",
+        "qualified": "Physical link unplug, driver restart, and scoped network policy checks pass with bounded reclamation."
+      },
+      "evidence_ref": null,
+      "evidence_sha256": null
+    },
+    {
+      "subsystem": "power_reset",
+      "name": "ACPI FADT + Open-Source Zephyr EC Power-Off, Reset, and Thermal Telemetry",
+      "device_class": "acpi_power_reset",
+      "identity": {
+        "vendor_id": "ACPI:FADT",
+        "device_id": "pending_physical_probe",
+        "subsystem_id": null,
+        "revision": "pending_physical_probe",
+        "identity_status": "pending_physical_probe"
+      },
+      "status": "candidate",
+      "isolation_model": "kernel_and_power_service_privileged",
+      "reset_capability": "acpi_reset_reg_and_ec_poweroff",
+      "driver_target_task": "IO",
+      "documentation_gaps": [
+        "Exact ACPI FADT/DSDT power tables, Zephyr EC firmware revision/hash, and AMD SMU energy telemetry interfaces are pending_physical_probe.",
+        "Strix Halo uses S0ix modern standby rather than legacy S3; 100-cycle suspend/resume stability must be verified in Release 3 POWER."
+      ],
+      "verification_criteria": {
+        "detected": "ACPI FADT tables and Zephyr EC LPC/eSPI interface probed.",
+        "functional": "Clean ACPI S5 power-off, cold reboot, and thermal/power telemetry verified on hardware.",
+        "qualified": "Power-off, reboot, and Release 3 POWER 100-cycle suspend/wake drills pass with zero lost state."
+      },
+      "evidence_ref": null,
+      "evidence_sha256": null
+    },
+    {
+      "subsystem": "gpu",
+      "name": "AMD Radeon 8060S Integrated GPU (RDNA 3.5 / gfx1151, Unified LPDDR5X)",
+      "device_class": "gpu_compute_and_render",
+      "identity": {
+        "vendor_id": "0x1002",
+        "device_id": "pending_physical_probe",
+        "subsystem_id": "pending_physical_probe",
+        "revision": "pending_physical_probe",
+        "identity_status": "pending_physical_probe"
+      },
+      "status": "candidate",
+      "isolation_model": "exclusive_or_brokered_mes_queue_pending_reset_audit",
+      "reset_capability": "amdgpu_soft_and_mode2_reset_unverified",
+      "driver_target_task": "GPU",
+      "documentation_gaps": [
+        "Exact Strix Halo Radeon 8060S (gfx1151) PCI device_id, subsystem_id, and silicon revision are pending_physical_probe.",
+        "Requires signed AMD firmware blobs (PSP, SMU, MES, GC, SDMA, VCN) from linux-firmware/amdgpu.",
+        "Verify unified-memory GTT/TTM boundary enforcement, VGPR/queue-reset stability on gfx1151, and post-job memory zeroing.",
+        "Verify per-client DRM fdinfo / hardware counter error bounds and confirm mode2 compute reset does not blank DCN 3.5 display scanout."
+      ],
+      "verification_criteria": {
+        "detected": "Radeon 8060S PCI device enumerated under AMD-Vi and PSP/MES firmware versions probed.",
+        "functional": "Bounded compute job completes, hung queue resets cleanly without display loss, and freed unified memory is cleared.",
+        "qualified": "Independent reference accounting reconciliation publishes verified error bounds and reset-isolation policy."
+      },
+      "evidence_ref": null,
+      "evidence_sha256": null
+    },
+    {
+      "subsystem": "npu",
+      "name": "AMD Ryzen AI XDNA 2 NPU (50 TOPS, amdxdna)",
+      "device_class": "npu_accelerator",
+      "identity": {
+        "vendor_id": "0x1022",
+        "device_id": "pending_physical_probe",
+        "subsystem_id": "pending_physical_probe",
+        "revision": "pending_physical_probe",
+        "identity_status": "pending_physical_probe"
+      },
+      "status": "candidate",
+      "isolation_model": "iommu_backed_hw_context_exclusive_until_verified",
+      "reset_capability": "npu_mailbox_and_pcie_reset_unverified",
+      "driver_target_task": "NPROBE",
+      "documentation_gaps": [
+        "Exact Strix Halo XDNA 2 PCI device_id, subsystem_id, and AIE2P silicon revision are pending_physical_probe.",
+        "Signed AMD NPU firmware binary (amdnpu/npu.sbin) enforces strict protocol major-version coupling (aie2_check_protocol) with the kernel driver.",
+        "Hardware cycle/energy counters, memory zeroing on teardown, and fault reset under hostile graphs are unverified until NPROBE."
+      ],
+      "verification_criteria": {
+        "detected": "XDNA 2 PCI function enumerated under AMD-Vi and firmware protocol handshake probed during NPROBE.",
+        "functional": "Model graph loads, runs bounded inference, reports telemetry (or explicit unavailable labels), and resets cleanly.",
+        "qualified": "Real inference on physical XDNA 2 NPU passes quality, transfer accounting, memory clearing, and thermal load tests in NPU."
+      },
+      "evidence_ref": null,
+      "evidence_sha256": null
+    }
+  ]
+}
