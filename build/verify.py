@@ -16,12 +16,13 @@ import tempfile
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_PINS = REPO_ROOT / "build" / "pins.lock.json"
-DEFAULT_OUT_DIR = REPO_ROOT / "target" / "verify-out" / "BASE"
+DEFAULT_OUT_ROOT = REPO_ROOT / "target" / "verify-out"
 HEX64_RE = re.compile(r"^[0-9a-f]{64}$")
 HEX40_RE = re.compile(r"^[0-9a-f]{40}$")
 QEMU_VERSION_RE = re.compile(r"QEMU emulator version\s+([0-9]+\.[0-9]+\.[0-9]+)")
 LD_PROJECT_RE = re.compile(r"PROJECT:(ld-[^\s]+)")
 EMBEDDED_MARKER = b"AUXOS_BASE_FIXTURE\0"
+
 BASE_BUILD_INPUTS = (
     ".cargo/config.toml",
     ".gitattributes",
@@ -36,6 +37,15 @@ BASE_BUILD_INPUTS = (
     "planning/auxos.graph.json",
     "planning/AuxOS-Roadmap.md",
 )
+
+TASK_INPUTS = {
+    "BASE": BASE_BUILD_INPUTS,
+    "BOARD": BASE_BUILD_INPUTS + ("platform/boards",),
+    "BOOT": BASE_BUILD_INPUTS + ("boot",),
+    "SPEC": BASE_BUILD_INPUTS + ("spec/authority",),
+    "TASK": BASE_BUILD_INPUTS + ("spec/tasks",),
+    "RUNE": BASE_BUILD_INPUTS + ("ui/host",),
+}
 
 
 class VerificationError(Exception):
@@ -442,6 +452,15 @@ def write_json(path: Path, payload: dict) -> None:
     path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
 
+def task_env(pins: dict) -> dict[str, str]:
+    host_env = pins["rust_host"]["host"].upper().replace("-", "_")
+    env = dict(os.environ)
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
+    env["CARGO_TERM_COLOR"] = "never"
+    env[f"CARGO_TARGET_{host_env}_LINKER"] = pins["darwin_linker"]["cc_binary"]
+    return env
+
+
 def run_logged(
     cmd: list[str],
     cwd: Path,
@@ -486,6 +505,50 @@ def run_checked(
             f"{label} failed with exit {result['exit_code']} (see {log_path}): {detail}"
         )
     return result
+
+
+def step_record(name: str, result: dict) -> dict:
+    return {
+        "name": name,
+        "log_file": result["log_file"],
+        "log_sha256": result["log_sha256"],
+    }
+
+
+def require_task_path(path: Path, task_id: str) -> None:
+    if not path.exists():
+        raise VerificationError(f"{task_id} source path not present: {path}")
+
+
+def git_source_state(repo_root: Path, input_paths: tuple[str, ...] = BASE_BUILD_INPUTS) -> dict:
+    rev = run_probe(["git", "-C", str(repo_root), "rev-parse", "HEAD"], "git rev-parse HEAD").strip()
+    status_out = run_probe(
+        ["git", "-C", str(repo_root), "status", "--porcelain", "--", *input_paths],
+        "git status (task inputs)",
+    )
+    dirty_inputs = [line for line in status_out.splitlines() if line.strip()]
+    return {
+        "revision": rev,
+        "clean_inputs": not dirty_inputs,
+        "dirty_inputs": dirty_inputs,
+    }
+
+
+def task_report_header(
+    task_id: str,
+    source_state: dict,
+    invoked_command: list[str],
+    pin_report: dict,
+) -> dict:
+    return {
+        "task": task_id,
+        "status": "passed",
+        "revision": source_state["revision"],
+        "clean_inputs": source_state["clean_inputs"],
+        "dirty_inputs": source_state["dirty_inputs"],
+        "command": invoked_command,
+        "pins": pin_report,
+    }
 
 
 def check_graph(repo_root: Path, state_path: Path, out_dir: Path) -> dict:
@@ -695,12 +758,7 @@ def execute_tests(pins: dict, pin_report: dict, repo_root: Path, out_dir: Path) 
     channel = pins["rust_host"]["toolchain"]
     binary_name = pins["reproducibility"]["fixture_binary"]
     logs_dir = out_dir / "logs"
-
-    host_env = pins["rust_host"]["host"].upper().replace("-", "_")
-    env = dict(os.environ)
-    env["PYTHONDONTWRITEBYTECODE"] = "1"
-    env["CARGO_TERM_COLOR"] = "never"
-    env[f"CARGO_TARGET_{host_env}_LINKER"] = pins["darwin_linker"]["cc_binary"]
+    env = task_env(pins)
 
     with tempfile.TemporaryDirectory(prefix="auxos-test-target-") as tmp_target:
         target_dir = Path(tmp_target)
@@ -799,18 +857,18 @@ def execute_tests(pins: dict, pin_report: dict, repo_root: Path, out_dir: Path) 
         "fixture_manifest": manifest_payload,
         "pins": pin_report,
         "steps": [
-            {"name": "cargo_test", "log_file": rust_test["log_file"], "log_sha256": rust_test["log_sha256"]},
-            {"name": "cargo_clippy", "log_file": rust_clippy["log_file"], "log_sha256": rust_clippy["log_sha256"]},
-            {"name": "cargo_fmt", "log_file": rust_fmt["log_file"], "log_sha256": rust_fmt["log_sha256"]},
-            {"name": "cargo_build_dev", "log_file": rust_build_dev["log_file"], "log_sha256": rust_build_dev["log_sha256"]},
-            {"name": "fixture_verify_self", "log_file": fixture_ok["log_file"], "log_sha256": fixture_ok["log_sha256"]},
+            step_record("cargo_test", rust_test),
+            step_record("cargo_clippy", rust_clippy),
+            step_record("cargo_fmt", rust_fmt),
+            step_record("cargo_build_dev", rust_build_dev),
+            step_record("fixture_verify_self", fixture_ok),
             {
                 "name": "fixture_negative_cli",
                 "exit_code": fixture_bad["exit_code"],
                 "log_file": fixture_bad["log_file"],
                 "log_sha256": fixture_bad["log_sha256"],
             },
-            {"name": "build_unittest", "log_file": py_tests["log_file"], "log_sha256": py_tests["log_sha256"]},
+            step_record("build_unittest", py_tests),
         ],
     }
     write_json(out_dir / "test.json", report)
@@ -823,55 +881,788 @@ def run_tests(pins_path: Path, repo_root: Path, out_dir: Path) -> dict:
     return execute_tests(pins, pin_report, repo_root, out_dir)
 
 
-def git_source_state(repo_root: Path) -> dict:
-    rev = run_probe(["git", "-C", str(repo_root), "rev-parse", "HEAD"], "git rev-parse HEAD").strip()
-    status_out = run_probe(
-        ["git", "-C", str(repo_root), "status", "--porcelain", "--", *BASE_BUILD_INPUTS],
-        "git status (BASE inputs)",
-    )
-    dirty_inputs = [line for line in status_out.splitlines() if line.strip()]
-    return {
-        "revision": rev,
-        "clean_inputs": not dirty_inputs,
-        "dirty_inputs": dirty_inputs,
+def execute_verify_base(
+    pins: dict,
+    pin_report: dict,
+    repo_root: Path,
+    out_dir: Path,
+    invoked_command: list[str],
+) -> dict:
+    source_state = git_source_state(repo_root, TASK_INPUTS["BASE"])
+    graph_report = check_graph(repo_root, repo_root / "planning" / "state.json", out_dir)
+    test_report = execute_tests(pins, pin_report, repo_root, out_dir)
+    repro_report = execute_repro_build(pins, pin_report, repo_root, out_dir)
+
+    report = task_report_header("BASE", source_state, invoked_command, pin_report)
+    report["graph"] = graph_report
+    report["tests"] = {
+        "status": test_report["status"],
+        "fixture_manifest": test_report["fixture_manifest"],
+        "steps": test_report["steps"],
     }
+    report["repro_build"] = {
+        "status": repro_report["status"],
+        "byte_identical": repro_report["byte_identical"],
+        "fixture_sha256": repro_report["fixture_sha256"],
+        "fixture_size_bytes": repro_report["fixture_size_bytes"],
+        "unsigned": repro_report["unsigned"],
+        "builds": repro_report["builds"],
+    }
+    write_json(out_dir / "report.json", report)
+    return report
 
 
-def run_verify_base(
+def execute_verify_board(
+    pins: dict,
+    pin_report: dict,
+    repo_root: Path,
+    out_dir: Path,
+    invoked_command: list[str],
+) -> dict:
+    board_dir = repo_root / "platform" / "boards"
+    validate_py = board_dir / "validate.py"
+    require_task_path(validate_py, "BOARD")
+
+    source_state = git_source_state(repo_root, TASK_INPUTS["BOARD"])
+    logs_dir = out_dir / "logs"
+    env = task_env(pins)
+
+    validate_res = run_checked(
+        [sys.executable, "-B", str(validate_py)],
+        cwd=repo_root,
+        env=env,
+        log_path=logs_dir / "board-validate.log",
+        label="BOARD validate.py",
+    )
+
+    with tempfile.TemporaryDirectory(prefix="auxos-board-gaps-") as tmp:
+        gaps_a = Path(tmp) / "gaps-1.json"
+        gaps_b = Path(tmp) / "gaps-2.json"
+        report_a = run_checked(
+            [sys.executable, "-B", str(validate_py), "--report", "json", "--output", str(gaps_a)],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "board-gaps-1.log",
+            label="BOARD gap report (run 1)",
+        )
+        report_b = run_checked(
+            [sys.executable, "-B", str(validate_py), "--report", "json", "--output", str(gaps_b)],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "board-gaps-2.log",
+            label="BOARD gap report (run 2)",
+        )
+        bytes_a = gaps_a.read_bytes()
+        bytes_b = gaps_b.read_bytes()
+        if bytes_a != bytes_b:
+            raise VerificationError("BOARD JSON gap report is not deterministic across two runs")
+        gaps_dest = out_dir / "gaps.json"
+        gaps_dest.parent.mkdir(parents=True, exist_ok=True)
+        gaps_dest.write_bytes(bytes_a)
+        gaps_sha = sha256_bytes(bytes_a)
+
+    unit_res = run_checked(
+        [sys.executable, "-B", "-m", "unittest", "-v"],
+        cwd=board_dir,
+        env=env,
+        log_path=logs_dir / "board-unittest.log",
+        label="BOARD unit tests",
+    )
+
+    report = task_report_header("BOARD", source_state, invoked_command, pin_report)
+    report["artifacts"] = {
+        "gaps_json": "gaps.json",
+        "gaps_json_sha256": gaps_sha,
+        "gaps_byte_identical": True,
+    }
+    report["steps"] = [
+        step_record("board_validate", validate_res),
+        step_record("board_gaps_run1", report_a),
+        step_record("board_gaps_run2", report_b),
+        step_record("board_unittest", unit_res),
+    ]
+    write_json(out_dir / "report.json", report)
+    return report
+
+
+def execute_verify_boot(
+    pins: dict,
+    pin_report: dict,
+    repo_root: Path,
+    out_dir: Path,
+    invoked_command: list[str],
+) -> dict:
+    boot_dir = repo_root / "boot"
+    boot_manifest = boot_dir / "Cargo.toml"
+    boot_harness = boot_dir / "qemu" / "run_boot_test.py"
+    require_task_path(boot_manifest, "BOOT")
+    require_task_path(boot_harness, "BOOT")
+
+    source_state = git_source_state(repo_root, TASK_INPUTS["BOOT"])
+    logs_dir = out_dir / "logs"
+    env = task_env(pins)
+    stable = pins["rust_host"]["toolchain"]
+    nightly = pins["rust_kernel_nightly"]["toolchain"]
+
+    with tempfile.TemporaryDirectory(prefix="auxos-boot-verify-") as tmp:
+        tmp_root = Path(tmp)
+        clippy_dir = tmp_root / "clippy"
+        host_dir = tmp_root / "host"
+        qemu_dir = tmp_root / "qemu"
+        qemu_report_path = out_dir / "qemu-report.json"
+
+        fmt_res = run_checked(
+            ["cargo", f"+{stable}", "fmt", "--manifest-path", str(boot_manifest), "--all", "--", "--check"],
+            cwd=boot_dir,
+            env=env,
+            log_path=logs_dir / "boot-fmt.log",
+            label="BOOT cargo fmt",
+        )
+        clippy_handoff = run_checked(
+            [
+                "cargo",
+                f"+{stable}",
+                "clippy",
+                "--manifest-path",
+                str(boot_manifest),
+                "-p",
+                "auxos-boot-handoff",
+                "--all-targets",
+                "--offline",
+                "--locked",
+                "--target-dir",
+                str(clippy_dir),
+                "--",
+                "-D",
+                "warnings",
+            ],
+            cwd=boot_dir,
+            env=env,
+            log_path=logs_dir / "boot-clippy-handoff.log",
+            label="BOOT clippy handoff",
+        )
+        clippy_uefi = run_checked(
+            [
+                "cargo",
+                f"+{stable}",
+                "clippy",
+                "--manifest-path",
+                str(boot_manifest),
+                "-p",
+                "auxos-uefi-loader",
+                "--target",
+                "x86_64-unknown-uefi",
+                "--offline",
+                "--locked",
+                "--target-dir",
+                str(clippy_dir),
+                "--",
+                "-D",
+                "warnings",
+            ],
+            cwd=boot_dir,
+            env=env,
+            log_path=logs_dir / "boot-clippy-uefi.log",
+            label="BOOT clippy uefi-loader",
+        )
+        clippy_uefi_neg = run_checked(
+            [
+                "cargo",
+                f"+{stable}",
+                "clippy",
+                "--manifest-path",
+                str(boot_manifest),
+                "-p",
+                "auxos-uefi-loader",
+                "--target",
+                "x86_64-unknown-uefi",
+                "--features",
+                "test-malformed-handoff",
+                "--offline",
+                "--locked",
+                "--target-dir",
+                str(clippy_dir),
+                "--",
+                "-D",
+                "warnings",
+            ],
+            cwd=boot_dir,
+            env=env,
+            log_path=logs_dir / "boot-clippy-uefi-neg.log",
+            label="BOOT clippy uefi-loader (test-malformed-handoff)",
+        )
+        clippy_kernel = run_checked(
+            [
+                "cargo",
+                f"+{nightly}",
+                "clippy",
+                "--manifest-path",
+                str(boot_manifest),
+                "-p",
+                "auxos-boot-kernel",
+                "-Z",
+                "build-std=core,compiler_builtins",
+                "-Z",
+                "build-std-features=compiler-builtins-mem",
+                "--target",
+                "x86_64-unknown-none",
+                "--offline",
+                "--target-dir",
+                str(clippy_dir),
+                "--",
+                "-D",
+                "warnings",
+            ],
+            cwd=boot_dir,
+            env=env,
+            log_path=logs_dir / "boot-clippy-kernel.log",
+            label="BOOT clippy kernel",
+        )
+        clippy_kernel_neg = run_checked(
+            [
+                "cargo",
+                f"+{nightly}",
+                "clippy",
+                "--manifest-path",
+                str(boot_manifest),
+                "-p",
+                "auxos-boot-kernel",
+                "-Z",
+                "build-std=core,compiler_builtins",
+                "-Z",
+                "build-std-features=compiler-builtins-mem",
+                "--target",
+                "x86_64-unknown-none",
+                "--features",
+                "test-fatal-exception",
+                "--offline",
+                "--target-dir",
+                str(clippy_dir),
+                "--",
+                "-D",
+                "warnings",
+            ],
+            cwd=boot_dir,
+            env=env,
+            log_path=logs_dir / "boot-clippy-kernel-neg.log",
+            label="BOOT clippy kernel (test-fatal-exception)",
+        )
+        test_handoff = run_checked(
+            [
+                "cargo",
+                f"+{stable}",
+                "test",
+                "--manifest-path",
+                str(boot_manifest),
+                "-p",
+                "auxos-boot-handoff",
+                "--offline",
+                "--locked",
+                "--target-dir",
+                str(host_dir),
+            ],
+            cwd=boot_dir,
+            env=env,
+            log_path=logs_dir / "boot-test-handoff.log",
+            label="BOOT cargo test handoff",
+        )
+        qemu_res = run_checked(
+            [
+                sys.executable,
+                "-B",
+                "-O",
+                str(boot_harness),
+                "--target-dir",
+                str(qemu_dir),
+                "--report",
+                str(qemu_report_path),
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "boot-qemu.log",
+            label="BOOT QEMU harness",
+        )
+
+    if not qemu_report_path.is_file():
+        raise VerificationError(f"BOOT QEMU harness did not produce report: {qemu_report_path}")
+
+    report = task_report_header("BOOT", source_state, invoked_command, pin_report)
+    report["artifacts"] = {
+        "qemu_report": qemu_report_path.name,
+        "qemu_report_sha256": sha256_file(qemu_report_path),
+    }
+    report["steps"] = [
+        step_record("boot_fmt", fmt_res),
+        step_record("boot_clippy_handoff", clippy_handoff),
+        step_record("boot_clippy_uefi", clippy_uefi),
+        step_record("boot_clippy_uefi_neg", clippy_uefi_neg),
+        step_record("boot_clippy_kernel", clippy_kernel),
+        step_record("boot_clippy_kernel_neg", clippy_kernel_neg),
+        step_record("boot_test_handoff", test_handoff),
+        step_record("boot_qemu", qemu_res),
+    ]
+    write_json(out_dir / "report.json", report)
+    return report
+
+
+def execute_verify_spec(
+    pins: dict,
+    pin_report: dict,
+    repo_root: Path,
+    out_dir: Path,
+    invoked_command: list[str],
+) -> dict:
+    spec_manifest = repo_root / "spec" / "authority" / "Cargo.toml"
+    require_task_path(spec_manifest, "SPEC")
+
+    source_state = git_source_state(repo_root, TASK_INPUTS["SPEC"])
+    logs_dir = out_dir / "logs"
+    env = task_env(pins)
+    stable = pins["rust_host"]["toolchain"]
+
+    with tempfile.TemporaryDirectory(prefix="auxos-spec-verify-") as tmp:
+        target_dir = Path(tmp)
+        fmt_res = run_checked(
+            ["cargo", f"+{stable}", "fmt", "--manifest-path", str(spec_manifest), "--check"],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "spec-fmt.log",
+            label="SPEC cargo fmt",
+        )
+        clippy_nostd = run_checked(
+            [
+                "cargo",
+                f"+{stable}",
+                "clippy",
+                "--manifest-path",
+                str(spec_manifest),
+                "--no-default-features",
+                "--offline",
+                "--locked",
+                "--target-dir",
+                str(target_dir),
+                "--",
+                "-D",
+                "warnings",
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "spec-clippy-nostd.log",
+            label="SPEC clippy (no_std)",
+        )
+        clippy_all = run_checked(
+            [
+                "cargo",
+                f"+{stable}",
+                "clippy",
+                "--manifest-path",
+                str(spec_manifest),
+                "--all-targets",
+                "--offline",
+                "--locked",
+                "--target-dir",
+                str(target_dir),
+                "--",
+                "-D",
+                "warnings",
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "spec-clippy-all.log",
+            label="SPEC clippy (all targets)",
+        )
+        clippy_fault = run_checked(
+            [
+                "cargo",
+                f"+{stable}",
+                "clippy",
+                "--manifest-path",
+                str(spec_manifest),
+                "--all-targets",
+                "--features",
+                "fault-injection",
+                "--offline",
+                "--locked",
+                "--target-dir",
+                str(target_dir),
+                "--",
+                "-D",
+                "warnings",
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "spec-clippy-fault.log",
+            label="SPEC clippy (fault-injection)",
+        )
+        test_res = run_checked(
+            [
+                "cargo",
+                f"+{stable}",
+                "test",
+                "--manifest-path",
+                str(spec_manifest),
+                "--offline",
+                "--locked",
+                "--target-dir",
+                str(target_dir),
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "spec-test.log",
+            label="SPEC cargo test",
+        )
+        explore_prod = run_checked(
+            [
+                "cargo",
+                f"+{stable}",
+                "run",
+                "--manifest-path",
+                str(spec_manifest),
+                "--release",
+                "--offline",
+                "--locked",
+                "--target-dir",
+                str(target_dir),
+                "--bin",
+                "explore",
+                "--",
+                "verify-fixtures",
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "spec-explore-prod.log",
+            label="SPEC explore verify-fixtures",
+        )
+        explore_fault = run_checked(
+            [
+                "cargo",
+                f"+{stable}",
+                "run",
+                "--manifest-path",
+                str(spec_manifest),
+                "--features",
+                "fault-injection",
+                "--release",
+                "--offline",
+                "--locked",
+                "--target-dir",
+                str(target_dir),
+                "--bin",
+                "explore",
+                "--",
+                "verify-fixtures",
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "spec-explore-fault.log",
+            label="SPEC explore verify-fixtures (fault-injection)",
+        )
+
+    report = task_report_header("SPEC", source_state, invoked_command, pin_report)
+    report["steps"] = [
+        step_record("spec_fmt", fmt_res),
+        step_record("spec_clippy_nostd", clippy_nostd),
+        step_record("spec_clippy_all", clippy_all),
+        step_record("spec_clippy_fault", clippy_fault),
+        step_record("spec_test", test_res),
+        step_record("spec_explore_prod", explore_prod),
+        step_record("spec_explore_fault", explore_fault),
+    ]
+    write_json(out_dir / "report.json", report)
+    return report
+
+
+def execute_verify_task(
+    pins: dict,
+    pin_report: dict,
+    repo_root: Path,
+    out_dir: Path,
+    invoked_command: list[str],
+) -> dict:
+    task_dir = repo_root / "spec" / "tasks"
+    task_manifest = task_dir / "Cargo.toml"
+    roundtrip_py = task_dir / "verify_roundtrip.py"
+    require_task_path(task_manifest, "TASK")
+    require_task_path(roundtrip_py, "TASK")
+
+    source_state = git_source_state(repo_root, TASK_INPUTS["TASK"])
+    logs_dir = out_dir / "logs"
+    env = task_env(pins)
+    stable = pins["rust_host"]["toolchain"]
+
+    with tempfile.TemporaryDirectory(prefix="auxos-task-verify-") as tmp:
+        target_dir = Path(tmp)
+        fmt_res = run_checked(
+            ["cargo", f"+{stable}", "fmt", "--manifest-path", str(task_manifest), "--check"],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "task-fmt.log",
+            label="TASK cargo fmt",
+        )
+        clippy_res = run_checked(
+            [
+                "cargo",
+                f"+{stable}",
+                "clippy",
+                "--manifest-path",
+                str(task_manifest),
+                "--offline",
+                "--locked",
+                "--all-targets",
+                "--target-dir",
+                str(target_dir),
+                "--",
+                "-D",
+                "warnings",
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "task-clippy.log",
+            label="TASK cargo clippy",
+        )
+        rust_test = run_checked(
+            [
+                "cargo",
+                f"+{stable}",
+                "test",
+                "--manifest-path",
+                str(task_manifest),
+                "--offline",
+                "--locked",
+                "--target-dir",
+                str(target_dir),
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "task-rust-test.log",
+            label="TASK cargo test",
+        )
+        py_test = run_checked(
+            [sys.executable, "-B", "-m", "unittest", "discover", "-s", str(task_dir / "python"), "-v"],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "task-python-test.log",
+            label="TASK Python unit tests",
+        )
+        roundtrip_res = run_checked(
+            [sys.executable, "-B", str(roundtrip_py), "--target-dir", str(target_dir)],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "task-roundtrip.log",
+            label="TASK cross-consumer round-trip",
+        )
+
+    report = task_report_header("TASK", source_state, invoked_command, pin_report)
+    report["steps"] = [
+        step_record("task_fmt", fmt_res),
+        step_record("task_clippy", clippy_res),
+        step_record("task_rust_test", rust_test),
+        step_record("task_python_test", py_test),
+        step_record("task_roundtrip", roundtrip_res),
+    ]
+    write_json(out_dir / "report.json", report)
+    return report
+
+
+def hash_directory_files(directory: Path) -> dict[str, str]:
+    digests: dict[str, str] = {}
+    for file_path in sorted(p for p in directory.rglob("*") if p.is_file()):
+        digests[str(file_path.relative_to(directory))] = sha256_file(file_path)
+    return digests
+
+
+def execute_verify_rune(
+    pins: dict,
+    pin_report: dict,
+    repo_root: Path,
+    out_dir: Path,
+    invoked_command: list[str],
+) -> dict:
+    rune_dir = repo_root / "ui" / "host"
+    rune_manifest = rune_dir / "Cargo.toml"
+    require_task_path(rune_manifest, "RUNE")
+
+    source_state = git_source_state(repo_root, TASK_INPUTS["RUNE"])
+    logs_dir = out_dir / "logs"
+    env = task_env(pins)
+    stable = pins["rust_host"]["toolchain"]
+
+    with tempfile.TemporaryDirectory(prefix="auxos-rune-verify-") as tmp:
+        tmp_root = Path(tmp)
+        target_dir = tmp_root / "target"
+        export_1 = tmp_root / "export-1"
+        export_2 = tmp_root / "export-2"
+
+        fmt_res = run_checked(
+            ["cargo", f"+{stable}", "fmt", "--manifest-path", str(rune_manifest), "--check"],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "rune-fmt.log",
+            label="RUNE cargo fmt",
+        )
+        clippy_res = run_checked(
+            [
+                "cargo",
+                f"+{stable}",
+                "clippy",
+                "--manifest-path",
+                str(rune_manifest),
+                "--offline",
+                "--locked",
+                "--all-targets",
+                "--target-dir",
+                str(target_dir),
+                "--",
+                "-D",
+                "warnings",
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "rune-clippy.log",
+            label="RUNE cargo clippy",
+        )
+        test_res = run_checked(
+            [
+                "cargo",
+                f"+{stable}",
+                "test",
+                "--manifest-path",
+                str(rune_manifest),
+                "--offline",
+                "--locked",
+                "--target-dir",
+                str(target_dir),
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "rune-test.log",
+            label="RUNE cargo test",
+        )
+        exp1_res = run_checked(
+            [
+                "cargo",
+                f"+{stable}",
+                "run",
+                "--manifest-path",
+                str(rune_manifest),
+                "--offline",
+                "--locked",
+                "--target-dir",
+                str(target_dir),
+                "--bin",
+                "export_fixture",
+                "--",
+                "--out",
+                str(export_1),
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "rune-export-1.log",
+            label="RUNE fixture export (run 1)",
+        )
+        exp2_res = run_checked(
+            [
+                "cargo",
+                f"+{stable}",
+                "run",
+                "--manifest-path",
+                str(rune_manifest),
+                "--offline",
+                "--locked",
+                "--target-dir",
+                str(target_dir),
+                "--bin",
+                "export_fixture",
+                "--",
+                "--out",
+                str(export_2),
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "rune-export-2.log",
+            label="RUNE fixture export (run 2)",
+        )
+
+        hashes_1 = hash_directory_files(export_1)
+        hashes_2 = hash_directory_files(export_2)
+        if not hashes_1 or hashes_1 != hashes_2:
+            raise VerificationError(
+                f"RUNE exported fixtures diverged across two clean runs: {hashes_1} != {hashes_2}"
+            )
+
+    dependency_isolation = (
+        "vendored"
+        if (rune_dir / "vendor").is_dir()
+        else "host_cargo_home_cache_transitional"
+    )
+
+    report = task_report_header("RUNE", source_state, invoked_command, pin_report)
+    report["dependency_isolation"] = dependency_isolation
+    report["artifacts"] = {
+        "export_byte_identical": True,
+        "exported_files_sha256": hashes_1,
+    }
+    report["steps"] = [
+        step_record("rune_fmt", fmt_res),
+        step_record("rune_clippy", clippy_res),
+        step_record("rune_test", test_res),
+        step_record("rune_export_1", exp1_res),
+        step_record("rune_export_2", exp2_res),
+    ]
+    write_json(out_dir / "report.json", report)
+    return report
+
+
+TASK_EXECUTORS = {
+    "BASE": execute_verify_base,
+    "BOARD": execute_verify_board,
+    "BOOT": execute_verify_boot,
+    "SPEC": execute_verify_spec,
+    "TASK": execute_verify_task,
+    "RUNE": execute_verify_rune,
+}
+
+R0_TASK_ORDER = ("BASE", "BOARD", "BOOT", "SPEC", "TASK", "RUNE")
+
+
+def run_verify_task_by_id(
+    task_id: str,
     pins_path: Path,
     repo_root: Path,
     out_dir: Path,
     invoked_command: list[str],
 ) -> dict:
+    # Pin gate MUST succeed before running any task verification step.
     pins, pin_report = check_pins(pins_path, repo_root)
-    source_state = git_source_state(repo_root)
-    graph_report = check_graph(repo_root, repo_root / "planning" / "state.json", out_dir)
-    test_report = execute_tests(pins, pin_report, repo_root, out_dir)
-    repro_report = execute_repro_build(pins, pin_report, repo_root, out_dir)
+    return TASK_EXECUTORS[task_id](pins, pin_report, repo_root, out_dir, invoked_command)
 
-    report = {
-        "task": "BASE",
-        "status": "passed",
-        "revision": source_state["revision"],
-        "clean_inputs": source_state["clean_inputs"],
-        "dirty_inputs": source_state["dirty_inputs"],
-        "command": invoked_command,
-        "pins": pin_report,
-        "graph": graph_report,
-        "tests": {
-            "status": test_report["status"],
-            "fixture_manifest": test_report["fixture_manifest"],
-            "steps": test_report["steps"],
-        },
-        "repro_build": {
-            "status": repro_report["status"],
-            "byte_identical": repro_report["byte_identical"],
-            "fixture_sha256": repro_report["fixture_sha256"],
-            "fixture_size_bytes": repro_report["fixture_size_bytes"],
-            "unsigned": repro_report["unsigned"],
-            "builds": repro_report["builds"],
-        },
-    }
+
+def run_verify_r0(
+    pins_path: Path,
+    repo_root: Path,
+    out_dir: Path,
+    invoked_command: list[str],
+) -> dict:
+    # Pin gate MUST succeed before running any Release 0 task.
+    pins, pin_report = check_pins(pins_path, repo_root)
+    all_inputs = tuple(sorted({path for paths in TASK_INPUTS.values() for path in paths}))
+    source_state = git_source_state(repo_root, all_inputs)
+
+    task_summaries = {}
+    for task_id in R0_TASK_ORDER:
+        sub_out = out_dir / task_id
+        sub_report = TASK_EXECUTORS[task_id](pins, pin_report, repo_root, sub_out, invoked_command)
+        report_file = sub_out / "report.json"
+        task_summaries[task_id] = {
+            "status": sub_report["status"],
+            "clean_inputs": sub_report["clean_inputs"],
+            "dirty_inputs": sub_report["dirty_inputs"],
+            "report_file": f"{task_id}/report.json",
+            "report_sha256": sha256_file(report_file),
+        }
+
+    report = task_report_header("R0", source_state, invoked_command, pin_report)
+    report["tasks"] = task_summaries
     write_json(out_dir / "report.json", report)
     return report
 
@@ -880,15 +1671,27 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     subparsers = parser.add_subparsers(dest="subcommand", required=True)
 
-    for name, help_text in (
-        ("check-pins", "Validate pinned toolchains, firmware, lockfile, and handoff digests"),
-        ("repro-build", "Run two clean builds in separate directories and verify byte identity"),
-        ("test", "Run Rust workspace tests, clippy, fmt, fixture checks, and Python verifier tests"),
-        ("verify-base", "Run the full BASE verification suite and write isolated report"),
-    ):
+    pin_subcommands = (
+        ("check-pins", "Validate pinned toolchains, linker, SDK, firmware, lockfile, and handoff digests", "BASE"),
+        ("repro-build", "Run two clean builds in separate directories and verify byte identity", "BASE"),
+        ("test", "Run Rust workspace tests, clippy, fmt, fixture checks, and Python verifier tests", "BASE"),
+        ("verify-base", "Run the full BASE verification suite and write isolated report", "BASE"),
+        ("verify-board", "Run the pin-gated BOARD verification suite and write isolated report", "BOARD"),
+        ("verify-boot", "Run the pin-gated BOOT verification suite and write isolated report", "BOOT"),
+        ("verify-spec", "Run the pin-gated SPEC verification suite and write isolated report", "SPEC"),
+        ("verify-task", "Run the pin-gated TASK verification suite and write isolated report", "TASK"),
+        ("verify-rune", "Run the pin-gated RUNE verification suite and write isolated report", "RUNE"),
+        ("verify-r0", "Run all Release 0 task verifiers in dependency order", "R0"),
+    )
+    for name, help_text, default_task_dir in pin_subcommands:
         sub = subparsers.add_parser(name, help=help_text)
         sub.add_argument("--pins", type=Path, default=DEFAULT_PINS, help="Path to pins.lock.json")
-        sub.add_argument("--out-dir", type=Path, default=DEFAULT_OUT_DIR, help="Isolated output directory")
+        sub.add_argument(
+            "--out-dir",
+            type=Path,
+            default=DEFAULT_OUT_ROOT / default_task_dir,
+            help="Isolated output directory",
+        )
 
     graph_sub = subparsers.add_parser("check-graph", help="Validate planning task graph and tests")
     graph_sub.add_argument(
@@ -897,8 +1700,23 @@ def build_parser() -> argparse.ArgumentParser:
         default=REPO_ROOT / "planning" / "state.json",
         help="Path to working state ledger",
     )
-    graph_sub.add_argument("--out-dir", type=Path, default=DEFAULT_OUT_DIR, help="Isolated output directory")
+    graph_sub.add_argument(
+        "--out-dir",
+        type=Path,
+        default=DEFAULT_OUT_ROOT / "BASE",
+        help="Isolated output directory",
+    )
     return parser
+
+
+VERIFY_SUBCOMMAND_TO_TASK = {
+    "verify-base": "BASE",
+    "verify-board": "BOARD",
+    "verify-boot": "BOOT",
+    "verify-spec": "SPEC",
+    "verify-task": "TASK",
+    "verify-rune": "RUNE",
+}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -916,12 +1734,20 @@ def main(argv: list[str] | None = None) -> int:
             result = run_repro_build(args.pins.resolve(), REPO_ROOT, out_dir)
         elif args.subcommand == "test":
             result = run_tests(args.pins.resolve(), REPO_ROOT, out_dir)
-        elif args.subcommand == "verify-base":
-            result = run_verify_base(args.pins.resolve(), REPO_ROOT, out_dir, invoked_command)
+        elif args.subcommand in VERIFY_SUBCOMMAND_TO_TASK:
+            result = run_verify_task_by_id(
+                VERIFY_SUBCOMMAND_TO_TASK[args.subcommand],
+                args.pins.resolve(),
+                REPO_ROOT,
+                out_dir,
+                invoked_command,
+            )
+        elif args.subcommand == "verify-r0":
+            result = run_verify_r0(args.pins.resolve(), REPO_ROOT, out_dir, invoked_command)
         else:
             raise VerificationError(f"unknown subcommand: {args.subcommand}")
     except VerificationError as exc:
-        print(f"BASE verification failed: {exc}", file=sys.stderr)
+        print(f"AuxOS verification failed: {exc}", file=sys.stderr)
         return 1
 
     print(json.dumps(result, indent=2, sort_keys=True))

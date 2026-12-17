@@ -35,6 +35,14 @@ Requirements: pinned Rust toolchains (`stable` and `nightly`), Python 3.10+, and
 
 # 5. Run the complete BASE verification suite (outputs written to target/verify-out/BASE/)
 ./build/verify.py verify-base
+
+# 6. Run individual Release 0 task verifiers or the aggregate Release 0 suite
+./build/verify.py verify-board
+./build/verify.py verify-boot
+./build/verify.py verify-spec
+./build/verify.py verify-task
+./build/verify.py verify-rune
+./build/verify.py verify-r0
 ```
 
 Inspect task readiness directly via the planning helper:
@@ -52,3 +60,4 @@ python3 planning/ready.py --show BASE
 - [docs/adr/ADR-0001-reproducible-workspace-and-pinning.md](docs/adr/ADR-0001-reproducible-workspace-and-pinning.md)
 - [docs/adr/ADR-0002-capability-microkernel-trust-boundaries.md](docs/adr/ADR-0002-capability-microkernel-trust-boundaries.md)
 - [docs/adr/ADR-0003-workspace-layout-and-evidence-ledger.md](docs/adr/ADR-0003-workspace-layout-and-evidence-ledger.md)
+- [docs/adr/ADR-0004-workspace-topology-and-offline-vendoring.md](docs/adr/ADR-0004-workspace-topology-and-offline-vendoring.md)

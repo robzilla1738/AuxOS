@@ -1,4 +1,4 @@
-"""Positive and negative tests for AuxOS BASE verification (build/verify.py)."""
+"""Positive and negative tests for AuxOS verification harness (build/verify.py)."""
 
 from __future__ import annotations
 
@@ -78,7 +78,7 @@ class BaseVerificationTests(unittest.TestCase):
         self.assertIn(expected_substring, proc.stderr)
         self.assertFalse(
             marker.exists(),
-            "cargo was invoked despite failing pin gate; pin validation must run pre-compile",
+            f"cargo was invoked despite failing pin gate under {subcommand}",
         )
 
     def test_check_pins_succeeds_with_repo_manifest(self) -> None:
@@ -89,13 +89,23 @@ class BaseVerificationTests(unittest.TestCase):
         self.assertEqual(payload["cargo_dependencies"]["external_package_count"], 0)
         self.assertTrue((self.out_dir / "check-pins.json").is_file())
 
-    def test_missing_pin_key_fails_before_cargo(self) -> None:
+    def test_missing_pin_key_fails_before_cargo_across_all_subcommands(self) -> None:
         bad = copy.deepcopy(self.base_pins)
         del bad["rust_host"]["commit_hash"]
         bad_path = self.work / "missing-key.json"
         bad_path.write_text(json.dumps(bad), encoding="utf-8")
-        self.assert_fails_before_cargo(bad_path, "pins.rust_host.commit_hash", "repro-build")
-        self.assert_fails_before_cargo(bad_path, "pins.rust_host.commit_hash", "test")
+        for subcommand in (
+            "repro-build",
+            "test",
+            "verify-base",
+            "verify-board",
+            "verify-boot",
+            "verify-spec",
+            "verify-task",
+            "verify-rune",
+            "verify-r0",
+        ):
+            self.assert_fails_before_cargo(bad_path, "pins.rust_host.commit_hash", subcommand)
 
     def test_empty_pin_value_fails_before_cargo(self) -> None:
         bad = copy.deepcopy(self.base_pins)
@@ -166,6 +176,41 @@ class BaseVerificationTests(unittest.TestCase):
         self.assertEqual(payload["empty_state"]["ready"], ["BASE"])
         self.assertTrue((self.out_dir / "check-graph.json").is_file())
         self.assertTrue((self.out_dir / "logs" / "graph-unittest.log").is_file())
+
+    def test_verify_board_passes_into_isolated_out_dir(self) -> None:
+        proc = self.run_verify(["verify-board", "--out-dir", str(self.out_dir)])
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        payload = json.loads(proc.stdout)
+        self.assertEqual(payload["task"], "BOARD")
+        self.assertEqual(payload["status"], "passed")
+        self.assertTrue(payload["artifacts"]["gaps_byte_identical"])
+        self.assertEqual(len(payload["artifacts"]["gaps_json_sha256"]), 64)
+        self.assertIn("verify-board", payload["command"])
+        self.assertIn(str(self.out_dir), payload["command"])
+        self.assertTrue((self.out_dir / "report.json").is_file())
+        self.assertTrue((self.out_dir / "gaps.json").is_file())
+        self.assertTrue((self.out_dir / "logs" / "board-unittest.log").is_file())
+        self.assertFalse((REPO_ROOT / "platform" / "boards" / "__pycache__").exists())
+
+    def test_missing_task_directory_fails_cleanly_for_r0_executors(self) -> None:
+        empty_repo = self.work / "empty-repo"
+        empty_repo.mkdir()
+        pins, pin_report = verify.check_pins(PINS_FILE, REPO_ROOT)
+        for task_id in ("BOARD", "BOOT", "SPEC", "TASK", "RUNE"):
+            with self.assertRaises(verify.VerificationError) as ctx:
+                verify.TASK_EXECUTORS[task_id](
+                    pins,
+                    pin_report,
+                    empty_repo,
+                    self.out_dir / task_id,
+                    ["verify.py", f"verify-{task_id.lower()}"],
+                )
+            self.assertIn(f"{task_id} source path not present", str(ctx.exception))
+
+        r0_out = self.out_dir / "R0-missing"
+        with self.assertRaises(verify.VerificationError):
+            verify.run_verify_r0(PINS_FILE, empty_repo, r0_out, ["verify.py", "verify-r0"])
+        self.assertFalse((r0_out / "report.json").exists())
 
     def test_repro_build_produces_identical_unsigned_bytes_in_isolated_dir(self) -> None:
         spy_bin = self.work / "spy-cc-bin"
