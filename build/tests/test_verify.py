@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 VERIFY_PY = REPO_ROOT / "build" / "verify.py"
@@ -220,19 +221,55 @@ class BaseVerificationTests(unittest.TestCase):
 
         # Empty vendor/ without .cargo/config.toml must NOT claim "vendored".
         (fake_rune / "vendor").mkdir()
-        env_no_cfg, mode_no_cfg = verify.rune_cargo_env(self.base_pins, fake_rune, tmp_root)
-        self.assertEqual(mode_no_cfg, "host_cargo_home_cache_transitional")
-        self.assertNotEqual(env_no_cfg.get("CARGO_HOME"), str(tmp_root / "empty-cargo-home"))
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("AUXOS_VENDOR_DIR", None)
+            env_no_cfg, args_no_cfg, mode_no_cfg = verify.rune_cargo_env(
+                self.base_pins, fake_rune, tmp_root
+            )
+            self.assertEqual(mode_no_cfg, "host_cargo_home_cache_transitional")
+            self.assertEqual(args_no_cfg, [])
+            self.assertNotEqual(env_no_cfg.get("CARGO_HOME"), str(tmp_root / "empty-cargo-home"))
 
-        # With both vendor/ and .cargo/config.toml, CARGO_HOME must be isolated to an empty dir.
-        (fake_rune / ".cargo").mkdir()
-        (fake_rune / ".cargo" / "config.toml").write_text("[source.vendored-sources]\n", encoding="utf-8")
-        env_vendored, mode_vendored = verify.rune_cargo_env(self.base_pins, fake_rune, tmp_root)
-        self.assertEqual(mode_vendored, "vendored")
-        isolated_home = Path(env_vendored["CARGO_HOME"])
-        self.assertEqual(isolated_home, tmp_root / "empty-cargo-home")
-        self.assertTrue(isolated_home.is_dir())
-        self.assertEqual(list(isolated_home.iterdir()), [])
+            # With both vendor/ and .cargo/config.toml, CARGO_HOME must be isolated to an empty dir.
+            (fake_rune / ".cargo").mkdir()
+            (fake_rune / ".cargo" / "config.toml").write_text(
+                "[source.vendored-sources]\n", encoding="utf-8"
+            )
+            env_vendored, args_vendored, mode_vendored = verify.rune_cargo_env(
+                self.base_pins, fake_rune, tmp_root
+            )
+            self.assertEqual(mode_vendored, "vendored")
+            self.assertEqual(args_vendored, [])
+            isolated_home = Path(env_vendored["CARGO_HOME"])
+            self.assertEqual(isolated_home, tmp_root / "empty-cargo-home")
+            self.assertTrue(isolated_home.is_dir())
+            self.assertEqual(list(isolated_home.iterdir()), [])
+
+        # Option B (AUXOS_VENDOR_DIR): fail closed on missing dir or missing config.
+        missing_vendor = self.work / "no-such-vendor"
+        with mock.patch.dict(os.environ, {"AUXOS_VENDOR_DIR": str(missing_vendor)}):
+            with self.assertRaises(verify.VerificationError):
+                verify.rune_cargo_env(self.base_pins, fake_rune, tmp_root)
+
+        ext_vendor = self.work / "ext-vendor"
+        ext_vendor.mkdir()
+        with mock.patch.dict(os.environ, {"AUXOS_VENDOR_DIR": str(ext_vendor)}):
+            with self.assertRaises(verify.VerificationError):
+                verify.rune_cargo_env(self.base_pins, fake_rune, tmp_root)
+
+        # Valid AUXOS_VENDOR_DIR with config.toml isolates CARGO_HOME and passes --config.
+        ext_cfg = ext_vendor / "config.toml"
+        ext_cfg.write_text("[source.vendored-sources]\ndirectory = \"vendor\"\n", encoding="utf-8")
+        ext_tmp = self.work / "ext-rune-tmp"
+        ext_tmp.mkdir()
+        with mock.patch.dict(os.environ, {"AUXOS_VENDOR_DIR": str(ext_vendor)}):
+            env_ext, args_ext, mode_ext = verify.rune_cargo_env(self.base_pins, fake_rune, ext_tmp)
+        self.assertEqual(mode_ext, "vendored_external")
+        self.assertEqual(args_ext, ["--config", str(ext_cfg.resolve())])
+        ext_home = Path(env_ext["CARGO_HOME"])
+        self.assertEqual(ext_home, ext_tmp / "empty-cargo-home")
+        self.assertTrue(ext_home.is_dir())
+        self.assertEqual(list(ext_home.iterdir()), [])
 
     def test_repro_build_produces_identical_unsigned_bytes_in_isolated_dir(self) -> None:
         spy_bin = self.work / "spy-cc-bin"

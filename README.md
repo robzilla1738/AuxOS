@@ -6,50 +6,50 @@ AuxOS is a standalone operating system built around a Rust capability microkerne
 
 ## Repository Layout
 
-| Path | Ownership / Role |
+| Path | Workspace / Role |
 | --- | --- |
-| `planning/` | Verbatim design handoff (`AuxOS-Roadmap.md`, `auxos.graph.json`, `ready.py`, tests) and working evidence ledger (`state.json`). |
-| `build/` | Offline pin manifest (`pins.lock.json`), deterministic unsigned fixture crate (`build/fixture/`), verification CLI (`verify.py`), and verifier tests (`build/tests/`). |
-| `docs/adr/` | Architecture Decision Records with invariants, verification methods, and migration triggers. |
-| `Cargo.toml`, `Cargo.lock` | Root Rust workspace configuration and offline dependency lockfile. |
+| `Cargo.toml`, `Cargo.lock` | Unified root Rust workspace (`build/fixture`, `boot/handoff`, `spec/authority`, `spec/tasks`) with zero external crates (`external_crates_allowed = 0`) and strict workspace lints. |
 | `rust-toolchain.toml`, `.cargo/config.toml` | Offline toolchain channel selection and deterministic Cargo defaults. |
+| `planning/` | Verbatim design handoff (`AuxOS-Roadmap.md`, `auxos.graph.json`, `ready.py`, tests) and working evidence ledger (`state.json`). |
+| `build/` | Offline pin manifest (`pins.lock.json`), deterministic unsigned fixture crate (`build/fixture/`), single verification CLI (`verify.py`), and verifier tests (`build/tests/`). |
+| `platform/boards/` | Reference x86-64 workstation selection, silicon-diverse alternate, QEMU virtual target, and strict honesty validator (`BOARD`). |
+| `boot/` | Versioned UEFI handoff library (`boot/handoff/`, root workspace member), nested target workspace (`boot/Cargo.toml`: `boot/uefi-loader/` for `x86_64-unknown-uefi`, `boot/kernel/` for `x86_64-unknown-none`), and deterministic QEMU UEFI harness (`BOOT`). |
+| `spec/authority/` | Executable capability & authority state-machine model, invariant oracle, bounded BFS/10,000-history explorer, and negative fault fixtures (`SPEC`, root workspace member). |
+| `spec/tasks/` | Versioned `auxos.task.v1` JSON Schemas, canonical JSON, FIPS 180-4 stable IDs, and dual Rust/Python round-trip consumers (`TASK`, root workspace member). |
+| `ui/host/` | Excluded host workspace pinning upstream Rune (`rev 4c14c01b…`) for deterministic Grant Inspector CPU rasterization, semantic trees, and target binding audit (`RUNE`). Supports clean-machine offline builds via `AUXOS_VENDOR_DIR` (ADR-0004 Option B). |
+| `docs/adr/` | Architecture Decision Records with invariants, verification methods, and migration triggers. |
 
-Additional subsystem paths (`boot/`, `spec/`, `platform/`, `ui/`, `kernel/`, `runtime/`, `services/`, `drivers/`, `verify/`) follow the dependency graph in [auxos.graph.json](planning/auxos.graph.json).
+## Quickstart Verification (Release 0)
 
-## Quickstart Verification (BASE)
-
-Requirements: pinned Rust toolchains (`stable` and `nightly`), Python 3.10+, and QEMU/EDK2 firmware as specified in [build/pins.lock.json](build/pins.lock.json). All BASE commands run 100% offline.
+Requirements: pinned Rust toolchains (`stable` and `nightly`), Apple linker/SDK, Python 3.10+, and QEMU/EDK2 firmware as specified in [build/pins.lock.json](build/pins.lock.json). All verification commands run 100% offline.
 
 ```sh
-# 1. Verify pinned toolchains, firmware digests, Cargo.lock, and handoff integrity
-./build/verify.py check-pins
+# Run the complete Release 0 aggregate suite (BASE, BOARD, BOOT, SPEC, TASK, RUNE)
+./build/verify.py verify-r0
 
-# 2. Validate task dependency graph and planning unit tests
-./build/verify.py check-graph
-
-# 3. Run Rust tests, clippy, rustfmt, fixture checks, and Python verifier tests
-./build/verify.py test
-
-# 4. Build two clean unsigned fixtures in separate directories and verify SHA-256 identity
-./build/verify.py repro-build
-
-# 5. Run the complete BASE verification suite (outputs written to target/verify-out/BASE/)
+# Run individual Release 0 task verifiers (isolated outputs under target/verify-out/<TASK>/)
 ./build/verify.py verify-base
-
-# 6. Run individual Release 0 task verifiers or the aggregate Release 0 suite
 ./build/verify.py verify-board
 ./build/verify.py verify-boot
 ./build/verify.py verify-spec
 ./build/verify.py verify-task
 ./build/verify.py verify-rune
-./build/verify.py verify-r0
+
+# Clean-machine offline RUNE verification using an external vendor bundle (ADR-0004 Option B)
+AUXOS_VENDOR_DIR=/path/to/rune-vendor-bundle ./build/verify.py verify-rune
+
+# Focused BASE checks
+./build/verify.py check-pins
+./build/verify.py check-graph
+./build/verify.py test
+./build/verify.py repro-build
 ```
 
 Inspect task readiness directly via the planning helper:
 
 ```sh
-python3 planning/ready.py --state planning/state.json
-python3 planning/ready.py --show BASE
+python3 -B planning/ready.py --state planning/state.json
+python3 -B planning/ready.py --show BASE
 ```
 
 ## Governance and Documentation

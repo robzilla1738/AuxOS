@@ -1,7 +1,8 @@
 [package]
 name = "auxos-boot-handoff"
+workspace = "../.."
 version.workspace = true
-edition.workspace = true
+edition = "2024"
 license.workspace = true
 
 [lints]

@@ -3,5 +3,17 @@
 version = 4
 
 [[package]]
+name = "auxos-authority-spec"
+version = "0.1.0"
+
+[[package]]
 name = "auxos-base-fixture"
+version = "0.1.0"
+
+[[package]]
+name = "auxos-boot-handoff"
+version = "0.1.0"
+
+[[package]]
+name = "auxos-tasks"
 version = "0.1.0"

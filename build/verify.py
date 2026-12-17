@@ -30,6 +30,9 @@ BASE_BUILD_INPUTS = (
     "Cargo.toml",
     "Cargo.lock",
     "rust-toolchain.toml",
+    "boot/handoff",
+    "spec/authority",
+    "spec/tasks",
     "build/pins.lock.json",
     "build/verify.py",
     "build/fixture",
@@ -594,12 +597,22 @@ def check_graph(repo_root: Path, state_path: Path, out_dir: Path) -> dict:
     return report
 
 
+ROOT_WORKSPACE_MEMBER_DIRS = (
+    "build/fixture",
+    "boot/handoff",
+    "spec/authority",
+    "spec/tasks",
+)
+
+
 def copy_base_workspace(repo_root: Path, dest: Path) -> None:
     dest.mkdir(parents=True, exist_ok=True)
     for rel_file in ("Cargo.toml", "Cargo.lock", "rust-toolchain.toml"):
         shutil.copy2(repo_root / rel_file, dest / rel_file)
-    shutil.copytree(repo_root / ".cargo", dest / ".cargo")
-    shutil.copytree(repo_root / "build" / "fixture", dest / "build" / "fixture")
+    ignore = shutil.ignore_patterns("target", "__pycache__", "*.pyc")
+    shutil.copytree(repo_root / ".cargo", dest / ".cargo", ignore=ignore)
+    for rel_dir in ROOT_WORKSPACE_MEMBER_DIRS:
+        shutil.copytree(repo_root / rel_dir, dest / rel_dir, ignore=ignore)
 
 
 def build_unsigned_fixture(
@@ -994,8 +1007,10 @@ def execute_verify_boot(
 ) -> dict:
     boot_dir = repo_root / "boot"
     boot_manifest = boot_dir / "Cargo.toml"
+    root_manifest = repo_root / "Cargo.toml"
     boot_harness = boot_dir / "qemu" / "run_boot_test.py"
     require_task_path(boot_manifest, "BOOT")
+    require_task_path(boot_dir / "handoff" / "Cargo.toml", "BOOT")
     require_task_path(boot_harness, "BOOT")
 
     source_state = git_source_state(repo_root, TASK_INPUTS["BOOT"])
@@ -1018,13 +1033,30 @@ def execute_verify_boot(
             log_path=logs_dir / "boot-fmt.log",
             label="BOOT cargo fmt",
         )
+        fmt_handoff_res = run_checked(
+            [
+                "cargo",
+                f"+{stable}",
+                "fmt",
+                "--manifest-path",
+                str(root_manifest),
+                "-p",
+                "auxos-boot-handoff",
+                "--",
+                "--check",
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "boot-fmt-handoff.log",
+            label="BOOT cargo fmt (handoff)",
+        )
         clippy_handoff = run_checked(
             [
                 "cargo",
                 f"+{stable}",
                 "clippy",
                 "--manifest-path",
-                str(boot_manifest),
+                str(root_manifest),
                 "-p",
                 "auxos-boot-handoff",
                 "--all-targets",
@@ -1036,7 +1068,7 @@ def execute_verify_boot(
                 "-D",
                 "warnings",
             ],
-            cwd=boot_dir,
+            cwd=repo_root,
             env=env,
             log_path=logs_dir / "boot-clippy-handoff.log",
             label="BOOT clippy handoff",
@@ -1155,7 +1187,7 @@ def execute_verify_boot(
                 f"+{stable}",
                 "test",
                 "--manifest-path",
-                str(boot_manifest),
+                str(root_manifest),
                 "-p",
                 "auxos-boot-handoff",
                 "--offline",
@@ -1163,7 +1195,7 @@ def execute_verify_boot(
                 "--target-dir",
                 str(host_dir),
             ],
-            cwd=boot_dir,
+            cwd=repo_root,
             env=env,
             log_path=logs_dir / "boot-test-handoff.log",
             label="BOOT cargo test handoff",
@@ -1195,6 +1227,7 @@ def execute_verify_boot(
     }
     report["steps"] = [
         step_record("boot_fmt", fmt_res),
+        step_record("boot_fmt_handoff", fmt_handoff_res),
         step_record("boot_clippy_handoff", clippy_handoff),
         step_record("boot_clippy_uefi", clippy_uefi),
         step_record("boot_clippy_uefi_neg", clippy_uefi_neg),
@@ -1473,8 +1506,35 @@ def hash_directory_files(directory: Path) -> dict[str, str]:
     return digests
 
 
-def rune_cargo_env(pins: dict, rune_dir: Path, tmp_root: Path) -> tuple[dict[str, str], str]:
+def rune_cargo_env(
+    pins: dict,
+    rune_dir: Path,
+    tmp_root: Path,
+) -> tuple[dict[str, str], list[str], str]:
     env = task_env(pins)
+    vendor_env = os.environ.get("AUXOS_VENDOR_DIR", "").strip()
+    if vendor_env:
+        vendor_dir = Path(vendor_env).expanduser().resolve()
+        if not vendor_dir.is_dir():
+            raise VerificationError(f"AUXOS_VENDOR_DIR is not an existing directory: {vendor_dir}")
+        config_path = next(
+            (
+                candidate
+                for candidate in (vendor_dir / "config.toml", vendor_dir / ".cargo" / "config.toml")
+                if candidate.is_file()
+            ),
+            None,
+        )
+        if config_path is None:
+            raise VerificationError(
+                "AUXOS_VENDOR_DIR missing Cargo vendor config "
+                f"(expected config.toml or .cargo/config.toml): {vendor_dir}"
+            )
+        empty_cargo_home = tmp_root / "empty-cargo-home"
+        empty_cargo_home.mkdir(parents=True, exist_ok=True)
+        env["CARGO_HOME"] = str(empty_cargo_home)
+        return env, ["--config", str(config_path)], "vendored_external"
+
     has_vendor_config = (rune_dir / "vendor").is_dir() and (
         rune_dir / ".cargo" / "config.toml"
     ).is_file()
@@ -1482,8 +1542,8 @@ def rune_cargo_env(pins: dict, rune_dir: Path, tmp_root: Path) -> tuple[dict[str
         empty_cargo_home = tmp_root / "empty-cargo-home"
         empty_cargo_home.mkdir(parents=True, exist_ok=True)
         env["CARGO_HOME"] = str(empty_cargo_home)
-        return env, "vendored"
-    return env, "host_cargo_home_cache_transitional"
+        return env, [], "vendored"
+    return env, [], "host_cargo_home_cache_transitional"
 
 
 def execute_verify_rune(
@@ -1503,7 +1563,7 @@ def execute_verify_rune(
 
     with tempfile.TemporaryDirectory(prefix="auxos-rune-verify-") as tmp:
         tmp_root = Path(tmp)
-        env, dependency_isolation = rune_cargo_env(pins, rune_dir, tmp_root)
+        env, extra_cargo_args, dependency_isolation = rune_cargo_env(pins, rune_dir, tmp_root)
         target_dir = tmp_root / "target"
         export_1 = tmp_root / "export-1"
         export_2 = tmp_root / "export-2"
@@ -1520,6 +1580,7 @@ def execute_verify_rune(
                 "cargo",
                 f"+{stable}",
                 "clippy",
+                *extra_cargo_args,
                 "--manifest-path",
                 str(rune_manifest),
                 "--offline",
@@ -1541,6 +1602,7 @@ def execute_verify_rune(
                 "cargo",
                 f"+{stable}",
                 "test",
+                *extra_cargo_args,
                 "--manifest-path",
                 str(rune_manifest),
                 "--offline",
@@ -1558,6 +1620,7 @@ def execute_verify_rune(
                 "cargo",
                 f"+{stable}",
                 "run",
+                *extra_cargo_args,
                 "--manifest-path",
                 str(rune_manifest),
                 "--offline",
@@ -1580,6 +1643,7 @@ def execute_verify_rune(
                 "cargo",
                 f"+{stable}",
                 "run",
+                *extra_cargo_args,
                 "--manifest-path",
                 str(rune_manifest),
                 "--offline",

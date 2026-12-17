@@ -2,6 +2,15 @@
 resolver = "2"
 members = [
     "build/fixture",
+    "boot/handoff",
+    "spec/authority",
+    "spec/tasks",
+]
+exclude = [
+    "boot",
+    "boot/kernel",
+    "boot/uefi-loader",
+    "ui/host",
 ]
 
 [workspace.package]

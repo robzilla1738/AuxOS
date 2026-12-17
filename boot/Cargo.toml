@@ -1,11 +1,10 @@
 [workspace]
 resolver = "2"
 members = [
-    "handoff",
     "kernel",
     "uefi-loader",
 ]
-default-members = [
+exclude = [
     "handoff",
 ]
 
