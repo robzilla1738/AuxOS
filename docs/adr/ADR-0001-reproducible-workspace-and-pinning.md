@@ -16,7 +16,7 @@ AuxOS requires offline, reproducible builds across multiple targets (host verifi
 
 1. **Two-layer pinning**:
    - `rust-toolchain.toml` selects `channel = "stable"` so offline rustup resolution picks the locally equipped toolchain without network lookups.
-   - `build/pins.lock.json` pins exact immutable metadata for both `rust_host` (`stable`) and `rust_kernel_nightly` (`nightly` for `-Z build-std` freestanding kernel builds): release string, 40-char git commit hash, commit date, host triple, LLVM version, required targets, and required components; plus Python major.minor, QEMU binary/version, EDK2 firmware SHA-256 digests, `Cargo.lock` SHA-256, `external_crates_allowed = 0`, `SOURCE_DATE_EPOCH`, and `planning/` handoff digests.
+   - `build/pins.lock.json` pins exact immutable metadata for both `rust_host` (`stable`) and `rust_kernel_nightly` (`nightly` for `-Z build-std` freestanding kernel builds): release string, 40-char git commit hash, commit date, host triple, LLVM version, required targets, and required components; plus Darwin system linker inputs (`cc --version`, `ld -v` `PROJECT:ld-...`, macOS SDK version and build version from `xcrun`), Python major.minor, QEMU binary/version, EDK2 firmware SHA-256 digests, `Cargo.lock` SHA-256, `external_crates_allowed = 0`, `SOURCE_DATE_EPOCH`, and `planning/` handoff digests.
 2. **Pre-compile pin gate**:
    - `build/verify.py` validates every pin in `build/pins.lock.json` (schema completeness, file digests, lockfile offline audit, runtime/toolchain/QEMU metadata) **before** invoking `cargo` for compilation or testing.
 3. **Portable `.cargo/config.toml` + explicit reproducible linker invocation**:

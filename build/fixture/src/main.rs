@@ -12,21 +12,13 @@ fn main() -> ExitCode {
     };
 
     let manifest = BuildManifest::current();
-    if let Err(error) = manifest.validate() {
-        eprintln!("manifest validation failed: {error}");
-        return ExitCode::FAILURE;
-    }
-
     match command {
         Command::PrintManifest => {
             print!("{}", manifest.to_canonical_json());
         }
         Command::VerifySelf => {
-            let expected_pkg = format!("package={}", manifest.package_name);
-            let expected_ver = format!("version={}", manifest.package_version);
-            let embedded = String::from_utf8_lossy(EMBEDDED_FIXTURE_ID);
-            if !embedded.contains(&expected_pkg) || !embedded.contains(&expected_ver) {
-                eprintln!("embedded fixture metadata does not match runtime manifest");
+            if let Err(message) = manifest.verify_embedded(EMBEDDED_FIXTURE_ID) {
+                eprintln!("{message}");
                 return ExitCode::FAILURE;
             }
             print!("{}", manifest.to_canonical_json());

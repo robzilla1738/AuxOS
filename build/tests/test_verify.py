@@ -122,6 +122,31 @@ class BaseVerificationTests(unittest.TestCase):
         bad_path.write_text(json.dumps(bad), encoding="utf-8")
         self.assert_fails_before_cargo(bad_path, "rust_host commit_hash mismatch")
 
+    def test_mismatched_linker_or_sdk_fails_before_cargo(self) -> None:
+        for field, bad_value in (
+            ("ld_project", "ld-00000.0"),
+            ("cc_version", "Apple clang version 0.0.0"),
+            ("sdk_version", "0.0"),
+            ("sdk_build_version", "00A000"),
+        ):
+            bad = copy.deepcopy(self.base_pins)
+            bad["darwin_linker"][field] = bad_value
+            bad_path = self.work / f"bad-{field}.json"
+            bad_path.write_text(json.dumps(bad), encoding="utf-8")
+            self.assert_fails_before_cargo(bad_path, f"darwin_linker {field} mismatch", "repro-build")
+            self.assert_fails_before_cargo(bad_path, f"darwin_linker {field} mismatch", "test")
+
+    def test_git_source_state_rejects_non_git_dir_and_reports_head(self) -> None:
+        state = verify.git_source_state(REPO_ROOT)
+        self.assertEqual(len(state["revision"]), 40)
+        self.assertIsInstance(state["dirty_inputs"], list)
+        self.assertEqual(state["clean_inputs"], not state["dirty_inputs"])
+
+        non_git = self.work / "not-a-repo"
+        non_git.mkdir()
+        with self.assertRaises(verify.VerificationError):
+            verify.git_source_state(non_git)
+
     def test_external_crate_in_cargo_lock_is_rejected(self) -> None:
         fake_lock = self.work / "Cargo.lock"
         fake_lock.write_text(

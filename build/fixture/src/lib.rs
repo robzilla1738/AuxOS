@@ -1,8 +1,4 @@
-use std::fmt;
-
 pub const MANIFEST_SCHEMA_VERSION: u32 = 1;
-
-const FORBIDDEN_PATH_MARKERS: &[&str] = &["/Users/", "/home/", "/tmp/", "/var/", ":\\"];
 
 #[cfg(debug_assertions)]
 const BUILD_PROFILE: &str = "debug";
@@ -33,35 +29,6 @@ pub struct BuildManifest {
     pub target_os: &'static str,
 }
 
-#[derive(Debug, PartialEq, Eq)]
-pub enum ManifestError {
-    InvalidSchemaVersion(u32),
-    EmptyField(&'static str),
-    ForbiddenPathMarker {
-        field: &'static str,
-        marker: &'static str,
-    },
-}
-
-impl fmt::Display for ManifestError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::InvalidSchemaVersion(version) => {
-                write!(f, "unsupported manifest schema version: {version}")
-            }
-            Self::EmptyField(field) => write!(f, "manifest field is empty: {field}"),
-            Self::ForbiddenPathMarker { field, marker } => {
-                write!(
-                    f,
-                    "manifest field {field} contains forbidden host path marker {marker}"
-                )
-            }
-        }
-    }
-}
-
-impl std::error::Error for ManifestError {}
-
 impl BuildManifest {
     pub const fn current() -> Self {
         Self {
@@ -74,30 +41,16 @@ impl BuildManifest {
         }
     }
 
-    pub fn validate(&self) -> Result<(), ManifestError> {
-        if self.schema_version != MANIFEST_SCHEMA_VERSION {
-            return Err(ManifestError::InvalidSchemaVersion(self.schema_version));
+    pub fn verify_embedded(&self, embedded: &[u8]) -> Result<(), String> {
+        let text = std::str::from_utf8(embedded)
+            .map_err(|_| "embedded fixture metadata is not valid UTF-8".to_owned())?;
+        let expected_prefix = format!(
+            "AUXOS_BASE_FIXTURE\0schema={}\0package={}\0version={}\0",
+            self.schema_version, self.package_name, self.package_version
+        );
+        if text != expected_prefix {
+            return Err("embedded fixture metadata does not match runtime manifest".to_owned());
         }
-
-        let fields = [
-            ("package_name", self.package_name),
-            ("package_version", self.package_version),
-            ("profile", self.profile),
-            ("target_arch", self.target_arch),
-            ("target_os", self.target_os),
-        ];
-
-        for (field, value) in fields {
-            if value.trim().is_empty() {
-                return Err(ManifestError::EmptyField(field));
-            }
-            for &marker in FORBIDDEN_PATH_MARKERS {
-                if value.contains(marker) {
-                    return Err(ManifestError::ForbiddenPathMarker { field, marker });
-                }
-            }
-        }
-
         Ok(())
     }
 
@@ -160,40 +113,19 @@ mod tests {
     use super::*;
 
     #[test]
-    fn current_manifest_validates_and_is_deterministic() {
+    fn current_manifest_and_embedded_metadata_match() {
         let first = BuildManifest::current();
         let second = BuildManifest::current();
         assert_eq!(first, second);
-        assert_eq!(first.validate(), Ok(()));
         assert_eq!(first.to_canonical_json(), second.to_canonical_json());
-        assert!(EMBEDDED_FIXTURE_ID.starts_with(b"AUXOS_BASE_FIXTURE\0"));
+        assert_eq!(first.verify_embedded(EMBEDDED_FIXTURE_ID), Ok(()));
     }
 
     #[test]
-    fn manifest_rejects_empty_field_and_host_paths() {
-        let mut bad_schema = BuildManifest::current();
-        bad_schema.schema_version = 99;
-        assert_eq!(
-            bad_schema.validate(),
-            Err(ManifestError::InvalidSchemaVersion(99))
-        );
-
-        let mut empty_name = BuildManifest::current();
-        empty_name.package_name = "   ";
-        assert_eq!(
-            empty_name.validate(),
-            Err(ManifestError::EmptyField("package_name"))
-        );
-
-        let mut leaky = BuildManifest::current();
-        leaky.profile = "/Users/builder/auxos";
-        assert_eq!(
-            leaky.validate(),
-            Err(ManifestError::ForbiddenPathMarker {
-                field: "profile",
-                marker: "/Users/",
-            })
-        );
+    fn verify_embedded_rejects_mismatched_or_invalid_metadata() {
+        let manifest = BuildManifest::current();
+        assert!(manifest.verify_embedded(b"tampered").is_err());
+        assert!(manifest.verify_embedded(&[0xff, 0xfe]).is_err());
     }
 
     #[test]

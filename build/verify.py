@@ -20,7 +20,22 @@ DEFAULT_OUT_DIR = REPO_ROOT / "target" / "verify-out" / "BASE"
 HEX64_RE = re.compile(r"^[0-9a-f]{64}$")
 HEX40_RE = re.compile(r"^[0-9a-f]{40}$")
 QEMU_VERSION_RE = re.compile(r"QEMU emulator version\s+([0-9]+\.[0-9]+\.[0-9]+)")
+LD_PROJECT_RE = re.compile(r"PROJECT:(ld-[^\s]+)")
 EMBEDDED_MARKER = b"AUXOS_BASE_FIXTURE\0"
+BASE_BUILD_INPUTS = (
+    ".cargo/config.toml",
+    ".gitattributes",
+    ".gitignore",
+    "Cargo.toml",
+    "Cargo.lock",
+    "rust-toolchain.toml",
+    "build/pins.lock.json",
+    "build/verify.py",
+    "build/fixture",
+    "build/tests",
+    "planning/auxos.graph.json",
+    "planning/AuxOS-Roadmap.md",
+)
 
 
 class VerificationError(Exception):
@@ -114,6 +129,14 @@ def load_and_validate_pins(pins_path: Path) -> dict:
     require_non_empty_str(py_pin, "min_version", "pins.python")
     require_non_empty_str(py_pin, "pinned_major_minor", "pins.python")
 
+    linker_pin = require_mapping(data, "darwin_linker", "pins")
+    require_non_empty_str(linker_pin, "cc_binary", "pins.darwin_linker")
+    require_non_empty_str(linker_pin, "cc_version", "pins.darwin_linker")
+    require_non_empty_str(linker_pin, "ld_binary", "pins.darwin_linker")
+    require_non_empty_str(linker_pin, "ld_project", "pins.darwin_linker")
+    require_non_empty_str(linker_pin, "sdk_version", "pins.darwin_linker")
+    require_non_empty_str(linker_pin, "sdk_build_version", "pins.darwin_linker")
+
     qemu = require_mapping(data, "qemu", "pins")
     require_non_empty_str(qemu, "binary", "pins.qemu")
     require_non_empty_str(qemu, "version", "pins.qemu")
@@ -204,6 +227,65 @@ def run_probe(cmd: list[str], label: str) -> str:
         detail = (result.stderr or result.stdout).strip()
         raise VerificationError(f"{label} failed (exit {result.returncode}): {detail}")
     return result.stdout
+
+
+def verify_darwin_linker(pin: dict) -> dict:
+    if sys.platform != "darwin":
+        raise VerificationError(f"pinned host requires darwin, got {sys.platform!r}")
+
+    cc_bin = Path(pin["cc_binary"])
+    if not cc_bin.is_file():
+        raise VerificationError(f"pinned cc binary not found: {cc_bin}")
+    cc_lines = run_probe([str(cc_bin), "--version"], "cc --version").splitlines()
+    actual_cc = cc_lines[0].strip() if cc_lines else ""
+    if actual_cc != pin["cc_version"]:
+        raise VerificationError(
+            f"darwin_linker cc_version mismatch: expected {pin['cc_version']!r}, got {actual_cc!r}"
+        )
+
+    ld_bin = Path(pin["ld_binary"])
+    if not ld_bin.is_file():
+        raise VerificationError(f"pinned ld binary not found: {ld_bin}")
+    try:
+        ld_proc = subprocess.run([str(ld_bin), "-v"], capture_output=True, text=True, check=False)
+    except OSError as exc:
+        raise VerificationError(f"failed to execute ld -v ({ld_bin}): {exc}") from exc
+    if ld_proc.returncode != 0:
+        raise VerificationError(
+            f"ld -v failed (exit {ld_proc.returncode}): {(ld_proc.stderr or ld_proc.stdout).strip()}"
+        )
+    ld_out = ld_proc.stdout + ld_proc.stderr
+    ld_match = LD_PROJECT_RE.search(ld_out)
+    if not ld_match:
+        raise VerificationError(f"unable to parse ld project version from output: {ld_out!r}")
+    if ld_match.group(1) != pin["ld_project"]:
+        raise VerificationError(
+            f"darwin_linker ld_project mismatch: expected {pin['ld_project']!r}, "
+            f"got {ld_match.group(1)!r}"
+        )
+
+    actual_sdk = run_probe(["xcrun", "--show-sdk-version"], "xcrun --show-sdk-version").strip()
+    if actual_sdk != pin["sdk_version"]:
+        raise VerificationError(
+            f"darwin_linker sdk_version mismatch: expected {pin['sdk_version']!r}, "
+            f"got {actual_sdk!r}"
+        )
+
+    actual_sdk_build = run_probe(
+        ["xcrun", "--show-sdk-build-version"], "xcrun --show-sdk-build-version"
+    ).strip()
+    if actual_sdk_build != pin["sdk_build_version"]:
+        raise VerificationError(
+            f"darwin_linker sdk_build_version mismatch: expected {pin['sdk_build_version']!r}, "
+            f"got {actual_sdk_build!r}"
+        )
+
+    return {
+        "cc_version": actual_cc,
+        "ld_project": ld_match.group(1),
+        "sdk_version": actual_sdk,
+        "sdk_build_version": actual_sdk_build,
+    }
 
 
 def parse_rustc_vv(output: str) -> dict[str, str]:
@@ -333,11 +415,13 @@ def check_pins(pins_path: Path, repo_root: Path) -> tuple[dict, dict]:
             f"QEMU version mismatch: expected {pins['qemu']['version']!r}, got {match.group(1)!r}"
         )
 
+    darwin_linker = verify_darwin_linker(pins["darwin_linker"])
     rust_host = verify_rust_toolchain(pins["rust_host"], "rust_host")
     rust_nightly = verify_rust_toolchain(pins["rust_kernel_nightly"], "rust_kernel_nightly")
 
     report = {
         "pins_manifest_sha256": sha256_file(pins_path),
+        "darwin_linker": darwin_linker,
         "rust_host": rust_host,
         "rust_kernel_nightly": rust_nightly,
         "python": actual_py_mm,
@@ -482,16 +566,11 @@ def build_unsigned_fixture(
         f"--remap-path-prefix={cargo_home}=/cargo-home",
         f"--remap-path-prefix={sysroot}=/rust-sysroot",
         f"--remap-path-prefix={Path.home()}=/user-home",
+        "-C",
+        "link-arg=-Wl,-no_uuid",
+        "-C",
+        "link-arg=-Wl,-no_adhoc_codesign",
     ]
-    if sys.platform == "darwin":
-        rustflags.extend(
-            [
-                "-C",
-                "link-arg=-Wl,-no_uuid",
-                "-C",
-                "link-arg=-Wl,-no_adhoc_codesign",
-            ]
-        )
 
     clean_env = {
         "PATH": os.environ["PATH"],
@@ -538,6 +617,7 @@ def build_unsigned_fixture(
         raise VerificationError("embedded AUXOS_BASE_FIXTURE metadata marker missing from binary")
 
     leak_candidates = [
+        "/Users/",
         str(Path.home()),
         str(repo_root),
         str(src_dir),
@@ -549,16 +629,13 @@ def build_unsigned_fixture(
     if leaked:
         raise VerificationError(f"host path leaked into reproducible binary: {leaked}")
 
-    unsigned = True
-    no_uuid = True
-    if sys.platform == "darwin":
-        otool_out = run_probe(["otool", "-l", str(binary_path)], "otool -l")
-        unsigned = "LC_CODE_SIGNATURE" not in otool_out
-        no_uuid = "LC_UUID" not in otool_out
-        if not unsigned:
-            raise VerificationError("fixture binary unexpectedly contains LC_CODE_SIGNATURE")
-        if not no_uuid:
-            raise VerificationError("fixture binary unexpectedly contains LC_UUID")
+    otool_out = run_probe(["otool", "-l", str(binary_path)], "otool -l")
+    unsigned = "LC_CODE_SIGNATURE" not in otool_out
+    no_uuid = "LC_UUID" not in otool_out
+    if not unsigned:
+        raise VerificationError("fixture binary unexpectedly contains LC_CODE_SIGNATURE")
+    if not no_uuid:
+        raise VerificationError("fixture binary unexpectedly contains LC_UUID")
 
     summary = {
         "label": label,
@@ -742,20 +819,28 @@ def run_tests(pins_path: Path, repo_root: Path, out_dir: Path) -> dict:
     return execute_tests(pins, pin_report, repo_root, out_dir)
 
 
-def git_revision(repo_root: Path) -> str:
-    proc = subprocess.run(
-        ["git", "-C", str(repo_root), "rev-parse", "HEAD"],
-        capture_output=True,
-        text=True,
-        check=False,
+def git_source_state(repo_root: Path) -> dict:
+    rev = run_probe(["git", "-C", str(repo_root), "rev-parse", "HEAD"], "git rev-parse HEAD").strip()
+    status_out = run_probe(
+        ["git", "-C", str(repo_root), "status", "--porcelain", "--", *BASE_BUILD_INPUTS],
+        "git status (BASE inputs)",
     )
-    if proc.returncode != 0:
-        return "uncommitted"
-    return proc.stdout.strip()
+    dirty_inputs = [line for line in status_out.splitlines() if line.strip()]
+    return {
+        "revision": rev,
+        "clean_inputs": not dirty_inputs,
+        "dirty_inputs": dirty_inputs,
+    }
 
 
-def run_verify_base(pins_path: Path, repo_root: Path, out_dir: Path) -> dict:
+def run_verify_base(
+    pins_path: Path,
+    repo_root: Path,
+    out_dir: Path,
+    invoked_command: list[str],
+) -> dict:
     pins, pin_report = check_pins(pins_path, repo_root)
+    source_state = git_source_state(repo_root)
     graph_report = check_graph(repo_root, repo_root / "planning" / "state.json", out_dir)
     test_report = execute_tests(pins, pin_report, repo_root, out_dir)
     repro_report = execute_repro_build(pins, pin_report, repo_root, out_dir)
@@ -763,8 +848,10 @@ def run_verify_base(pins_path: Path, repo_root: Path, out_dir: Path) -> dict:
     report = {
         "task": "BASE",
         "status": "passed",
-        "revision": git_revision(repo_root),
-        "command": "python3 build/verify.py verify-base",
+        "revision": source_state["revision"],
+        "clean_inputs": source_state["clean_inputs"],
+        "dirty_inputs": source_state["dirty_inputs"],
+        "command": invoked_command,
         "pins": pin_report,
         "graph": graph_report,
         "tests": {
@@ -811,7 +898,9 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
-    args = build_parser().parse_args(argv)
+    raw_argv = sys.argv[1:] if argv is None else list(argv)
+    invoked_command = [sys.executable, str(Path(__file__).resolve()), *raw_argv]
+    args = build_parser().parse_args(raw_argv)
     out_dir = args.out_dir.resolve()
     try:
         if args.subcommand == "check-pins":
@@ -824,7 +913,7 @@ def main(argv: list[str] | None = None) -> int:
         elif args.subcommand == "test":
             result = run_tests(args.pins.resolve(), REPO_ROOT, out_dir)
         elif args.subcommand == "verify-base":
-            result = run_verify_base(args.pins.resolve(), REPO_ROOT, out_dir)
+            result = run_verify_base(args.pins.resolve(), REPO_ROOT, out_dir, invoked_command)
         else:
             raise VerificationError(f"unknown subcommand: {args.subcommand}")
     except VerificationError as exc:

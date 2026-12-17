@@ -45,6 +45,14 @@
     "min_version": "3.10",
     "pinned_major_minor": "3.14"
   },
+  "darwin_linker": {
+    "cc_binary": "/usr/bin/cc",
+    "cc_version": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+    "ld_binary": "/usr/bin/ld",
+    "ld_project": "ld-27106.1",
+    "sdk_version": "27.2",
+    "sdk_build_version": "26B118"
+  },
   "qemu": {
     "binary": "/opt/homebrew/bin/qemu-system-x86_64",
     "version": "10.2.1",
