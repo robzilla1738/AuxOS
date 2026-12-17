@@ -1,0 +1,289 @@
+{
+  "schema_version": 1,
+  "task_id": "RUNE",
+  "pinned_rune": {
+    "repository": "https://github.com/anomalyco/rune",
+    "rev": "4c14c01bdb1f54414f6956e2702d1a62677fbc49",
+    "toolchain": "1.99.1"
+  },
+  "fixture_contract": {
+    "viewport_pt": [640.0, 400.0],
+    "scale": 1.0,
+    "clock_step_ms": 16,
+    "max_tree_nodes": 128,
+    "max_paint_instances": 1024,
+    "font_family": "Inter",
+    "system_fonts_enabled": false,
+    "font_smoothing": "Windfoil",
+    "cpu_painter_threads": 1,
+    "protected_approval_region": {
+      "key": "protected-approval-region",
+      "rect_pt": [0.0, 320.0, 640.0, 80.0],
+      "synthetic_input_allowed": false,
+      "untrusted_overlap_allowed": false,
+      "allowed_system_children": [
+        "protected-approval-title",
+        "protected-approval-detail"
+      ]
+    }
+  },
+  "target_bindings": {
+    "PORT": {
+      "suggested_path": "runtime/auxos",
+      "requires_host_drawing_service": false,
+      "rune_runtime_decoupling_options": [
+        {
+          "option": "direct_lower_layer_composition",
+          "recommended_for_release0": true,
+          "summary": "Compose runtime/auxos directly over Rune's lower CPU/text/layout crates (rune-layout, rune-motion, rune-paint, rune-font, rune-unicode, rune-justify, rune-text-raster, rune-cpu-boot, rune-json, rune-sha) with an AuxOS-native IPC event loop, bypassing rune, rune-runtime, rune-render, rune-gpu, rune-staging, and rune-window."
+        },
+        {
+          "option": "feature_gated_rune_runtime_patch",
+          "recommended_for_release0": false,
+          "summary": "Maintain a Roadmap section 19-documented patch on pinned rev 4c14c01bdb1f54414f6956e2702d1a62677fbc49 gating rune-render/rune-gpu/rune-transfer out of rune-runtime and gating host std::fs/std::thread/SystemTime out of rune-core, validated continuously against ui/host golden fixtures."
+        }
+      ],
+      "bindings": [
+        {
+          "id": "port.rust_target_and_alloc",
+          "category": "runtime",
+          "requirement": "AuxOS userspace Rust target (x86_64) with core, alloc, and a #[global_allocator] backed by kernel VM page mappings.",
+          "host_crate_replaced": "std::alloc + libc malloc/mmap"
+        },
+        {
+          "id": "port.sync_and_futex",
+          "category": "runtime",
+          "requirement": "Minimal Mutex/OnceLock/atomic synchronization backed by kernel IPC notifications or futex waits. Single-threaded CpuPainter::new(1) avoids mandatory worker threads in Release 0.",
+          "host_crate_replaced": "std::sync + std::thread::spawn (rune-core/task.rs, rune-runtime/runtime/commit/layout_diagnostics.rs) + libc pthread_*"
+        },
+        {
+          "id": "port.monotonic_clock",
+          "category": "runtime",
+          "requirement": "Kernel monotonic nanosecond clock syscall feeding deterministic Runtime::frame(dt). Zero wall-clock (SystemTime::now) dependency in layout, focus, or paint.",
+          "host_crate_replaced": "rune-core/time.rs (Instant::now, SystemTime::now) + libc clock_gettime"
+        },
+        {
+          "id": "port.event_loop",
+          "category": "runtime",
+          "requirement": "Bounded IPC endpoint + notification poll loop delivering keyboard, supervisor revocation, and frame-tick wakeups without host windowing.",
+          "host_crate_replaced": "rune-window + rune-objc (AppKit/CFRunLoop/CGEventTap/CVDisplayLink)"
+        },
+        {
+          "id": "port.text_and_fonts",
+          "category": "text",
+          "requirement": "Pure-Rust text shaping and Windfoil outline rasterization (rune-text, rune-font, rune-unicode, rune-justify, rune-text-raster) fed by read-only mapped or bundled Inter font bytes with FontConfig::system_fonts(false) and FontSmoothing::Windfoil.",
+          "host_crate_replaced": "rune-objc CoreText (CTFont*) / Fontconfig system font discovery"
+        },
+        {
+          "id": "port.cpu_paint_path",
+          "category": "cpu_paint",
+          "requirement": "rune-paint 128-byte POD Instance ABI + rune-cpu-boot::CpuPainter writing premultiplied BGRA8 into a caller-supplied Target buffer. Must reject any NeedsGpu modifier.",
+          "host_crate_replaced": "rune-render -> rune-gpu -> rune-staging -> rune-objc / raw-window-handle"
+        },
+        {
+          "id": "port.diagnostics_and_accounting",
+          "category": "runtime",
+          "requirement": "AuxOS no-op or task-accounting bridge replacing procwatch POSIX RSS/CPU inspection.",
+          "host_crate_replaced": "procwatch (libc proc_pidinfo)"
+        }
+      ]
+    },
+    "SURFACE": {
+      "suggested_path": "ui/platform",
+      "bindings": [
+        {
+          "id": "surface.display_buffer_handoff",
+          "category": "display",
+          "requirement": "Separately mapped double-buffered BGRA8 surface owned by the display service; explicit capability transfer of buffer ownership per frame without mapping raw framebuffer or MMIO into the Rune client.",
+          "contract_reference": "AuxOS-Roadmap.md sections 07 and 11"
+        },
+        {
+          "id": "surface.completion_fences",
+          "category": "display",
+          "requirement": "Explicit acquire fence before CPU rasterization writes the back buffer and release/present completion fence before display scanout reads it.",
+          "contract_reference": "AuxOS-Roadmap.md sections 07 and Appendix SURFACE"
+        },
+        {
+          "id": "surface.input_service_and_provenance",
+          "category": "input",
+          "requirement": "Isolated input service translating keyboard events into rune::KeyEvent over a bounded IPC endpoint, tagging every event with InputProvenance (HardwareTrusted vs SyntheticScripted).",
+          "contract_reference": "AuxOS-Roadmap.md section 07"
+        },
+        {
+          "id": "surface.protected_approval_region",
+          "category": "trust_boundary",
+          "requirement": "Reserved display region [0, 320, 640, 80] and trusted hardware-only input route owned by the compositor/system; untrusted Rune views may neither overlap the region, duplicate reserved keys, tamper with its subtree, nor confirm approvals via synthetic events.",
+          "contract_reference": "AuxOS-Roadmap.md section 07"
+        },
+        {
+          "id": "surface.declared_action_binding",
+          "category": "trust_boundary",
+          "requirement": "Interactive nodes may only dispatch declared task ActionIds (read_document, increment_counter); revoked document handles return AccessDenied while unrelated counter actions stay responsive.",
+          "contract_reference": "AuxOS-Roadmap.md sections 07, 11, and Appendix SURFACE"
+        }
+      ]
+    }
+  },
+  "dependency_audit": {
+    "host_target_audited": "aarch64-apple-darwin",
+    "linked_export_fixture_undefined_symbol_count": 416,
+    "external_crates_io_reachable": [
+      {
+        "name": "bytemuck",
+        "version": "1.25.2",
+        "classification": "portable_no_std",
+        "porting_action": "keep_as_is"
+      },
+      {
+        "name": "libc",
+        "version": "0.2.191",
+        "classification": "host_os_posix_ffi",
+        "porting_action": "replace_with_auxos_syscalls_in_PORT"
+      },
+      {
+        "name": "raw-window-handle",
+        "version": "0.6.2",
+        "classification": "host_window_handle_trait",
+        "porting_action": "remove_by_decoupling_rune_window_and_rune_gpu"
+      }
+    ],
+    "critical_transitive_edges_currently_linked_in_host": [
+      {
+        "edge": "rune-runtime -> rune-render -> rune-gpu -> {rune-objc, raw-window-handle}",
+        "impact": "Unconditional dependency in upstream rev 4c14c01b: depending on rune-runtime or rune compiles and links GPU/ObjC/windowing crates even when only CpuPainter is executed at runtime.",
+        "port_action": "Bypass rune-runtime via lower-layer composition or feature-gate rune-render/rune-gpu under a section 19-documented patch."
+      },
+      {
+        "edge": "rune-el / rune-runtime -> rune-transfer -> rune-objc",
+        "impact": "Unconditional host clipboard/drag transport edge.",
+        "port_action": "Omit or stub in PORT Release 0 (scoped clipboard belongs to Release 1 COMP)."
+      },
+      {
+        "edge": "rune-image / rune-text / rune-text-fonts / rune-text-types -> rune-objc (cfg(target_os = \"macos\"))",
+        "impact": "Target-gated macOS CoreText/CoreGraphics/ImageIO integration compiled on macOS host.",
+        "port_action": "Drops automatically on non-macOS AuxOS targets; pair with FontConfig::system_fonts(false) and FontSmoothing::Windfoil."
+      },
+      {
+        "edge": "rune -> rune-window -> {rune-objc, raw-window-handle}",
+        "impact": "Host OS event loop and window shell compiled into host facade crate.",
+        "port_action": "Excluded in PORT; replaced by AuxOS IPC event loop."
+      }
+    ],
+    "audited_upstream_host_os_call_sites": [
+      {
+        "crate": "rune-core",
+        "locations": ["prefs.rs", "fs.rs", "handoff.rs", "time/local.rs"],
+        "os_api": "std::fs (host filesystem I/O)",
+        "port_action": "Exclude or route persistence through capability-scoped BLOCK/STORE IPC."
+      },
+      {
+        "crate": "rune-core",
+        "locations": ["task.rs"],
+        "os_api": "std::thread::spawn",
+        "port_action": "Disable worker pool in Release 0 single-threaded PORT or back with AuxOS thread syscalls."
+      },
+      {
+        "crate": "rune-core",
+        "locations": ["time.rs"],
+        "os_api": "Instant::now, SystemTime::now",
+        "port_action": "Feed explicit monotonic kernel clock syscall; prohibit wall-clock reads in UI layout/paint."
+      },
+      {
+        "crate": "rune-runtime",
+        "locations": ["runtime/commit/layout_diagnostics.rs"],
+        "os_api": "std::thread::spawn",
+        "port_action": "Omit diagnostic helper threads in Release 0 PORT."
+      },
+      {
+        "crate": "procwatch",
+        "locations": ["lib.rs"],
+        "os_api": "libc proc_pidinfo / POSIX RSS and thread CPU inspection",
+        "port_action": "Replace with AuxOS task-accounting counters or inert Release 0 stub."
+      }
+    ],
+    "host_undefined_symbol_classes_in_export_fixture": [
+      {
+        "class": "apple_ui_graphics_fonts_objc",
+        "examples": ["_objc_msgSend", "_CFRunLoop*", "_CGDisplay*", "_CGEventTapCreate", "_CGSMainConnectionID", "_CTFont*", "_CVDisplayLink*"],
+        "port_resolution": "exclude_via_target_os_and_gpu_window_decoupling"
+      },
+      {
+        "class": "posix_threads_and_sync",
+        "examples": ["_pthread_*"],
+        "port_resolution": "replace_with_auxos_futex_and_single_threaded_r0_painter"
+      },
+      {
+        "class": "posix_monotonic_and_wall_clock",
+        "examples": ["_clock_gettime"],
+        "port_resolution": "replace_with_auxos_monotonic_clock_syscall"
+      },
+      {
+        "class": "posix_vm_and_process_telemetry",
+        "examples": ["_mmap", "_proc_pidinfo"],
+        "port_resolution": "replace_with_auxos_vm_allocator_and_accounting_stub"
+      },
+      {
+        "class": "posix_filesystem_env_dlopen_network",
+        "examples": ["_open", "_stat", "_readdir", "_getenv", "_dlopen", "_socket"],
+        "port_resolution": "exclude_in_r0_ui_and_supply_mapped_bundled_fonts"
+      }
+    ],
+    "rune_crates_by_layer": {
+      "pure_portable_core": [
+        "rune-alloc",
+        "rune-codecs",
+        "rune-deflate",
+        "rune-font",
+        "rune-json",
+        "rune-justify",
+        "rune-layout",
+        "rune-motion",
+        "rune-paint",
+        "rune-sha",
+        "rune-shape",
+        "rune-svg",
+        "rune-unicode",
+        "rune-vector"
+      ],
+      "portable_with_auxos_runtime_bindings": [
+        "rune-a11y",
+        "rune-core",
+        "rune-cpu-boot",
+        "rune-image",
+        "rune-present",
+        "rune-text",
+        "rune-text-fonts",
+        "rune-text-raster",
+        "rune-text-types"
+      ],
+      "requires_upstream_decoupling_before_auxos_port": [
+        "rune",
+        "rune-el",
+        "rune-runtime",
+        "rune-runtime-a11y"
+      ],
+      "host_only_linked_on_host_must_exclude_on_auxos_release0": [
+        "procwatch",
+        "rune-gpu",
+        "rune-objc",
+        "rune-render",
+        "rune-staging",
+        "rune-transfer",
+        "rune-window"
+      ]
+    },
+    "forbidden_scene_lib_apis": [
+      "std::fs",
+      "std::net",
+      "SystemTime::now",
+      "Instant::now",
+      "rune::run",
+      "unsafe"
+    ]
+  },
+  "host_scaffolding_removal_plan": {
+    "owner": "ui/host",
+    "expiry_gate": "G0",
+    "policy": "ui/host is a host fixture oracle and regression harness only. It must never be linked into AuxOS kernel or userspace release images; native presentation moves to runtime/auxos (PORT) and ui/platform (SURFACE) while ui/host remains as an offline golden semantic/raster comparator."
+  }
+}

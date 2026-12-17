@@ -1,0 +1,31 @@
+[workspace]
+
+[package]
+name = "auxos-rune-host"
+version = "0.1.0"
+edition = "2024"
+description = "AuxOS Release 0 Rune host fixture: fixed-clock Grant Inspector, deterministic CPU rasterization, keyboard script exporter, and target binding audit."
+
+[dependencies]
+rune = { git = "https://github.com/anomalyco/rune", rev = "4c14c01bdb1f54414f6956e2702d1a62677fbc49", default-features = false, features = ["a11y-tree", "cpu-boot", "embedded-fonts", "full-runtime", "headless", "json", "png"] }
+rune-json = { git = "https://github.com/anomalyco/rune", rev = "4c14c01bdb1f54414f6956e2702d1a62677fbc49" }
+rune-sha = { git = "https://github.com/anomalyco/rune", rev = "4c14c01bdb1f54414f6956e2702d1a62677fbc49" }
+rune-text = { git = "https://github.com/anomalyco/rune", rev = "4c14c01bdb1f54414f6956e2702d1a62677fbc49", default-features = false, features = ["embedded-fonts", "text-full"] }
+
+[lints.rust]
+unsafe_code = "forbid"
+unsafe_op_in_unsafe_fn = "deny"
+missing_debug_implementations = "deny"
+unreachable_pub = "deny"
+unused_must_use = "deny"
+unused_results = "warn"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+undocumented_unsafe_blocks = "deny"
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+dbg_macro = "deny"
