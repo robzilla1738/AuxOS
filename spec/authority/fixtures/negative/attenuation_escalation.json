@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "fault_kind": "SkipAttenuationCheck",
+  "expected_invariant": "I1",
+  "expected_invariant_name": "Monotonic Attenuation",
+  "bounds": {"max_tasks":3,"max_slots_per_task":2,"max_objects":2,"max_grants":4,"max_delegation_depth":2,"max_endpoint_queue":2,"max_generation":3},
+  "root_budget": 2,
+  "expected_honest_error": "RightsEscalation",
+  "fault_violation_detail": "grant GrantId(1) rights READ|WRITE exceed parent GrantId(0) rights READ|DERIVE",
+  "steps": [
+    {"op":"IssueRoot","target_task":0,"kind":"Memory","rights":9},
+    {"op":"Derive","task":0,"source":{"slot":0,"generation":1},"new_rights":3}
+  ]
+}

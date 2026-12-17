@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "fault_kind": "SkipParentBudgetCheck",
+  "expected_invariant": "I6",
+  "expected_invariant_name": "Budget Conservation",
+  "bounds": {"max_tasks":3,"max_slots_per_task":2,"max_objects":2,"max_grants":4,"max_delegation_depth":2,"max_endpoint_queue":2,"max_generation":3},
+  "root_budget": 2,
+  "expected_honest_error": "InsufficientBudget",
+  "fault_violation_detail": "task TaskId(0) subtree usage 4 (reserved 4 + spent 0) exceeds limit 2",
+  "steps": [
+    {"op":"CreateTask","parent":0,"budget_limit":2,"bootstrap":null},
+    {"op":"CreateTask","parent":0,"budget_limit":2,"bootstrap":null},
+    {"op":"ReserveBudget","task":1,"amount":2},
+    {"op":"ReserveBudget","task":2,"amount":2}
+  ]
+}

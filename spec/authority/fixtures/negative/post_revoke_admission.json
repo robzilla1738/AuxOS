@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "fault_kind": "AllowPostRevokeAdmission",
+  "expected_invariant": "I2",
+  "expected_invariant_name": "Post-Revoke Non-Admission",
+  "bounds": {"max_tasks":3,"max_slots_per_task":2,"max_objects":2,"max_grants":4,"max_delegation_depth":2,"max_endpoint_queue":2,"max_generation":3},
+  "root_budget": 2,
+  "expected_honest_error": "GrantRevoked",
+  "fault_violation_detail": "grant GrantId(0) admitted at Epoch(3) after revocation at Epoch(2)",
+  "steps": [
+    {"op":"IssueRoot","target_task":0,"kind":"Memory","rights":41},
+    {"op":"Revoke","task":0,"handle":{"slot":0,"generation":1}},
+    {"op":"Admit","task":0,"handle":{"slot":0,"generation":1},"required":1,"cost":0}
+  ]
+}

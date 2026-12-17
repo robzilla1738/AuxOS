@@ -1,0 +1,35 @@
+[package]
+name = "auxos-authority-spec"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "Executable authority and capability state-machine model for AuxOS (Release 0 SPEC)"
+
+[workspace]
+
+[features]
+default = ["std"]
+std = []
+fault-injection = []
+
+[[bin]]
+name = "explore"
+path = "src/bin/explore.rs"
+required-features = ["std"]
+
+[lints.rust]
+unsafe_code = "forbid"
+unsafe_op_in_unsafe_fn = "deny"
+missing_debug_implementations = "deny"
+unreachable_pub = "deny"
+unused_results = "warn"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+undocumented_unsafe_blocks = "deny"
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+dbg_macro = "deny"
