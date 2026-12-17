@@ -1,0 +1,17 @@
+[package]
+name = "auxos-boot-kernel"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+auxos-boot-handoff = { path = "../handoff" }
+
+[features]
+default = []
+# Test-only feature for verifying fatal exception vector panic output in QEMU.
+# Must never be enabled in production kernel builds.
+test-fatal-exception = []
+
+[lints]
+workspace = true

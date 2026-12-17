@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "name": "auxos-qemu-x86_64-q35-v1",
+  "qemu_binary": "/opt/homebrew/bin/qemu-system-x86_64",
+  "qemu_version": "10.2.1",
+  "machine": "q35",
+  "cpu": "qemu64,+smap,+smep",
+  "memory": "256M",
+  "smp": 1,
+  "rtc": "base=2026-01-01T00:00:00,clock=vm",
+  "timeout_seconds": 30,
+  "firmware_code": {
+    "path": "/opt/homebrew/share/qemu/edk2-x86_64-code.fd",
+    "sha256": "33090cc07675baa5190d9f1e84bf5176b33bcbfa9bacac522961150cdb6dbb2a"
+  },
+  "firmware_vars_template": {
+    "path": "/opt/homebrew/share/qemu/edk2-i386-vars.fd",
+    "sha256": "5d2ac383371b408398accee7ec27c8c09ea5b74a0de0ceea6513388b15be5d1e"
+  },
+  "debug_exit": {
+    "iobase": "0xf4",
+    "iosize": "0x04",
+    "exit_codes": {
+      "ok": 33,
+      "handoff_rejected": 35,
+      "exception_panic": 37,
+      "rust_panic": 39,
+      "loader_error": 41
+    }
+  },
+  "extra_flags": [
+    "-no-reboot",
+    "-display",
+    "none",
+    "-serial",
+    "stdio",
+    "-monitor",
+    "none",
+    "-net",
+    "none"
+  ]
+}

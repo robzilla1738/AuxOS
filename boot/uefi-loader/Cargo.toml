@@ -1,0 +1,17 @@
+[package]
+name = "auxos-uefi-loader"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+auxos-boot-handoff = { path = "../handoff" }
+
+[features]
+default = []
+# Test-only feature for negative QEMU boot fixtures that deliberately corrupt the
+# BootHandoff before jumping to the unmodified production kernel. Never enable in production.
+test-malformed-handoff = []
+
+[lints]
+workspace = true
