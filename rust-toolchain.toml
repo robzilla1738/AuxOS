@@ -1,0 +1,5 @@
+# Channel selection only; exact compiler release, commit hash, LLVM version,
+# host triple, targets, and components are enforced pre-compile by
+# build/pins.lock.json via build/verify.py.
+[toolchain]
+channel = "stable"

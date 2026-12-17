@@ -1,0 +1,9 @@
+* text=auto eol=lf
+
+*.pdf binary
+*.fd binary
+*.bin binary
+*.efi binary
+*.elf binary
+*.img binary
+*.iso binary

@@ -1,0 +1,9 @@
+[net]
+offline = true
+
+[build]
+incremental = false
+
+[env]
+SOURCE_DATE_EPOCH = { value = "1760313600", force = false }
+ZERO_AR_DATE = { value = "1", force = false }

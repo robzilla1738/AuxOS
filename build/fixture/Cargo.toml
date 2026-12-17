@@ -1,0 +1,10 @@
+[package]
+name = "auxos-base-fixture"
+description = "Deterministic unsigned fixture binary for AuxOS BASE build reproducibility verification"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

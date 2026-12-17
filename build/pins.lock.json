@@ -1,0 +1,74 @@
+{
+  "schema_version": 1,
+  "reproducibility": {
+    "source_date_epoch": 1760313600,
+    "fixture_package": "auxos-base-fixture",
+    "fixture_binary": "auxos-base-fixture"
+  },
+  "rust_host": {
+    "toolchain": "stable",
+    "release": "1.99.1",
+    "commit_hash": "58cf8f9c35b355199727627d07ae34a4e2846d67",
+    "commit_date": "2026-10-13",
+    "host": "aarch64-apple-darwin",
+    "llvm_version": "23.1.1",
+    "required_targets": [
+      "aarch64-apple-darwin",
+      "x86_64-apple-darwin",
+      "x86_64-unknown-uefi"
+    ],
+    "required_components": [
+      "cargo",
+      "clippy",
+      "rust-src",
+      "rustfmt"
+    ]
+  },
+  "rust_kernel_nightly": {
+    "toolchain": "nightly",
+    "release": "1.102.0-nightly",
+    "commit_hash": "4d56d8a174171b8c8cdb218d8c633e3aa280b647",
+    "commit_date": "2026-12-09",
+    "host": "aarch64-apple-darwin",
+    "llvm_version": "23.1.7",
+    "required_targets": [
+      "aarch64-apple-darwin"
+    ],
+    "required_components": [
+      "cargo",
+      "clippy",
+      "rust-src",
+      "rustfmt"
+    ]
+  },
+  "python": {
+    "min_version": "3.10",
+    "pinned_major_minor": "3.14"
+  },
+  "qemu": {
+    "binary": "/opt/homebrew/bin/qemu-system-x86_64",
+    "version": "10.2.1",
+    "firmware": {
+      "edk2_x86_64_code": {
+        "path": "/opt/homebrew/share/qemu/edk2-x86_64-code.fd",
+        "sha256": "33090cc07675baa5190d9f1e84bf5176b33bcbfa9bacac522961150cdb6dbb2a"
+      },
+      "edk2_i386_vars": {
+        "path": "/opt/homebrew/share/qemu/edk2-i386-vars.fd",
+        "sha256": "5d2ac383371b408398accee7ec27c8c09ea5b74a0de0ceea6513388b15be5d1e"
+      }
+    }
+  },
+  "cargo_dependencies": {
+    "lockfile": "Cargo.lock",
+    "lockfile_sha256": "ec76cd36a6b6815df754b6f60e6e611d4e1f2814c98f9082880e4e66b77e6b66",
+    "offline": true,
+    "external_crates_allowed": 0
+  },
+  "handoff": {
+    "graph_path": "planning/auxos.graph.json",
+    "graph_sha256": "2bd548987a4bcdeac68cde117d3650c2da16a1d62aa03c3e46f47b87acd5248b",
+    "roadmap_path": "planning/AuxOS-Roadmap.md",
+    "roadmap_sha256": "cc022a25f98047c03b00b5640622f03da71aeadfda2b5412c81925acfa282c7b"
+  }
+}

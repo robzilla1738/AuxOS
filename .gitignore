@@ -1,0 +1,17 @@
+# Build artifacts
+/target/
+**/target/
+
+# Python bytecode and caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# OS and editor artifacts
+.DS_Store
+*.swp
+*.swo
+*~
+
+# Temporary local scratch outputs
+*.tmp

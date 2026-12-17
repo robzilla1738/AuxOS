@@ -1,0 +1,160 @@
+"""Positive and negative tests for AuxOS BASE verification (build/verify.py)."""
+
+from __future__ import annotations
+
+import copy
+import json
+import os
+from pathlib import Path
+import stat
+import subprocess
+import sys
+import tempfile
+import unittest
+
+REPO_ROOT = Path(__file__).resolve().parent.parent.parent
+VERIFY_PY = REPO_ROOT / "build" / "verify.py"
+PINS_FILE = REPO_ROOT / "build" / "pins.lock.json"
+
+sys.path.insert(0, str(REPO_ROOT / "build"))
+import verify  # noqa: E402
+
+
+def write_cargo_spy(bin_dir: Path, marker_file: Path) -> None:
+    """Install a sentinel `cargo` binary that records invocation if ever reached."""
+    spy = bin_dir / "cargo"
+    spy.write_text(
+        f"#!/bin/sh\necho invoked > {str(marker_file)!r}\nexit 99\n",
+        encoding="utf-8",
+    )
+    spy.chmod(spy.stat().st_mode | stat.S_IXUSR)
+
+
+class BaseVerificationTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.temp = tempfile.TemporaryDirectory(prefix="auxos-verify-test-")
+        self.addCleanup(self.temp.cleanup)
+        self.work = Path(self.temp.name)
+        self.out_dir = self.work / "out"
+        self.base_pins = json.loads(PINS_FILE.read_text(encoding="utf-8"))
+
+    def run_verify(
+        self,
+        args: list[str],
+        env: dict[str, str] | None = None,
+    ) -> subprocess.CompletedProcess[str]:
+        run_env = dict(os.environ if env is None else env)
+        run_env["PYTHONDONTWRITEBYTECODE"] = "1"
+        return subprocess.run(
+            [sys.executable, "-B", str(VERIFY_PY), *args],
+            cwd=REPO_ROOT,
+            env=run_env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+    def assert_fails_before_cargo(
+        self,
+        bad_pins_path: Path,
+        expected_substring: str,
+        subcommand: str = "repro-build",
+    ) -> None:
+        spy_bin = self.work / "spy-bin"
+        spy_bin.mkdir(exist_ok=True)
+        marker = self.work / "cargo-was-invoked"
+        if marker.exists():
+            marker.unlink()
+        write_cargo_spy(spy_bin, marker)
+
+        env = dict(os.environ)
+        env["PATH"] = f"{spy_bin}:{env['PATH']}"
+
+        proc = self.run_verify(
+            [subcommand, "--pins", str(bad_pins_path), "--out-dir", str(self.out_dir)],
+            env=env,
+        )
+        self.assertNotEqual(proc.returncode, 0, f"expected failure, stdout={proc.stdout}")
+        self.assertIn(expected_substring, proc.stderr)
+        self.assertFalse(
+            marker.exists(),
+            "cargo was invoked despite failing pin gate; pin validation must run pre-compile",
+        )
+
+    def test_check_pins_succeeds_with_repo_manifest(self) -> None:
+        proc = self.run_verify(["check-pins", "--out-dir", str(self.out_dir)])
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        payload = json.loads(proc.stdout)
+        self.assertEqual(payload["rust_host"]["release"], self.base_pins["rust_host"]["release"])
+        self.assertEqual(payload["cargo_dependencies"]["external_package_count"], 0)
+        self.assertTrue((self.out_dir / "check-pins.json").is_file())
+
+    def test_missing_pin_key_fails_before_cargo(self) -> None:
+        bad = copy.deepcopy(self.base_pins)
+        del bad["rust_host"]["commit_hash"]
+        bad_path = self.work / "missing-key.json"
+        bad_path.write_text(json.dumps(bad), encoding="utf-8")
+        self.assert_fails_before_cargo(bad_path, "pins.rust_host.commit_hash", "repro-build")
+        self.assert_fails_before_cargo(bad_path, "pins.rust_host.commit_hash", "test")
+
+    def test_empty_pin_value_fails_before_cargo(self) -> None:
+        bad = copy.deepcopy(self.base_pins)
+        bad["qemu"]["firmware"]["edk2_x86_64_code"]["sha256"] = "   "
+        bad_path = self.work / "empty-pin.json"
+        bad_path.write_text(json.dumps(bad), encoding="utf-8")
+        self.assert_fails_before_cargo(bad_path, "pins.qemu.firmware.edk2_x86_64_code.sha256")
+
+    def test_missing_pins_file_fails_before_cargo(self) -> None:
+        missing = self.work / "does-not-exist.json"
+        self.assert_fails_before_cargo(missing, "pins manifest not found")
+
+    def test_tampered_file_hash_fails_before_cargo(self) -> None:
+        bad = copy.deepcopy(self.base_pins)
+        bad["handoff"]["graph_sha256"] = "0" * 64
+        bad_path = self.work / "bad-graph-hash.json"
+        bad_path.write_text(json.dumps(bad), encoding="utf-8")
+        self.assert_fails_before_cargo(bad_path, "handoff pin mismatch")
+
+    def test_mismatched_toolchain_commit_fails_before_cargo(self) -> None:
+        bad = copy.deepcopy(self.base_pins)
+        bad["rust_host"]["commit_hash"] = "f" * 40
+        bad_path = self.work / "bad-commit.json"
+        bad_path.write_text(json.dumps(bad), encoding="utf-8")
+        self.assert_fails_before_cargo(bad_path, "rust_host commit_hash mismatch")
+
+    def test_external_crate_in_cargo_lock_is_rejected(self) -> None:
+        fake_lock = self.work / "Cargo.lock"
+        fake_lock.write_text(
+            'version = 4\n\n[[package]]\nname = "serde"\nversion = "1.0.0"\n'
+            'source = "registry+https://github.com/rust-lang/crates.io-index"\n',
+            encoding="utf-8",
+        )
+        lock_sha = verify.sha256_file(fake_lock)
+        with self.assertRaises(verify.VerificationError) as ctx:
+            verify.audit_cargo_lock(fake_lock, lock_sha, max_external=0)
+        self.assertIn("external crates", str(ctx.exception))
+
+    def test_check_graph_passes_into_isolated_out_dir(self) -> None:
+        proc = self.run_verify(["check-graph", "--out-dir", str(self.out_dir)])
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        payload = json.loads(proc.stdout)
+        self.assertEqual(payload["empty_state"]["ready"], ["BASE"])
+        self.assertTrue((self.out_dir / "check-graph.json").is_file())
+        self.assertTrue((self.out_dir / "logs" / "graph-unittest.log").is_file())
+
+    def test_repro_build_produces_identical_unsigned_bytes_in_isolated_dir(self) -> None:
+        proc = self.run_verify(["repro-build", "--out-dir", str(self.out_dir)])
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        payload = json.loads(proc.stdout)
+        self.assertTrue(payload["byte_identical"])
+        self.assertTrue(payload["unsigned"])
+        self.assertEqual(len(payload["builds"]), 2)
+        self.assertEqual(payload["builds"][0]["sha256"], payload["builds"][1]["sha256"])
+        self.assertEqual(payload["builds"][0]["host_path_leaks"], [])
+        self.assertEqual(payload["builds"][1]["host_path_leaks"], [])
+        self.assertTrue((self.out_dir / "repro-build.json").is_file())
+        self.assertFalse((REPO_ROOT / "build" / "fixture" / "target").exists())
+
+
+if __name__ == "__main__":
+    unittest.main()

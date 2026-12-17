@@ -1,0 +1,807 @@
+{
+  "version": 1,
+  "system": "AuxOS",
+  "requirements": "AuxOS-Roadmap.md",
+  "instructions": "START-HERE.md",
+  "semantics": "All dependencies must pass. Each release number identifies the first required integration gate. Independent work can run across releases. Apply roadmap requirements alongside task acceptance.",
+  "tasks": [
+    {
+      "id": "BASE",
+      "release": 0,
+      "kind": "work",
+      "requires": [],
+      "suggested_path": "build",
+      "implement": "Establish a reproducible workspace, pinned Rust toolchain, offline dependency manifest, isolated test outputs and a single documented verification entry point.",
+      "acceptance": "Two clean builds produce identical unsigned fixture bytes. A missing pin fails before compilation. Record source, environment, commands and hashes."
+    },
+    {
+      "id": "BOOT",
+      "release": 0,
+      "kind": "work",
+      "requires": [
+        "BASE"
+      ],
+      "suggested_path": "boot",
+      "implement": "Define the UEFI handoff, linker layout, exception vectors, serial panic output and deterministic QEMU boot fixture.",
+      "acceptance": "A fresh image emits the expected machine and memory record. A malformed handoff stops safely with an identifiable reason."
+    },
+    {
+      "id": "SPEC",
+      "release": 0,
+      "kind": "work",
+      "requires": [
+        "BASE"
+      ],
+      "suggested_path": "spec/authority",
+      "implement": "Model capability generations, transfer, revocation, task death and quota accounting as executable state transitions.",
+      "acceptance": "Publish explored bounds and replay seeds. Detect a deliberately invalid model transition and preserve its counterexample as a negative fixture."
+    },
+    {
+      "id": "RUNE",
+      "release": 0,
+      "kind": "work",
+      "requires": [
+        "BASE"
+      ],
+      "suggested_path": "ui/host",
+      "implement": "Pin Rune, render an inspector with a document action and export a fixed-clock tree, frame and keyboard script. Audit target dependencies.",
+      "acceptance": "Two clean host runs agree on focus, labels and actions. Enumerate required CPU paint, text, runtime and display bindings."
+    },
+    {
+      "id": "BOARD",
+      "release": 0,
+      "kind": "work",
+      "requires": [
+        "BASE"
+      ],
+      "suggested_path": "platform/boards",
+      "implement": "Select an x86-64 workstation and define a firmware and peripheral matrix including DMA isolation, display, storage, power, reset, GPU and NPU options.",
+      "acceptance": "Record physical device identities and documentation gaps. Distinguish candidate, detected, functional and qualified devices. Identify a viable alternate board."
+    },
+    {
+      "id": "TASK",
+      "release": 0,
+      "kind": "work",
+      "requires": [
+        "BASE"
+      ],
+      "suggested_path": "spec/tasks",
+      "implement": "Define versioned task, effect, budget, error, cancellation, evidence and approval schemas with canonical encoding and stable IDs.",
+      "acceptance": "Round-trip two independent consumers against fixtures. Reject ambiguous targets, unknown required fields and unbounded cycles. Version all fixtures."
+    },
+    {
+      "id": "VM",
+      "release": 0,
+      "kind": "work",
+      "requires": [
+        "BOOT"
+      ],
+      "suggested_path": "kernel/memory",
+      "implement": "Implement physical frames, virtual address spaces, permissions, fault containment, timer preemption, thread state and a user-mode supervisor.",
+      "acceptance": "Two separate user processes run. A denied access faults only its caller. Reallocated frames contain no previous user data. Reclaim every test allocation."
+    },
+    {
+      "id": "IPC",
+      "release": 0,
+      "kind": "work",
+      "requires": [
+        "VM",
+        "SPEC"
+      ],
+      "suggested_path": "kernel/ipc",
+      "implement": "Implement bounded endpoints, notifications, interrupt delivery, cancellation, atomic handle moves and backpressure.",
+      "acceptance": "A full channel, receiver death or cancelled transfer preserves ownership. The model agrees with the kernel on accepted and refused transfers."
+    },
+    {
+      "id": "CAPS",
+      "release": 0,
+      "kind": "work",
+      "requires": [
+        "IPC"
+      ],
+      "suggested_path": "kernel/caps",
+      "implement": "Implement derivation, rights reduction, generation validation, branch revocation, depth limits and deferred reclamation.",
+      "acceptance": "Across 10,000 seeded histories, no model disagreement or accepted post-revoke request. Check in-flight messages, sibling independence and slot reuse."
+    },
+    {
+      "id": "PORT",
+      "release": 0,
+      "kind": "work",
+      "requires": [
+        "VM",
+        "RUNE"
+      ],
+      "suggested_path": "runtime/auxos",
+      "implement": "Bring up a userspace Rust target, allocator, synchronization, monotonic clock, text, font access and the Rune CPU paint path.",
+      "acceptance": "Run an unprivileged native text scene from a cold VM boot. List linked runtime symbols and show no host drawing service is required."
+    },
+    {
+      "id": "SURFACE",
+      "release": 0,
+      "kind": "work",
+      "requires": [
+        "PORT",
+        "IPC",
+        "CAPS"
+      ],
+      "suggested_path": "ui/platform",
+      "implement": "Implement display and input services, buffer handoff, completion fences and a native Rune grant inspector.",
+      "acceptance": "Keyboard input changes the native view. Revoke its document handle and observe a denial while an unrelated process continues. Compare against the host semantic fixture."
+    },
+    {
+      "id": "BLOCK",
+      "release": 0,
+      "kind": "work",
+      "requires": [
+        "IPC"
+      ],
+      "suggested_path": "services/block",
+      "implement": "Add a read-only boot volume, virtual block service, writable scratch area, checksummed manifests and recoverable root publication.",
+      "acceptance": "Interrupt each flush boundary. Mount the previous or next complete root, retain every acknowledged write, and report corrupt media explicitly."
+    },
+    {
+      "id": "METAL",
+      "release": 0,
+      "kind": "work",
+      "requires": [
+        "BOARD",
+        "BOOT"
+      ],
+      "suggested_path": "platform/bringup",
+      "implement": "Bring serial output, boot measurement and memory discovery to the selected physical board.",
+      "acceptance": "Capture native serial output and reconcile the recorded memory map with firmware. Record firmware version and board revision."
+    },
+    {
+      "id": "G0",
+      "release": 0,
+      "kind": "integration_gate",
+      "requires": [
+        "TASK",
+        "SURFACE",
+        "BLOCK",
+        "METAL"
+      ],
+      "suggested_path": "verify/g0",
+      "implement": "Integrate First light and rerun all Release 0 checks on the merged image.",
+      "acceptance": "100 consecutive cold VM boots, native interactive Rune grant demonstration, 10,000 matching histories and physical serial evidence. Include all Gate 0 requirements."
+    },
+    {
+      "id": "SMP",
+      "release": 1,
+      "kind": "work",
+      "requires": [
+        "CAPS"
+      ],
+      "suggested_path": "kernel/smp",
+      "implement": "Implement multicore scheduling, cross-core interrupts, address invalidation and bounded synchronization.",
+      "acceptance": "On at least two cores, interleave revoke, map, transfer and process exit. No stale access after quiescence. Compare each decision with the model."
+    },
+    {
+      "id": "DMA",
+      "release": 1,
+      "kind": "work",
+      "requires": [
+        "METAL",
+        "SMP"
+      ],
+      "suggested_path": "kernel/devices",
+      "implement": "Implement PCI discovery, interrupt isolation, IOMMU domains, device assignment, buffer lifetimes and reset quarantine.",
+      "acceptance": "Verify isolation and cleanup on physical hardware. A device with insufficient isolation remains unavailable to untrusted clients."
+    },
+    {
+      "id": "IO",
+      "release": 1,
+      "kind": "work",
+      "requires": [
+        "DMA",
+        "BLOCK"
+      ],
+      "suggested_path": "drivers/native",
+      "implement": "Bring up native NVMe, USB input, wired networking, display scanout and power-off under supervised drivers.",
+      "acceptance": "Exercise each physical device, unplug supported peripherals and restart drivers. Check bounded failure and resource reclamation."
+    },
+    {
+      "id": "SERV",
+      "release": 1,
+      "kind": "work",
+      "requires": [
+        "CAPS",
+        "TASK"
+      ],
+      "suggested_path": "services/supervisor",
+      "implement": "Distribute boot capabilities, reduce supervisor authority, support isolated restarts, monotonic clocks and bounded service queues.",
+      "acceptance": "Kill each supervised service in turn. No surplus handles, restart storm or silent reuse of pending privileged operations."
+    },
+    {
+      "id": "KEYS",
+      "release": 1,
+      "kind": "work",
+      "requires": [
+        "SERV"
+      ],
+      "suggested_path": "services/identity",
+      "implement": "Implement entropy readiness, identity, login, scoped credentials, encrypted key storage and an owner recovery path with reviewed primitives.",
+      "acceptance": "Use test keys in VM fixtures. Fail closed without trusted randomness. Verify session separation, key rotation, logout and independent recovery using test keys."
+    },
+    {
+      "id": "STORE",
+      "release": 1,
+      "kind": "work",
+      "requires": [
+        "BLOCK",
+        "KEYS"
+      ],
+      "suggested_path": "services/storage",
+      "implement": "Build encrypted domain-local chunk storage, durable manifests, stable IDs, atomic rename, branch, clone, snapshot, export and restore.",
+      "acceptance": "Recover interrupted merges without torn roots. Restore to a clean second target. Exercise schema compatibility and per-domain visibility."
+    },
+    {
+      "id": "NET",
+      "release": 1,
+      "kind": "work",
+      "requires": [
+        "IO",
+        "KEYS"
+      ],
+      "suggested_path": "services/network",
+      "implement": "Implement scoped socket provisioning, DNS, authenticated transport, clock validation and endpoint restrictions.",
+      "acceptance": "Complete an authorized fixture exchange. Deny undeclared destinations. A bad certificate, time uncertainty or missing grant cannot silently relax policy."
+    },
+    {
+      "id": "UPDATE",
+      "release": 1,
+      "kind": "work",
+      "requires": [
+        "STORE",
+        "IO"
+      ],
+      "suggested_path": "services/update",
+      "implement": "Build verified boot, signed components, immutable A/B activation, freshness and rollback rules, schema checkpoints and offline recovery.",
+      "acceptance": "Rehearse interruption, stale metadata, corrupt payload, signing-key rotation and compatible rollback. Rejected versions never become active."
+    },
+    {
+      "id": "COMP",
+      "release": 1,
+      "kind": "work",
+      "requires": [
+        "SURFACE",
+        "SERV"
+      ],
+      "suggested_path": "ui/compositor",
+      "implement": "Implement focus, secure attention, protected prompts, surface quotas, input provenance, clipboard and a separate recovery UI.",
+      "acceptance": "Untrusted surfaces cannot cover the test prompt or approve through synthetic input. Shell termination leaves recovery controls usable."
+    },
+    {
+      "id": "SHELL",
+      "release": 1,
+      "kind": "work",
+      "requires": [
+        "COMP",
+        "STORE"
+      ],
+      "suggested_path": "ui/shell",
+      "implement": "Ship workspaces, launcher, window management, spring motion, notifications, file view, search, editor, terminal and task inspector.",
+      "acceptance": "Complete the desktop workflow by keyboard. Check IME, scaling, bidirectional text, screen-reader navigation, reduced motion and persistent edits after restart."
+    },
+    {
+      "id": "DIRECT",
+      "release": 1,
+      "kind": "work",
+      "requires": [
+        "TASK",
+        "STORE",
+        "COMP"
+      ],
+      "suggested_path": "services/actions",
+      "implement": "Implement one structured notes-to-draft intent, a direct control, a restricted host language adapter and a local transaction executor.",
+      "acceptance": "Both routes produce the same approved branch diff. A changed source invalidates the stale plan. The action remains usable with all models offline."
+    },
+    {
+      "id": "RECOVER",
+      "release": 1,
+      "kind": "work",
+      "requires": [
+        "UPDATE",
+        "STORE"
+      ],
+      "suggested_path": "verify/recovery",
+      "implement": "Create reproducible persistence, merge, update and physical power interruption suites.",
+      "acceptance": "Run 10,000 seeded interruptions and physical critical cases. Record zero lost acknowledged writes, partial roots or unbootable slot pairs."
+    },
+    {
+      "id": "G1",
+      "release": 1,
+      "kind": "integration_gate",
+      "requires": [
+        "G0",
+        "NET",
+        "SHELL",
+        "DIRECT",
+        "RECOVER"
+      ],
+      "suggested_path": "verify/g1",
+      "implement": "Integrate Living desktop with the reference drivers, signed updater and native display.",
+      "acceptance": "Pass clean, upgraded and recovered desktop workflows on the physical target and applicable VM paths. Attach the complete Release 1 matrix."
+    },
+    {
+      "id": "WASM",
+      "release": 2,
+      "kind": "work",
+      "requires": [
+        "SERV",
+        "PORT",
+        "TASK"
+      ],
+      "suggested_path": "runtime/components",
+      "implement": "Port a Wasm component host and generated WIT bindings. Isolate workers and provide native Rust parity for the same actions.",
+      "acceptance": "Wasm and native fixtures have equivalent authority and effect traces. Trap, cancel and terminate workers with no stranded budget or handles."
+    },
+    {
+      "id": "BUDGET",
+      "release": 2,
+      "kind": "work",
+      "requires": [
+        "SMP",
+        "SERV"
+      ],
+      "suggested_path": "services/accounting",
+      "implement": "Implement task-tree charging, reservations, CPU donations, priorities, pinned memory, cache accounting and reclaim under pressure.",
+      "acceptance": "Concurrent children cannot overspend the parent. Reconcile ledger totals including shared pages and process failure. Preserve recovery resources."
+    },
+    {
+      "id": "EFFECT",
+      "release": 2,
+      "kind": "work",
+      "requires": [
+        "DIRECT",
+        "NET",
+        "UPDATE"
+      ],
+      "suggested_path": "services/effects",
+      "implement": "Separate proposal, policy, canonical approval, durable dispatch, reconciliation and compensation. Carry source labels into derived outputs and enforce authorized source-to-destination flows. Keep credential use inside the executor.",
+      "acceptance": "Run the lost-reply fixture against providers with and without deduplication. Verify no blind resend, no stale approval, and explicit unknown outcomes. Block release of restricted derivatives despite network access."
+    },
+    {
+      "id": "AUDIT",
+      "release": 2,
+      "kind": "work",
+      "requires": [
+        "EFFECT"
+      ],
+      "suggested_path": "services/evidence",
+      "implement": "Capture scoped tamper-evident decisions, model versions, result references and measured charges with redaction, retention and export.",
+      "acceptance": "Trace an external fixture to its grant and operator. Detect missing records within the anchored history. Keep raw secrets and payloads out of default logs."
+    },
+    {
+      "id": "MEM",
+      "release": 2,
+      "kind": "work",
+      "requires": [
+        "STORE",
+        "TASK"
+      ],
+      "suggested_path": "services/memory",
+      "implement": "Implement scoped retrieval, editable facts, provenance, expiry, derived indexes, deletion records and restore filtering.",
+      "acceptance": "Correct and delete a fact. Verify isolation across workspaces and no retrieval after backup restore. Report retained inaccessible copies separately."
+    },
+    {
+      "id": "LOCAL",
+      "release": 2,
+      "kind": "work",
+      "requires": [
+        "WASM",
+        "MEM",
+        "BUDGET"
+      ],
+      "suggested_path": "runtime/models",
+      "implement": "Serve a signed local CPU model with streaming, cancellation, model and tokenizer identity, domain-specific caches and a fixed evaluation set.",
+      "acceptance": "Generate an offline report from granted sources. Cancellation releases resources. A failed model load leaves manual tools operational."
+    },
+    {
+      "id": "GPU",
+      "release": 2,
+      "kind": "work",
+      "requires": [
+        "DMA",
+        "IO",
+        "BUDGET"
+      ],
+      "suggested_path": "drivers/gpu",
+      "implement": "Implement a bounded GPU queue, reset handling, charging counters, transfer accounting and memory clearing on qualified hardware.",
+      "acceptance": "Run a real compute workload, reconcile against independent reference measurements and publish error bounds. Record unsafe-to-share devices as exclusive."
+    },
+    {
+      "id": "NPROBE",
+      "release": 2,
+      "kind": "work",
+      "requires": [
+        "DMA",
+        "IO"
+      ],
+      "suggested_path": "drivers/npu/probe",
+      "implement": "Bring up NPU discovery and inspect model loading, firmware, counter and reset support on candidate hardware.",
+      "acceptance": "Publish a measured capability matrix or an explicit unsupported result with diagnostic evidence. Only NPU can establish full qualification."
+    },
+    {
+      "id": "AGENT",
+      "release": 2,
+      "kind": "work",
+      "requires": [
+        "LOCAL",
+        "EFFECT",
+        "AUDIT"
+      ],
+      "suggested_path": "services/agents",
+      "implement": "Implement agent groups, attenuated delegation, flow control, checkpoints, reauthorization, typed handoffs and stop controls.",
+      "acceptance": "Interrupt parent and child lifecycles across restart. No revived authority, duplicate committed output, leaked allocation or unexplained charge."
+    },
+    {
+      "id": "VIEWS",
+      "release": 2,
+      "kind": "work",
+      "requires": [
+        "AGENT",
+        "SHELL"
+      ],
+      "suggested_path": "ui/generated",
+      "implement": "Validate bounded generated Rune trees, bind only declared actions, preserve edits and support a built-in editable fallback.",
+      "acceptance": "Headless scripts check action identity, accessibility, invalid layouts, model refresh, focus and inability to activate a protected approval."
+    },
+    {
+      "id": "G2",
+      "release": 2,
+      "kind": "integration_gate",
+      "requires": [
+        "G1",
+        "VIEWS",
+        "GPU",
+        "NPROBE"
+      ],
+      "suggested_path": "verify/g2",
+      "implement": "Integrate the controlled agent team, real device accounting and task inspector.",
+      "acceptance": "Pass 1,000 seeded lifecycle runs plus the 100-job, 1,000-grant stop test. Meet the Release 2 scorecard and report device quiescence separately."
+    },
+    {
+      "id": "NPU",
+      "release": 3,
+      "kind": "work",
+      "requires": [
+        "NPROBE",
+        "BUDGET",
+        "LOCAL"
+      ],
+      "suggested_path": "drivers/npu",
+      "implement": "Qualify an NPU with supported model operations, memory isolation, loading, teardown, telemetry and reset. Select another target if needed.",
+      "acceptance": "Run real inference on named hardware. Verify quality, transfer costs, resource accounting limits and recovery. A simulator is insufficient."
+    },
+    {
+      "id": "RENDER",
+      "release": 3,
+      "kind": "work",
+      "requires": [
+        "GPU",
+        "COMP"
+      ],
+      "suggested_path": "ui/graphics",
+      "implement": "Implement a native accelerated Rune presentation backend with explicit fences, device-loss handling and CPU recovery.",
+      "acceptance": "Compare semantic output, text and image tolerances with CPU rendering. Restart the renderer and preserve the protected surface and user edits."
+    },
+    {
+      "id": "PLACE",
+      "release": 3,
+      "kind": "work",
+      "requires": [
+        "NPU",
+        "GPU",
+        "LOCAL",
+        "RENDER"
+      ],
+      "suggested_path": "services/placement",
+      "implement": "Select engine, precision, batch size and cache residency under deadlines, privacy constraints, memory pressure and thermal change.",
+      "acceptance": "Meet the interaction and compute targets on the frozen suite. Include cold load and energy of failed attempts. No unapproved cloud fallback."
+    },
+    {
+      "id": "PLAN",
+      "release": 3,
+      "kind": "work",
+      "requires": [
+        "AGENT",
+        "VIEWS"
+      ],
+      "suggested_path": "services/intent",
+      "implement": "Resolve typed providers, validate effectful plans and support versioned reusable views, manual edits and bounded standing policies.",
+      "acceptance": "Show alternate plans, invalidate mismatched approvals and preserve user changes. Successful past work cannot expand authority."
+    },
+    {
+      "id": "SHARE",
+      "release": 3,
+      "kind": "work",
+      "requires": [
+        "AGENT",
+        "STORE",
+        "NET"
+      ],
+      "suggested_path": "services/collaboration",
+      "implement": "Implement per-person views, shared branches, text convergence, explicit three-way merges and designated external commit ownership.",
+      "acceptance": "Reorder, duplicate and partition edits. Converge or present a conflict. Reject imported approvals and reconcile pending effects before reassignment."
+    },
+    {
+      "id": "COMPAT",
+      "release": 3,
+      "kind": "work",
+      "requires": [
+        "NET",
+        "COMP",
+        "DMA"
+      ],
+      "suggested_path": "runtime/guests",
+      "implement": "Provide isolated browser and legacy tool environments with explicit bridges for display, clipboard, storage, device and network use.",
+      "acceptance": "Run a web workflow and a legacy tool. Revoking a bridge stops subsequent access. Restarting a guest leaves native workspaces intact."
+    },
+    {
+      "id": "RADIO",
+      "release": 3,
+      "kind": "work",
+      "requires": [
+        "NET",
+        "DMA"
+      ],
+      "suggested_path": "drivers/radio",
+      "implement": "Bring up native Wi-Fi and Bluetooth with per-user pairing, protected credentials, explicit discovery and power controls.",
+      "acceptance": "Rejoin an authorized test network after link loss and resume. Verify unpairing, radio-off state and account separation on real hardware."
+    },
+    {
+      "id": "POWER",
+      "release": 3,
+      "kind": "work",
+      "requires": [
+        "IO",
+        "BUDGET",
+        "KEYS"
+      ],
+      "suggested_path": "platform/power",
+      "implement": "Implement idle states, battery and thermal telemetry, suspend, wake, lock-on-resume and restoration of device mappings.",
+      "acceptance": "Cycle suspend and wake 100 times under mixed load. Preserve edits and keep sessions locked. No revived grant, lost input device or corrupt mount."
+    },
+    {
+      "id": "MEDIA",
+      "release": 3,
+      "kind": "work",
+      "requires": [
+        "IO",
+        "COMP",
+        "BUDGET"
+      ],
+      "suggested_path": "services/media",
+      "implement": "Deliver native low-latency audio mixing, camera capture, screen sharing, scoped recording grants and trusted capture indicators.",
+      "acceptance": "Run a test call under inference load on physical devices. Verify muted input, capture denial, visible recording state and stop on revocation. Measure and report audio underruns."
+    },
+    {
+      "id": "ACCESS",
+      "release": 3,
+      "kind": "work",
+      "requires": [
+        "SHELL",
+        "VIEWS",
+        "MEDIA"
+      ],
+      "suggested_path": "ui/accessibility",
+      "implement": "Build semantic navigation, a native screen reader, magnification, live announcements, adjustable contrast, input methods and alternative controls.",
+      "acceptance": "Finish the reference workflow and protected confirmation with keyboard and spoken output alone. Run the same actions under variable scale, right-to-left layout and reduced motion."
+    },
+    {
+      "id": "DESK",
+      "release": 3,
+      "kind": "work",
+      "requires": [
+        "ACCESS",
+        "RADIO",
+        "POWER",
+        "COMPAT",
+        "RENDER",
+        "RECOVER"
+      ],
+      "suggested_path": "verify/desktop",
+      "implement": "Qualify a daily-driver configuration covering browser, conferencing, external display, removable media, multi-user switching, accessibility, backup and offline recovery.",
+      "acceptance": "Publish a pass or failure per device and workflow. Require a complete successful configuration with real Wi-Fi, audio, camera, resume, display reconnect and restored files before claiming daily-driver support."
+    },
+    {
+      "id": "CORPUS",
+      "release": 3,
+      "kind": "work",
+      "requires": [
+        "TASK",
+        "DIRECT"
+      ],
+      "suggested_path": "verify/outcomes",
+      "implement": "Freeze 100 tasks across five categories, ten withheld variants per task, independent graders and paired direct manipulation scripts.",
+      "acceptance": "Publish hashes, expected artifacts, nonzero direct intervention baseline, failure accounting and the split between development and withheld data."
+    },
+    {
+      "id": "G3",
+      "release": 3,
+      "kind": "integration_gate",
+      "requires": [
+        "G2",
+        "PLACE",
+        "PLAN",
+        "SHARE",
+        "DESK",
+        "CORPUS"
+      ],
+      "suggested_path": "verify/g3",
+      "implement": "Run the Release 3 comparisons and the two-branch project scenario, including interrupted publication and stale approval.",
+      "acceptance": "Meet all scorecard thresholds, independently verify at least 90 tasks, reduce median interventions by 30% and record zero unauthorized effects. Test manual completion without inference."
+    },
+    {
+      "id": "HOST",
+      "release": 4,
+      "kind": "work",
+      "requires": [
+        "PORT",
+        "SERV",
+        "STORE"
+      ],
+      "suggested_path": "toolchain/host",
+      "implement": "Port the Rust host standard library, process control, pipes, threading, file APIs, virtual memory and build-script isolation.",
+      "acceptance": "Compile and execute a native multi-process build fixture from a clean checkout. Report platform gaps and verify build isolation."
+    },
+    {
+      "id": "COMPILER",
+      "release": 4,
+      "kind": "work",
+      "requires": [
+        "HOST",
+        "NET",
+        "SHELL"
+      ],
+      "suggested_path": "toolchain/bootstrap",
+      "implement": "Bootstrap rustc, Cargo, linker, debugger, source control, dependency cache and native build commands.",
+      "acceptance": "Build a working successor compiler and use it to rebuild AuxOS without a guest or host service. Record the bootstrap trust chain and compare unsigned artifacts."
+    },
+    {
+      "id": "PROOF",
+      "release": 4,
+      "kind": "work",
+      "requires": [
+        "SPEC",
+        "CAPS",
+        "SMP"
+      ],
+      "suggested_path": "proofs/authority",
+      "implement": "Mechanize attenuation and revocation for the model. Prove refinement for a concrete handle operation and extend the argument to concurrent transfers.",
+      "acceptance": "Recheck proof artifacts against pinned definitions. List assumptions and unsupported cases. An unproven concurrency claim remains open."
+    },
+    {
+      "id": "REGISTRY",
+      "release": 4,
+      "kind": "work",
+      "requires": [
+        "WASM",
+        "UPDATE",
+        "PLAN"
+      ],
+      "suggested_path": "sdk/registry",
+      "implement": "Build the component SDK, agent skill marketplace, package registry, developer simulator, conformance kit, documentation, contribution and revocation paths.",
+      "acceptance": "Two independent consumers install, update and migrate. New permissions require a grant. Revoked publishers cannot ship accepted updates."
+    },
+    {
+      "id": "PATCH",
+      "release": 4,
+      "kind": "work",
+      "requires": [
+        "COMPILER",
+        "UPDATE",
+        "AUDIT"
+      ],
+      "suggested_path": "services/evolution",
+      "implement": "Create an agent patch pipeline using isolated branches, independent tests, authority diffs, reproducible builds and owner-controlled signing.",
+      "acceptance": "Dry-run an improvement with test keys. Show evaluator change and self-approval are denied. Verify staged activation, rollback and data preservation."
+    },
+    {
+      "id": "FLEET",
+      "release": 4,
+      "kind": "work",
+      "requires": [
+        "IO",
+        "RENDER",
+        "UPDATE"
+      ],
+      "suggested_path": "platform/qualification",
+      "implement": "Qualify a second physical configuration and implement portable board interfaces for an AArch64 target.",
+      "acceptance": "Publish per-configuration results. Demonstrate a second physical configuration and serial boot on the second architecture. Label any emulated path."
+    },
+    {
+      "id": "LIFE",
+      "release": 4,
+      "kind": "work",
+      "requires": [
+        "SHARE",
+        "PLAN"
+      ],
+      "suggested_path": "verify/workflows",
+      "implement": "Exercise persistent task graphs with cancellation, power interruption, service replacement, partition, retry and reboot.",
+      "acceptance": "Seed a fault at every transition. Verify single local commit, reconciled or explicitly unknown external results and a redacted causal history."
+    },
+    {
+      "id": "G4",
+      "release": 4,
+      "kind": "integration_gate",
+      "requires": [
+        "G3",
+        "PATCH",
+        "PROOF",
+        "REGISTRY",
+        "FLEET",
+        "LIFE"
+      ],
+      "suggested_path": "verify/g4",
+      "implement": "Self-host the next release on AuxOS and repeat on an independent clean machine. Rerun all prior gates on declared configurations.",
+      "acceptance": "Compare byte-identical declared unsigned payloads. Boot the result, interrupt activation and restore it with acknowledged data intact. Publish the proof scope."
+    },
+    {
+      "id": "MOVE",
+      "release": 5,
+      "kind": "work",
+      "requires": [
+        "FLEET",
+        "SHARE"
+      ],
+      "suggested_path": "research/continuity",
+      "implement": "Resume typed workspaces across x86-64 and AArch64 with fresh grants, compatible components and conflict reconciliation.",
+      "acceptance": "Disconnect the originating machine during handoff. Verify edit preservation, fresh authorization and no duplicate external effect on real devices."
+    },
+    {
+      "id": "POOL",
+      "release": 5,
+      "kind": "work",
+      "requires": [
+        "SHARE",
+        "PLACE"
+      ],
+      "suggested_path": "research/compute",
+      "implement": "Delegate selected workloads to authenticated permitted machines with scoped inputs, cancellation and bounded leases.",
+      "acceptance": "Cut median energy per accepted task by 25% against local-only execution on the declared suite, accounting for both ends and transfers. Maintain quality."
+    },
+    {
+      "id": "FORK",
+      "release": 5,
+      "kind": "work",
+      "requires": [
+        "UPDATE",
+        "AUDIT"
+      ],
+      "suggested_path": "research/prediction",
+      "implement": "Fork isolated workload snapshots to compare candidate scheduler, model and desktop revisions without real external effects.",
+      "acceptance": "On 20 held-out comparisons, correctly predict the direction of the primary metric change in at least 16. Report uncertainty and all errors."
+    },
+    {
+      "id": "MIGRATE",
+      "release": 5,
+      "kind": "work",
+      "requires": [
+        "PROOF",
+        "STORE",
+        "UPDATE"
+      ],
+      "suggested_path": "research/upgrades",
+      "implement": "Specify and prove a selected storage migration property. Compare observed native transitions with the migration model.",
+      "acceptance": "Check proof artifacts and show interrupted migrations retain all acknowledged objects. Report model coverage and any implementation gap."
+    },
+    {
+      "id": "G5",
+      "release": 5,
+      "kind": "integration_gate",
+      "requires": [
+        "G4",
+        "MOVE",
+        "POOL",
+        "FORK",
+        "MIGRATE"
+      ],
+      "suggested_path": "verify/g5",
+      "implement": "Integrate cross-device continuity, delegated compute, comparative testing and verified migration on an independently rebuilt release.",
+      "acceptance": "Pass all four research evaluations on the frozen protocols and rerun prior regressions. Keep failed research claims open with reproducible counterexamples."
+    }
+  ]
+}

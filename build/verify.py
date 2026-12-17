@@ -1,0 +1,839 @@
+#!/usr/bin/env python3
+"""AuxOS single documented verification entry point (Python 3.10+ stdlib only)."""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+DEFAULT_PINS = REPO_ROOT / "build" / "pins.lock.json"
+DEFAULT_OUT_DIR = REPO_ROOT / "target" / "verify-out" / "BASE"
+HEX64_RE = re.compile(r"^[0-9a-f]{64}$")
+HEX40_RE = re.compile(r"^[0-9a-f]{40}$")
+QEMU_VERSION_RE = re.compile(r"QEMU emulator version\s+([0-9]+\.[0-9]+\.[0-9]+)")
+EMBEDDED_MARKER = b"AUXOS_BASE_FIXTURE\0"
+
+
+class VerificationError(Exception):
+    """Raised when a pin, graph, test, or reproducibility check fails."""
+
+
+def sha256_bytes(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def sha256_file(path: Path) -> str:
+    hasher = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(65536), b""):
+            hasher.update(chunk)
+    return hasher.hexdigest()
+
+
+def require_mapping(parent: dict, key: str, context: str) -> dict:
+    if key not in parent or not isinstance(parent[key], dict):
+        raise VerificationError(f"missing or invalid mapping pin: {context}.{key}")
+    return parent[key]
+
+
+def require_non_empty_str(parent: dict, key: str, context: str) -> str:
+    value = parent.get(key)
+    if not isinstance(value, str) or not value.strip():
+        raise VerificationError(f"missing or empty string pin: {context}.{key}")
+    return value.strip()
+
+
+def require_sha256(parent: dict, key: str, context: str) -> str:
+    value = require_non_empty_str(parent, key, context)
+    if not HEX64_RE.match(value):
+        raise VerificationError(f"invalid sha256 pin at {context}.{key}: {value!r}")
+    return value
+
+
+def require_str_list(parent: dict, key: str, context: str) -> list[str]:
+    value = parent.get(key)
+    if not isinstance(value, list) or not value:
+        raise VerificationError(f"missing or empty list pin: {context}.{key}")
+    cleaned = []
+    for item in value:
+        if not isinstance(item, str) or not item.strip():
+            raise VerificationError(f"empty entry in list pin: {context}.{key}")
+        cleaned.append(item.strip())
+    return cleaned
+
+
+def validate_toolchain_pin(section: dict, name: str) -> None:
+    require_non_empty_str(section, "toolchain", name)
+    require_non_empty_str(section, "release", name)
+    commit_hash = require_non_empty_str(section, "commit_hash", name)
+    if not HEX40_RE.match(commit_hash):
+        raise VerificationError(f"invalid commit_hash pin at {name}.commit_hash: {commit_hash!r}")
+    require_non_empty_str(section, "commit_date", name)
+    require_non_empty_str(section, "host", name)
+    require_non_empty_str(section, "llvm_version", name)
+    require_str_list(section, "required_targets", name)
+    require_str_list(section, "required_components", name)
+
+
+def load_and_validate_pins(pins_path: Path) -> dict:
+    if not pins_path.is_file():
+        raise VerificationError(f"pins manifest not found: {pins_path}")
+    try:
+        data = json.loads(pins_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise VerificationError(f"failed to parse pins manifest {pins_path}: {exc}") from exc
+
+    if not isinstance(data, dict):
+        raise VerificationError("pins manifest root must be a JSON object")
+    if data.get("schema_version") != 1:
+        raise VerificationError(f"unsupported pins schema_version: {data.get('schema_version')!r}")
+
+    repro = require_mapping(data, "reproducibility", "pins")
+    epoch = repro.get("source_date_epoch")
+    if not isinstance(epoch, int) or isinstance(epoch, bool) or epoch <= 0:
+        raise VerificationError("missing or invalid pin: pins.reproducibility.source_date_epoch")
+    require_non_empty_str(repro, "fixture_package", "pins.reproducibility")
+    require_non_empty_str(repro, "fixture_binary", "pins.reproducibility")
+
+    validate_toolchain_pin(require_mapping(data, "rust_host", "pins"), "pins.rust_host")
+    validate_toolchain_pin(
+        require_mapping(data, "rust_kernel_nightly", "pins"),
+        "pins.rust_kernel_nightly",
+    )
+
+    py_pin = require_mapping(data, "python", "pins")
+    require_non_empty_str(py_pin, "min_version", "pins.python")
+    require_non_empty_str(py_pin, "pinned_major_minor", "pins.python")
+
+    qemu = require_mapping(data, "qemu", "pins")
+    require_non_empty_str(qemu, "binary", "pins.qemu")
+    require_non_empty_str(qemu, "version", "pins.qemu")
+    firmware = require_mapping(qemu, "firmware", "pins.qemu")
+    for fw_key in ("edk2_x86_64_code", "edk2_i386_vars"):
+        fw_entry = require_mapping(firmware, fw_key, "pins.qemu.firmware")
+        require_non_empty_str(fw_entry, "path", f"pins.qemu.firmware.{fw_key}")
+        require_sha256(fw_entry, "sha256", f"pins.qemu.firmware.{fw_key}")
+
+    cargo_deps = require_mapping(data, "cargo_dependencies", "pins")
+    require_non_empty_str(cargo_deps, "lockfile", "pins.cargo_dependencies")
+    require_sha256(cargo_deps, "lockfile_sha256", "pins.cargo_dependencies")
+    if cargo_deps.get("offline") is not True:
+        raise VerificationError("pins.cargo_dependencies.offline must be true")
+    max_ext = cargo_deps.get("external_crates_allowed")
+    if not isinstance(max_ext, int) or isinstance(max_ext, bool) or max_ext < 0:
+        raise VerificationError("invalid pin: pins.cargo_dependencies.external_crates_allowed")
+
+    handoff = require_mapping(data, "handoff", "pins")
+    require_non_empty_str(handoff, "graph_path", "pins.handoff")
+    require_sha256(handoff, "graph_sha256", "pins.handoff")
+    require_non_empty_str(handoff, "roadmap_path", "pins.handoff")
+    require_sha256(handoff, "roadmap_sha256", "pins.handoff")
+
+    return data
+
+
+def audit_cargo_lock(lock_path: Path, expected_sha256: str, max_external: int) -> dict:
+    if not lock_path.is_file():
+        raise VerificationError(f"pinned Cargo.lock not found: {lock_path}")
+    actual_sha = sha256_file(lock_path)
+    if actual_sha != expected_sha256:
+        raise VerificationError(
+            f"Cargo.lock sha256 mismatch: expected {expected_sha256}, got {actual_sha}"
+        )
+
+    packages = []
+    external_packages = []
+    current: dict[str, str] | None = None
+    for raw_line in lock_path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if line == "[[package]]":
+            if current is not None:
+                packages.append(current)
+            current = {}
+            continue
+        if current is None or not line or line.startswith("#"):
+            continue
+        if "=" in line:
+            key, val = line.split("=", 1)
+            key = key.strip()
+            val = val.strip().strip('"')
+            if key in ("name", "version", "source"):
+                current[key] = val
+    if current is not None:
+        packages.append(current)
+
+    for pkg in packages:
+        if "source" in pkg:
+            external_packages.append(pkg.get("name", "<unknown>"))
+
+    if len(external_packages) > max_external:
+        raise VerificationError(
+            f"Cargo.lock contains {len(external_packages)} external crates "
+            f"(limit {max_external}): {sorted(external_packages)}"
+        )
+
+    return {
+        "lockfile_sha256": actual_sha,
+        "package_count": len(packages),
+        "external_package_count": len(external_packages),
+    }
+
+
+def parse_version_tuple(version_str: str) -> tuple[int, ...]:
+    try:
+        return tuple(int(part) for part in version_str.split("."))
+    except ValueError as exc:
+        raise VerificationError(f"invalid version pin: {version_str!r}") from exc
+
+
+def run_probe(cmd: list[str], label: str) -> str:
+    try:
+        result = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    except OSError as exc:
+        raise VerificationError(f"failed to execute {label} ({cmd[0]}): {exc}") from exc
+    if result.returncode != 0:
+        detail = (result.stderr or result.stdout).strip()
+        raise VerificationError(f"{label} failed (exit {result.returncode}): {detail}")
+    return result.stdout
+
+
+def parse_rustc_vv(output: str) -> dict[str, str]:
+    parsed: dict[str, str] = {}
+    for line in output.splitlines():
+        if ":" in line:
+            key, value = line.split(":", 1)
+            parsed[key.strip()] = value.strip()
+    return parsed
+
+
+def verify_rust_toolchain(pin: dict, label: str) -> dict:
+    channel = pin["toolchain"]
+    vv_raw = run_probe(["rustc", f"+{channel}", "-Vv"], f"rustc +{channel} -Vv")
+    vv = parse_rustc_vv(vv_raw)
+
+    for pin_key, vv_key in (
+        ("release", "release"),
+        ("commit_hash", "commit-hash"),
+        ("commit_date", "commit-date"),
+        ("host", "host"),
+        ("llvm_version", "LLVM version"),
+    ):
+        actual = vv.get(vv_key)
+        expected = pin[pin_key]
+        if actual != expected:
+            raise VerificationError(
+                f"{label} {pin_key} mismatch: expected {expected!r}, got {actual!r}"
+            )
+
+    installed_targets = set(
+        run_probe(
+            ["rustup", f"+{channel}", "target", "list", "--installed"],
+            f"rustup +{channel} targets",
+        ).splitlines()
+    )
+    missing_targets = [t for t in pin["required_targets"] if t not in installed_targets]
+    if missing_targets:
+        raise VerificationError(f"{label} missing required targets: {missing_targets}")
+
+    installed_components = set(
+        run_probe(
+            ["rustup", f"+{channel}", "component", "list", "--installed"],
+            f"rustup +{channel} components",
+        ).splitlines()
+    )
+    host = pin["host"]
+    missing_components = [
+        comp
+        for comp in pin["required_components"]
+        if comp not in installed_components and f"{comp}-{host}" not in installed_components
+    ]
+    if missing_components:
+        raise VerificationError(f"{label} missing required components: {missing_components}")
+
+    return {
+        "toolchain": channel,
+        "release": vv["release"],
+        "commit_hash": vv["commit-hash"],
+        "host": vv["host"],
+        "llvm_version": vv["LLVM version"],
+    }
+
+
+def check_pins(pins_path: Path, repo_root: Path) -> tuple[dict, dict]:
+    # Phase 1: Schema and completeness checks (zero subprocesses).
+    pins = load_and_validate_pins(pins_path)
+
+    # Phase 2: File hash and offline dependency checks (zero subprocesses).
+    cargo_deps = pins["cargo_dependencies"]
+    cargo_audit = audit_cargo_lock(
+        repo_root / cargo_deps["lockfile"],
+        cargo_deps["lockfile_sha256"],
+        cargo_deps["external_crates_allowed"],
+    )
+
+    handoff = pins["handoff"]
+    for path_key, hash_key in (("graph_path", "graph_sha256"), ("roadmap_path", "roadmap_sha256")):
+        target_file = repo_root / handoff[path_key]
+        if not target_file.is_file():
+            raise VerificationError(f"pinned handoff file not found: {target_file}")
+        actual_hash = sha256_file(target_file)
+        if actual_hash != handoff[hash_key]:
+            raise VerificationError(
+                f"handoff pin mismatch for {handoff[path_key]}: "
+                f"expected {handoff[hash_key]}, got {actual_hash}"
+            )
+
+    firmware_verified = {}
+    for fw_name, fw_spec in pins["qemu"]["firmware"].items():
+        fw_path = Path(fw_spec["path"])
+        if not fw_path.is_file():
+            raise VerificationError(f"pinned firmware file not found: {fw_path}")
+        actual_fw_hash = sha256_file(fw_path)
+        if actual_fw_hash != fw_spec["sha256"]:
+            raise VerificationError(
+                f"firmware sha256 mismatch for {fw_name}: "
+                f"expected {fw_spec['sha256']}, got {actual_fw_hash}"
+            )
+        firmware_verified[fw_name] = actual_fw_hash
+
+    # Phase 3: Python runtime version check (in-process).
+    py_pin = pins["python"]
+    min_ver = parse_version_tuple(py_pin["min_version"])
+    if sys.version_info[: len(min_ver)] < min_ver:
+        raise VerificationError(
+            f"Python version {sys.version_info.major}.{sys.version_info.minor} "
+            f"below minimum {py_pin['min_version']}"
+        )
+    actual_py_mm = f"{sys.version_info.major}.{sys.version_info.minor}"
+    if actual_py_mm != py_pin["pinned_major_minor"]:
+        raise VerificationError(
+            f"Python major.minor mismatch: expected {py_pin['pinned_major_minor']}, "
+            f"got {actual_py_mm}"
+        )
+
+    # Phase 4: Read-only tool metadata probes (never invokes cargo or compilation).
+    qemu_bin = Path(pins["qemu"]["binary"])
+    if not qemu_bin.is_file():
+        raise VerificationError(f"pinned QEMU binary not found: {qemu_bin}")
+    qemu_out = run_probe([str(qemu_bin), "--version"], "qemu --version")
+    match = QEMU_VERSION_RE.search(qemu_out)
+    if not match:
+        raise VerificationError(f"unable to parse QEMU version from output: {qemu_out!r}")
+    if match.group(1) != pins["qemu"]["version"]:
+        raise VerificationError(
+            f"QEMU version mismatch: expected {pins['qemu']['version']!r}, got {match.group(1)!r}"
+        )
+
+    rust_host = verify_rust_toolchain(pins["rust_host"], "rust_host")
+    rust_nightly = verify_rust_toolchain(pins["rust_kernel_nightly"], "rust_kernel_nightly")
+
+    report = {
+        "pins_manifest_sha256": sha256_file(pins_path),
+        "rust_host": rust_host,
+        "rust_kernel_nightly": rust_nightly,
+        "python": actual_py_mm,
+        "qemu_version": match.group(1),
+        "firmware_sha256": firmware_verified,
+        "cargo_dependencies": cargo_audit,
+        "handoff_sha256": {
+            "graph": handoff["graph_sha256"],
+            "roadmap": handoff["roadmap_sha256"],
+        },
+        "source_date_epoch": pins["reproducibility"]["source_date_epoch"],
+    }
+    return pins, report
+
+
+def write_json(path: Path, payload: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+
+
+def run_logged(
+    cmd: list[str],
+    cwd: Path,
+    env: dict[str, str],
+    log_path: Path,
+    label: str,
+) -> dict:
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        proc = subprocess.run(cmd, cwd=cwd, env=env, capture_output=True, text=True, check=False)
+    except OSError as exc:
+        raise VerificationError(f"{label} failed to start: {exc}") from exc
+
+    log_body = (
+        f"$ {' '.join(cmd)}\n"
+        f"exit_code={proc.returncode}\n"
+        f"--- stdout ---\n{proc.stdout}"
+        f"--- stderr ---\n{proc.stderr}"
+    )
+    log_path.write_text(log_body, encoding="utf-8")
+    return {
+        "command": cmd,
+        "exit_code": proc.returncode,
+        "log_file": log_path.name,
+        "log_sha256": sha256_file(log_path),
+        "stdout": proc.stdout,
+        "stderr": proc.stderr,
+    }
+
+
+def run_checked(
+    cmd: list[str],
+    cwd: Path,
+    env: dict[str, str],
+    log_path: Path,
+    label: str,
+) -> dict:
+    result = run_logged(cmd, cwd=cwd, env=env, log_path=log_path, label=label)
+    if result["exit_code"] != 0:
+        detail = (result["stderr"] or result["stdout"]).strip()[:400]
+        raise VerificationError(
+            f"{label} failed with exit {result['exit_code']} (see {log_path}): {detail}"
+        )
+    return result
+
+
+def check_graph(repo_root: Path, state_path: Path, out_dir: Path) -> dict:
+    logs_dir = out_dir / "logs"
+    env = dict(os.environ)
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
+    ready_script = repo_root / "planning" / "ready.py"
+    empty_state = repo_root / "planning" / "state.empty.json"
+
+    empty_res = run_checked(
+        [sys.executable, "-B", str(ready_script), "--state", str(empty_state)],
+        cwd=repo_root,
+        env=env,
+        log_path=logs_dir / "graph-empty.log",
+        label="planning/ready.py (state.empty.json)",
+    )
+    state_res = run_checked(
+        [sys.executable, "-B", str(ready_script), "--state", str(state_path)],
+        cwd=repo_root,
+        env=env,
+        log_path=logs_dir / "graph-state.log",
+        label=f"planning/ready.py ({state_path.name})",
+    )
+    unit_res = run_checked(
+        [sys.executable, "-B", "-m", "unittest", "discover", "-s", "planning", "-v"],
+        cwd=repo_root,
+        env=env,
+        log_path=logs_dir / "graph-unittest.log",
+        label="planning unit tests",
+    )
+
+    state_summary = json.loads(state_res["stdout"])
+    report = {
+        "empty_state": json.loads(empty_res["stdout"]),
+        "working_state": state_summary,
+        "logs": [
+            {"file": empty_res["log_file"], "sha256": empty_res["log_sha256"]},
+            {"file": state_res["log_file"], "sha256": state_res["log_sha256"]},
+            {"file": unit_res["log_file"], "sha256": unit_res["log_sha256"]},
+        ],
+    }
+    write_json(out_dir / "check-graph.json", report)
+    return report
+
+
+def copy_base_workspace(repo_root: Path, dest: Path) -> None:
+    dest.mkdir(parents=True, exist_ok=True)
+    for rel_file in ("Cargo.toml", "Cargo.lock", "rust-toolchain.toml"):
+        shutil.copy2(repo_root / rel_file, dest / rel_file)
+    shutil.copytree(repo_root / ".cargo", dest / ".cargo")
+    shutil.copytree(repo_root / "build" / "fixture", dest / "build" / "fixture")
+
+
+def build_unsigned_fixture(
+    repo_root: Path,
+    pins: dict,
+    label: str,
+    temp_root: Path,
+    sysroot: str,
+    logs_dir: Path,
+) -> tuple[bytes, dict]:
+    src_dir = temp_root / f"src-{label}"
+    target_dir = temp_root / f"target-{label}"
+    copy_base_workspace(repo_root, src_dir)
+
+    channel = pins["rust_host"]["toolchain"]
+    package = pins["reproducibility"]["fixture_package"]
+    binary_name = pins["reproducibility"]["fixture_binary"]
+    epoch = str(pins["reproducibility"]["source_date_epoch"])
+    cargo_home = os.environ.get("CARGO_HOME", str(Path.home() / ".cargo"))
+    rustup_home = os.environ.get("RUSTUP_HOME", str(Path.home() / ".rustup"))
+
+    rustflags = [
+        f"--remap-path-prefix={src_dir}=/auxos-src",
+        f"--remap-path-prefix={src_dir.resolve()}=/auxos-src",
+        f"--remap-path-prefix={target_dir}=/auxos-target",
+        f"--remap-path-prefix={target_dir.resolve()}=/auxos-target",
+        f"--remap-path-prefix={cargo_home}=/cargo-home",
+        f"--remap-path-prefix={sysroot}=/rust-sysroot",
+        f"--remap-path-prefix={Path.home()}=/user-home",
+    ]
+    if sys.platform == "darwin":
+        rustflags.extend(
+            [
+                "-C",
+                "link-arg=-Wl,-no_uuid",
+                "-C",
+                "link-arg=-Wl,-no_adhoc_codesign",
+            ]
+        )
+
+    clean_env = {
+        "PATH": os.environ["PATH"],
+        "HOME": os.environ["HOME"],
+        "RUSTUP_HOME": rustup_home,
+        "CARGO_HOME": cargo_home,
+        "SOURCE_DATE_EPOCH": epoch,
+        "ZERO_AR_DATE": "1",
+        "CARGO_INCREMENTAL": "0",
+        "CARGO_TERM_COLOR": "never",
+        "LC_ALL": "C",
+        "TZ": "UTC",
+        "CARGO_ENCODED_RUSTFLAGS": "\x1f".join(rustflags),
+    }
+
+    cmd = [
+        "cargo",
+        f"+{channel}",
+        "build",
+        "--release",
+        "--offline",
+        "--locked",
+        "-p",
+        package,
+        "--target-dir",
+        str(target_dir),
+    ]
+    log_res = run_checked(
+        cmd,
+        cwd=src_dir,
+        env=clean_env,
+        log_path=logs_dir / f"repro-build-{label}.log",
+        label=f"repro-build ({label})",
+    )
+
+    binary_path = target_dir / "release" / binary_name
+    if not binary_path.is_file():
+        raise VerificationError(f"expected fixture binary missing: {binary_path}")
+
+    binary_bytes = binary_path.read_bytes()
+    if not binary_bytes:
+        raise VerificationError(f"fixture binary is empty: {binary_path}")
+    if EMBEDDED_MARKER not in binary_bytes:
+        raise VerificationError("embedded AUXOS_BASE_FIXTURE metadata marker missing from binary")
+
+    leak_candidates = [
+        str(Path.home()),
+        str(repo_root),
+        str(src_dir),
+        str(src_dir.resolve()),
+        str(target_dir),
+        str(target_dir.resolve()),
+    ]
+    leaked = [item for item in leak_candidates if item.encode("utf-8") in binary_bytes]
+    if leaked:
+        raise VerificationError(f"host path leaked into reproducible binary: {leaked}")
+
+    unsigned = True
+    no_uuid = True
+    if sys.platform == "darwin":
+        otool_out = run_probe(["otool", "-l", str(binary_path)], "otool -l")
+        unsigned = "LC_CODE_SIGNATURE" not in otool_out
+        no_uuid = "LC_UUID" not in otool_out
+        if not unsigned:
+            raise VerificationError("fixture binary unexpectedly contains LC_CODE_SIGNATURE")
+        if not no_uuid:
+            raise VerificationError("fixture binary unexpectedly contains LC_UUID")
+
+    summary = {
+        "label": label,
+        "size_bytes": len(binary_bytes),
+        "sha256": sha256_bytes(binary_bytes),
+        "embedded_marker_present": True,
+        "unsigned": unsigned,
+        "no_uuid": no_uuid,
+        "host_path_leaks": [],
+        "log_file": log_res["log_file"],
+        "log_sha256": log_res["log_sha256"],
+    }
+    return binary_bytes, summary
+
+
+def execute_repro_build(pins: dict, pin_report: dict, repo_root: Path, out_dir: Path) -> dict:
+    channel = pins["rust_host"]["toolchain"]
+    sysroot = run_probe(["rustc", f"+{channel}", "--print", "sysroot"], "rustc sysroot").strip()
+
+    logs_dir = out_dir / "logs"
+    with tempfile.TemporaryDirectory(prefix="auxos-repro-") as tmp:
+        temp_root = Path(tmp)
+        bytes_a, build_a = build_unsigned_fixture(
+            repo_root, pins, "alpha", temp_root, sysroot, logs_dir
+        )
+        bytes_b, build_b = build_unsigned_fixture(
+            repo_root, pins, "beta-longer-directory-name", temp_root, sysroot, logs_dir
+        )
+
+    if bytes_a != bytes_b or build_a["sha256"] != build_b["sha256"]:
+        raise VerificationError(
+            f"reproducibility failure: alpha={build_a['sha256']} != beta={build_b['sha256']}"
+        )
+
+    report = {
+        "status": "passed",
+        "byte_identical": True,
+        "fixture_sha256": build_a["sha256"],
+        "fixture_size_bytes": build_a["size_bytes"],
+        "unsigned": build_a["unsigned"] and build_b["unsigned"],
+        "builds": [build_a, build_b],
+        "pins": pin_report,
+    }
+    write_json(out_dir / "repro-build.json", report)
+    return report
+
+
+def run_repro_build(pins_path: Path, repo_root: Path, out_dir: Path) -> dict:
+    # Pin gate MUST succeed before invoking cargo.
+    pins, pin_report = check_pins(pins_path, repo_root)
+    return execute_repro_build(pins, pin_report, repo_root, out_dir)
+
+
+def execute_tests(pins: dict, pin_report: dict, repo_root: Path, out_dir: Path) -> dict:
+    channel = pins["rust_host"]["toolchain"]
+    binary_name = pins["reproducibility"]["fixture_binary"]
+    logs_dir = out_dir / "logs"
+
+    env = dict(os.environ)
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
+    env["CARGO_TERM_COLOR"] = "never"
+
+    with tempfile.TemporaryDirectory(prefix="auxos-test-target-") as tmp_target:
+        target_dir = Path(tmp_target)
+        rust_test = run_checked(
+            [
+                "cargo",
+                f"+{channel}",
+                "test",
+                "--offline",
+                "--locked",
+                "--workspace",
+                "--target-dir",
+                str(target_dir),
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "cargo-test.log",
+            label="cargo test",
+        )
+        rust_clippy = run_checked(
+            [
+                "cargo",
+                f"+{channel}",
+                "clippy",
+                "--offline",
+                "--locked",
+                "--workspace",
+                "--all-targets",
+                "--target-dir",
+                str(target_dir),
+                "--",
+                "-D",
+                "warnings",
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "cargo-clippy.log",
+            label="cargo clippy",
+        )
+        rust_fmt = run_checked(
+            ["cargo", f"+{channel}", "fmt", "--all", "--", "--check"],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "cargo-fmt.log",
+            label="cargo fmt --check",
+        )
+        rust_build_dev = run_checked(
+            [
+                "cargo",
+                f"+{channel}",
+                "build",
+                "--offline",
+                "--locked",
+                "-p",
+                pins["reproducibility"]["fixture_package"],
+                "--target-dir",
+                str(target_dir),
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "cargo-build-dev.log",
+            label="cargo build (dev fixture)",
+        )
+        fixture_bin = target_dir / "debug" / binary_name
+        fixture_ok = run_checked(
+            [str(fixture_bin), "--verify-self"],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "fixture-verify-self.log",
+            label="fixture --verify-self",
+        )
+        manifest_payload = json.loads(fixture_ok["stdout"])
+        if manifest_payload.get("package_name") != pins["reproducibility"]["fixture_package"]:
+            raise VerificationError(f"unexpected fixture manifest output: {manifest_payload!r}")
+
+        fixture_bad = run_logged(
+            [str(fixture_bin), "--unknown-flag"],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "fixture-negative-cli.log",
+            label="fixture negative CLI test",
+        )
+        if fixture_bad["exit_code"] == 0:
+            raise VerificationError("fixture unexpectedly accepted --unknown-flag")
+
+    py_tests = run_checked(
+        [sys.executable, "-B", "-m", "unittest", "discover", "-s", "build/tests", "-v"],
+        cwd=repo_root,
+        env=env,
+        log_path=logs_dir / "build-unittest.log",
+        label="build verification unit tests",
+    )
+
+    report = {
+        "status": "passed",
+        "fixture_manifest": manifest_payload,
+        "pins": pin_report,
+        "steps": [
+            {"name": "cargo_test", "log_file": rust_test["log_file"], "log_sha256": rust_test["log_sha256"]},
+            {"name": "cargo_clippy", "log_file": rust_clippy["log_file"], "log_sha256": rust_clippy["log_sha256"]},
+            {"name": "cargo_fmt", "log_file": rust_fmt["log_file"], "log_sha256": rust_fmt["log_sha256"]},
+            {"name": "cargo_build_dev", "log_file": rust_build_dev["log_file"], "log_sha256": rust_build_dev["log_sha256"]},
+            {"name": "fixture_verify_self", "log_file": fixture_ok["log_file"], "log_sha256": fixture_ok["log_sha256"]},
+            {
+                "name": "fixture_negative_cli",
+                "exit_code": fixture_bad["exit_code"],
+                "log_file": fixture_bad["log_file"],
+                "log_sha256": fixture_bad["log_sha256"],
+            },
+            {"name": "build_unittest", "log_file": py_tests["log_file"], "log_sha256": py_tests["log_sha256"]},
+        ],
+    }
+    write_json(out_dir / "test.json", report)
+    return report
+
+
+def run_tests(pins_path: Path, repo_root: Path, out_dir: Path) -> dict:
+    # Pin gate MUST succeed before invoking cargo.
+    pins, pin_report = check_pins(pins_path, repo_root)
+    return execute_tests(pins, pin_report, repo_root, out_dir)
+
+
+def git_revision(repo_root: Path) -> str:
+    proc = subprocess.run(
+        ["git", "-C", str(repo_root), "rev-parse", "HEAD"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if proc.returncode != 0:
+        return "uncommitted"
+    return proc.stdout.strip()
+
+
+def run_verify_base(pins_path: Path, repo_root: Path, out_dir: Path) -> dict:
+    pins, pin_report = check_pins(pins_path, repo_root)
+    graph_report = check_graph(repo_root, repo_root / "planning" / "state.json", out_dir)
+    test_report = execute_tests(pins, pin_report, repo_root, out_dir)
+    repro_report = execute_repro_build(pins, pin_report, repo_root, out_dir)
+
+    report = {
+        "task": "BASE",
+        "status": "passed",
+        "revision": git_revision(repo_root),
+        "command": "python3 build/verify.py verify-base",
+        "pins": pin_report,
+        "graph": graph_report,
+        "tests": {
+            "status": test_report["status"],
+            "fixture_manifest": test_report["fixture_manifest"],
+            "steps": test_report["steps"],
+        },
+        "repro_build": {
+            "status": repro_report["status"],
+            "byte_identical": repro_report["byte_identical"],
+            "fixture_sha256": repro_report["fixture_sha256"],
+            "fixture_size_bytes": repro_report["fixture_size_bytes"],
+            "unsigned": repro_report["unsigned"],
+            "builds": repro_report["builds"],
+        },
+    }
+    write_json(out_dir / "report.json", report)
+    return report
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description=__doc__)
+    subparsers = parser.add_subparsers(dest="subcommand", required=True)
+
+    for name, help_text in (
+        ("check-pins", "Validate pinned toolchains, firmware, lockfile, and handoff digests"),
+        ("repro-build", "Run two clean builds in separate directories and verify byte identity"),
+        ("test", "Run Rust workspace tests, clippy, fmt, fixture checks, and Python verifier tests"),
+        ("verify-base", "Run the full BASE verification suite and write isolated report"),
+    ):
+        sub = subparsers.add_parser(name, help=help_text)
+        sub.add_argument("--pins", type=Path, default=DEFAULT_PINS, help="Path to pins.lock.json")
+        sub.add_argument("--out-dir", type=Path, default=DEFAULT_OUT_DIR, help="Isolated output directory")
+
+    graph_sub = subparsers.add_parser("check-graph", help="Validate planning task graph and tests")
+    graph_sub.add_argument(
+        "--state",
+        type=Path,
+        default=REPO_ROOT / "planning" / "state.json",
+        help="Path to working state ledger",
+    )
+    graph_sub.add_argument("--out-dir", type=Path, default=DEFAULT_OUT_DIR, help="Isolated output directory")
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    out_dir = args.out_dir.resolve()
+    try:
+        if args.subcommand == "check-pins":
+            _, result = check_pins(args.pins.resolve(), REPO_ROOT)
+            write_json(out_dir / "check-pins.json", result)
+        elif args.subcommand == "check-graph":
+            result = check_graph(REPO_ROOT, args.state.resolve(), out_dir)
+        elif args.subcommand == "repro-build":
+            result = run_repro_build(args.pins.resolve(), REPO_ROOT, out_dir)
+        elif args.subcommand == "test":
+            result = run_tests(args.pins.resolve(), REPO_ROOT, out_dir)
+        elif args.subcommand == "verify-base":
+            result = run_verify_base(args.pins.resolve(), REPO_ROOT, out_dir)
+        else:
+            raise VerificationError(f"unknown subcommand: {args.subcommand}")
+    except VerificationError as exc:
+        print(f"BASE verification failed: {exc}", file=sys.stderr)
+        return 1
+
+    print(json.dumps(result, indent=2, sort_keys=True))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
