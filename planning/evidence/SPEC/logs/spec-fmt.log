@@ -1,0 +1,4 @@
+$ cargo +stable fmt --manifest-path /private/tmp/final-vspec/spec/authority/Cargo.toml --check
+exit_code=0
+--- stdout ---
+--- stderr ---

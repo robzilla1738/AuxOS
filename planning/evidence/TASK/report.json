@@ -1,0 +1,80 @@
+{
+  "clean_inputs": true,
+  "command": [
+    "/opt/homebrew/opt/python@3.14/bin/python3.14",
+    "/private/tmp/final-vspec/build/verify.py",
+    "verify-task",
+    "--out-dir",
+    "/tmp/final-vspec-out/TASK"
+  ],
+  "dirty_inputs": [],
+  "pins": {
+    "cargo_dependencies": {
+      "external_package_count": 0,
+      "lockfile_sha256": "c7923bb30b3da12e7af31c923b80aa018d539228ed159160ffcedf31574eb244",
+      "package_count": 4
+    },
+    "darwin_linker": {
+      "cc_version": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+      "ld_project": "ld-27106.1",
+      "sdk_build_version": "26B118",
+      "sdk_version": "27.2"
+    },
+    "firmware_sha256": {
+      "edk2_i386_vars": "5d2ac383371b408398accee7ec27c8c09ea5b74a0de0ceea6513388b15be5d1e",
+      "edk2_x86_64_code": "33090cc07675baa5190d9f1e84bf5176b33bcbfa9bacac522961150cdb6dbb2a"
+    },
+    "handoff_sha256": {
+      "graph": "2bd548987a4bcdeac68cde117d3650c2da16a1d62aa03c3e46f47b87acd5248b",
+      "roadmap": "cc022a25f98047c03b00b5640622f03da71aeadfda2b5412c81925acfa282c7b"
+    },
+    "pins_manifest_sha256": "df213b0bdfb2b7d7f63df15a6b7be625454227ff3de4b03f624677c67b4a8fa1",
+    "python": "3.14",
+    "qemu_version": "10.2.1",
+    "rust_host": {
+      "commit_hash": "58cf8f9c35b355199727627d07ae34a4e2846d67",
+      "host": "aarch64-apple-darwin",
+      "llvm_version": "23.1.1",
+      "release": "1.99.1",
+      "toolchain": "stable"
+    },
+    "rust_kernel_nightly": {
+      "commit_hash": "4d56d8a174171b8c8cdb218d8c633e3aa280b647",
+      "host": "aarch64-apple-darwin",
+      "llvm_version": "23.1.7",
+      "release": "1.102.0-nightly",
+      "toolchain": "nightly"
+    },
+    "source_date_epoch": 1760313600
+  },
+  "revision": "6cd168a19f48116178818d5ca1f8bfc30b049562",
+  "status": "passed",
+  "steps": [
+    {
+      "log_file": "task-fmt.log",
+      "log_sha256": "957890f70132ea79295a0230986d63b86052d41ff751d0efd31627816e8fcc10",
+      "name": "task_fmt"
+    },
+    {
+      "log_file": "task-clippy.log",
+      "log_sha256": "7768dc8e57bc44e7c3fed9a5d5e8bdd2de5289bf5d05f23f6f7bab5dcccbd4fc",
+      "name": "task_clippy"
+    },
+    {
+      "log_file": "task-rust-test.log",
+      "log_sha256": "d0ee04f160f776dc7e995bd2bbeb23087d4900cefcdfaab60e7d927f4b5d95c1",
+      "name": "task_rust_test"
+    },
+    {
+      "log_file": "task-python-test.log",
+      "log_sha256": "09c65912f2c33762dbc74da16bed4ff6b612c5e6bf069d9b89c784ed336ad914",
+      "name": "task_python_test"
+    },
+    {
+      "log_file": "task-roundtrip.log",
+      "log_sha256": "3122b2e182816dd09ef926e8cf57a0311e0e8bad6ca0eec0c05f0bf89e3e9046",
+      "name": "task_roundtrip"
+    }
+  ],
+  "task": "TASK"
+}

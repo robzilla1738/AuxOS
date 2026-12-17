@@ -1,0 +1,77 @@
+$ cargo +stable test --manifest-path /private/tmp/final-vspec/ui/host/Cargo.toml --offline --locked --target-dir /var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-rune-verify-n0p1bdik/target
+exit_code=0
+--- stdout ---
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 10 tests
+test negative_synthetic_approval_is_rejected_even_when_declared ... ok
+test negative_undeclared_action_id_is_rejected ... ok
+test dependency_pin_and_source_hygiene_audit ... ok
+test negative_duplicate_root_key_or_protected_key_overlay_is_rejected ... ok
+test negative_nested_focusable_spoof_inside_protected_region_is_rejected ... ok
+test negative_hostile_view_overlapping_protected_region_is_rejected ... ok
+test negative_missing_or_moved_protected_region_and_budget_limits_fail ... ok
+test revoked_document_handle_always_denies_while_counter_stays_responsive ... ok
+test keyboard_script_exercises_focus_grant_revoke_and_counter_responsiveness ... ok
+test two_clean_runs_produce_byte_identical_tree_script_and_frames ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.27s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+--- stderr ---
+   Compiling rune-motion v0.1.0 (https://github.com/anomalyco/rune?rev=4c14c01bdb1f54414f6956e2702d1a62677fbc49#4c14c01b)
+   Compiling rune-json v0.1.0 (https://github.com/anomalyco/rune?rev=4c14c01bdb1f54414f6956e2702d1a62677fbc49#4c14c01b)
+   Compiling rune-objc v0.1.0 (https://github.com/anomalyco/rune?rev=4c14c01bdb1f54414f6956e2702d1a62677fbc49#4c14c01b)
+   Compiling rune-deflate v0.1.0 (https://github.com/anomalyco/rune?rev=4c14c01bdb1f54414f6956e2702d1a62677fbc49#4c14c01b)
+   Compiling bytemuck v1.25.2
+   Compiling rune-unicode v0.1.0 (https://github.com/anomalyco/rune?rev=4c14c01bdb1f54414f6956e2702d1a62677fbc49#4c14c01b)
+   Compiling rune-alloc v0.1.0 (https://github.com/anomalyco/rune?rev=4c14c01bdb1f54414f6956e2702d1a62677fbc49#4c14c01b)
+   Compiling raw-window-handle v0.6.2
+   Compiling rune-justify v0.1.0 (https://github.com/anomalyco/rune?rev=4c14c01bdb1f54414f6956e2702d1a62677fbc49#4c14c01b)
+   Compiling libc v0.2.191
+   Compiling rune-layout v0.0.1 (https://github.com/anomalyco/rune?rev=4c14c01bdb1f54414f6956e2702d1a62677fbc49#4c14c01b)
+   Compiling rune-sha v0.1.0 (https://github.com/anomalyco/rune?rev=4c14c01bdb1f54414f6956e2702d1a62677fbc49#4c14c01b)
+   Compiling rune-font v0.1.0 (https://github.com/anomalyco/rune?rev=4c14c01bdb1f54414f6956e2702d1a62677fbc49#4c14c01b)
+   Compiling rune-codecs v0.1.0 (https://github.com/anomalyco/rune?rev=4c14c01bdb1f54414f6956e2702d1a62677fbc49#4c14c01b)
+   Compiling procwatch v0.1.0 (https://github.com/anomalyco/rune?rev=4c14c01bdb1f54414f6956e2702d1a62677fbc49#4c14c01b)
+   Compiling rune-core v0.0.1 (https://github.com/anomalyco/rune?rev=4c14c01bdb1f54414f6956e2702d1a62677fbc49#4c14c01b)
+   Compiling rune-shape v0.0.1 (https://github.com/anomalyco/rune?rev=4c14c01bdb1f54414f6956e2702d1a62677fbc49#4c14c01b)
+   Compiling rune-paint v0.0.1 (https://github.com/anomalyco/rune?rev=4c14c01bdb1f54414f6956e2702d1a62677fbc49#4c14c01b)
+   Compiling rune-text-types v0.0.1 (https://github.com/anomalyco/rune?rev=4c14c01bdb1f54414f6956e2702d1a62677fbc49#4c14c01b)
+   Compiling rune-svg v0.0.1 (https://github.com/anomalyco/rune?rev=4c14c01bdb1f54414f6956e2702d1a62677fbc49#4c14c01b)
+   Compiling rune-gpu v0.0.1 (https://github.com/anomalyco/rune?rev=4c14c01bdb1f54414f6956e2702d1a62677fbc49#4c14c01b)
+   Compiling rune-a11y v0.0.1 (https://github.com/anomalyco/rune?rev=4c14c01bdb1f54414f6956e2702d1a62677fbc49#4c14c01b)
+   Compiling rune-window v0.0.1 (https://github.com/anomalyco/rune?rev=4c14c01bdb1f54414f6956e2702d1a62677fbc49#4c14c01b)
+   Compiling rune-present v0.0.1 (https://github.com/anomalyco/rune?rev=4c14c01bdb1f54414f6956e2702d1a62677fbc49#4c14c01b)
+   Compiling rune-text-fonts v0.0.1 (https://github.com/anomalyco/rune?rev=4c14c01bdb1f54414f6956e2702d1a62677fbc49#4c14c01b)
+   Compiling rune-vector v0.0.1 (https://github.com/anomalyco/rune?rev=4c14c01bdb1f54414f6956e2702d1a62677fbc49#4c14c01b)
+   Compiling rune-staging v0.0.1 (https://github.com/anomalyco/rune?rev=4c14c01bdb1f54414f6956e2702d1a62677fbc49#4c14c01b)
+   Compiling rune-image v0.0.1 (https://github.com/anomalyco/rune?rev=4c14c01bdb1f54414f6956e2702d1a62677fbc49#4c14c01b)
+   Compiling rune-text-raster v0.0.1 (https://github.com/anomalyco/rune?rev=4c14c01bdb1f54414f6956e2702d1a62677fbc49#4c14c01b)
+   Compiling rune-transfer v0.0.1 (https://github.com/anomalyco/rune?rev=4c14c01bdb1f54414f6956e2702d1a62677fbc49#4c14c01b)
+   Compiling rune-render v0.0.1 (https://github.com/anomalyco/rune?rev=4c14c01bdb1f54414f6956e2702d1a62677fbc49#4c14c01b)
+   Compiling rune-el v0.0.1 (https://github.com/anomalyco/rune?rev=4c14c01bdb1f54414f6956e2702d1a62677fbc49#4c14c01b)
+   Compiling rune-text v0.0.1 (https://github.com/anomalyco/rune?rev=4c14c01bdb1f54414f6956e2702d1a62677fbc49#4c14c01b)
+   Compiling rune-cpu-boot v0.0.1 (https://github.com/anomalyco/rune?rev=4c14c01bdb1f54414f6956e2702d1a62677fbc49#4c14c01b)
+   Compiling rune-runtime v0.0.1 (https://github.com/anomalyco/rune?rev=4c14c01bdb1f54414f6956e2702d1a62677fbc49#4c14c01b)
+   Compiling rune-runtime-a11y v0.0.1 (https://github.com/anomalyco/rune?rev=4c14c01bdb1f54414f6956e2702d1a62677fbc49#4c14c01b)
+   Compiling rune v0.0.1 (https://github.com/anomalyco/rune?rev=4c14c01bdb1f54414f6956e2702d1a62677fbc49#4c14c01b)
+   Compiling auxos-rune-host v0.1.0 (/private/tmp/final-vspec/ui/host)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 48.14s
+     Running unittests src/lib.rs (/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-rune-verify-n0p1bdik/target/debug/deps/auxos_rune_host-1494d29191df4367)
+     Running unittests src/bin/export_fixture.rs (/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-rune-verify-n0p1bdik/target/debug/deps/export_fixture-790f6266a57ce31c)
+     Running tests/contract.rs (/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-rune-verify-n0p1bdik/target/debug/deps/contract-e6efcac38ba10b0c)
+   Doc-tests auxos_rune_host

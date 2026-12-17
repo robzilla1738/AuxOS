@@ -1,0 +1,4 @@
+$ cargo +stable fmt --manifest-path /private/tmp/final-vsys/Cargo.toml -p auxos-boot-handoff -- --check
+exit_code=0
+--- stdout ---
+--- stderr ---

@@ -1,0 +1,5 @@
+$ /opt/homebrew/opt/python@3.14/bin/python3.14 -B /private/tmp/final-vsys/platform/boards/validate.py
+exit_code=0
+--- stdout ---
+PASS: validated 3 boards (primary=primary-x86_64, alternates=alternate-x86_64, emulated=qemu-q35-reference, physical_documentation_gaps=54)
+--- stderr ---

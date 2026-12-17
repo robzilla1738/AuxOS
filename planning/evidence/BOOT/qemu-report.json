@@ -1,0 +1,73 @@
+{
+  "machine": "auxos-qemu-x86_64-q35-v1",
+  "qemu_version": "10.2.1",
+  "binaries": {
+    "prod_loader_sha256": "325eb1d21e2ab99cba7dd4e2e7615a5572933aae0d4360af5075750fe04fabd7",
+    "prod_kernel_sha256": "c6520075a5dcb754d22287b6e02545a9378c204f6e3202909d001d790675f337",
+    "prod_kernel_loaded_sha256": "8f7d5bc28924a8fab7e07f039363af5ba6353c796da6298d6202e1cbd00d482a"
+  },
+  "positive_boot": {
+    "machine": {
+      "arch": "x86_64",
+      "vendor": "AuthenticAMD",
+      "family": "15",
+      "model": "107",
+      "stepping": "1",
+      "smep": "1",
+      "smap": "1",
+      "nx": "1"
+    },
+    "kernel_layout": {
+      "start": "0x0000000002000000",
+      "text": "0x0000000002000000..0x0000000002004000",
+      "rodata": "0x0000000002004000..0x0000000002005000",
+      "data": "0x0000000002005000..0x0000000002006000",
+      "bss": "0x0000000002006000..0x000000000200c000",
+      "stack_guard": "0x000000000200c000..0x000000000200d000",
+      "stack": "0x000000000200d000..0x000000000201d000",
+      "end": "0x000000000201d000"
+    },
+    "handoff": {
+      "abi": "1",
+      "flags": "0x00000003",
+      "rsdp": "0x000000000f77e014",
+      "kernel_phys": "0x0000000002000000..0x000000000201d000",
+      "fb_base": "0x0000000080000000",
+      "fb_size": "0x3e8000",
+      "fb_w": "1280",
+      "fb_h": "800",
+      "fb_stride": "1280",
+      "fb_fmt": "bgr888"
+    },
+    "measurement": {
+      "kernel_sha256": "c6520075a5dcb754d22287b6e02545a9378c204f6e3202909d001d790675f337",
+      "kernel_loaded_sha256": "8f7d5bc28924a8fab7e07f039363af5ba6353c796da6298d6202e1cbd00d482a",
+      "boot_measurement": "c9e77ac0d03e2e01aca50c3a8b01bf5a815379b80fd35d5af364abe0144dad4f",
+      "mmap_sha256": "ccbd8df3bfa46db3c7f0e6a53daebcf8387ae353d196203ccf20a6999dc9f96e"
+    },
+    "memory_summary": {
+      "regions": "31",
+      "usable_regions": "9",
+      "total_bytes": "13429669888",
+      "usable_bytes": "216289280",
+      "acpi_bytes": "73728",
+      "reserved_bytes": "13163606016",
+      "kernel_bytes": "118784",
+      "fb_bytes": "4096000",
+      "boot_reclaim_bytes": "45486080"
+    },
+    "region_count": 31
+  },
+  "deterministic_cold_boots": 2,
+  "negative_handoff_boots": {
+    "checksum_mismatch": "AUXOS_HANDOFF_REJECTED reason=checksum_mismatch handoff_ptr=0x000000000e5c1000",
+    "bad_magic": "AUXOS_HANDOFF_REJECTED reason=bad_magic handoff_ptr=0x000000000e5c1000",
+    "unsupported_version": "AUXOS_HANDOFF_REJECTED reason=unsupported_version handoff_ptr=0x000000000e5c1000",
+    "null_handoff": "AUXOS_HANDOFF_REJECTED reason=null_pointer handoff_ptr=0x0000000000000000",
+    "overlapping_regions": "AUXOS_HANDOFF_REJECTED reason=overlapping_regions handoff_ptr=0x000000000e5c1000",
+    "loaded_measurement_mismatch": "AUXOS_HANDOFF_REJECTED reason=measurement_mismatch handoff_ptr=0x000000000e5c1000",
+    "kernel_overlap_map": "AUXOS_HANDOFF_REJECTED reason=kernel_overlap handoff_ptr=0x000000000e5c1000"
+  },
+  "fatal_exception_boot": "AUXOS_PANIC reason=invalid_opcode vec=6 rip=0x0000000002001b69 cs=0x0008 rflags=0x0000000000010046 rsp=0x000000000201cde0 err=0x0 cr2=0x0000000000000000",
+  "status": "PASS"
+}

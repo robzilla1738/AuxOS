@@ -1,0 +1,7 @@
+$ cargo +stable clippy --manifest-path /private/tmp/final-vsys/boot/Cargo.toml -p auxos-uefi-loader --target x86_64-unknown-uefi --offline --locked --target-dir /var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-boot-verify-sw2pwkij/clippy -- -D warnings
+exit_code=0
+--- stdout ---
+--- stderr ---
+    Checking auxos-boot-handoff v0.1.0 (/private/tmp/final-vsys/boot/handoff)
+    Checking auxos-uefi-loader v0.1.0 (/private/tmp/final-vsys/boot/uefi-loader)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.26s

@@ -1,0 +1,4 @@
+$ /opt/homebrew/opt/python@3.14/bin/python3.14 -B /private/tmp/final-vsys/platform/boards/validate.py --report json --output /var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-board-gaps-41mkuv6w/gaps-2.json
+exit_code=0
+--- stdout ---
+--- stderr ---

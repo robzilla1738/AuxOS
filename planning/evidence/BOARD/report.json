@@ -1,0 +1,80 @@
+{
+  "artifacts": {
+    "gaps_byte_identical": true,
+    "gaps_json": "gaps.json",
+    "gaps_json_sha256": "78cf6dd9c3874fd992a989539b450314e76aa6f349075a3677594e32216549de"
+  },
+  "clean_inputs": true,
+  "command": [
+    "/opt/homebrew/opt/python@3.14/bin/python3.14",
+    "/private/tmp/final-vsys/build/verify.py",
+    "verify-board",
+    "--out-dir",
+    "/tmp/final-vsys-out/BOARD"
+  ],
+  "dirty_inputs": [],
+  "pins": {
+    "cargo_dependencies": {
+      "external_package_count": 0,
+      "lockfile_sha256": "c7923bb30b3da12e7af31c923b80aa018d539228ed159160ffcedf31574eb244",
+      "package_count": 4
+    },
+    "darwin_linker": {
+      "cc_version": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+      "ld_project": "ld-27106.1",
+      "sdk_build_version": "26B118",
+      "sdk_version": "27.2"
+    },
+    "firmware_sha256": {
+      "edk2_i386_vars": "5d2ac383371b408398accee7ec27c8c09ea5b74a0de0ceea6513388b15be5d1e",
+      "edk2_x86_64_code": "33090cc07675baa5190d9f1e84bf5176b33bcbfa9bacac522961150cdb6dbb2a"
+    },
+    "handoff_sha256": {
+      "graph": "2bd548987a4bcdeac68cde117d3650c2da16a1d62aa03c3e46f47b87acd5248b",
+      "roadmap": "cc022a25f98047c03b00b5640622f03da71aeadfda2b5412c81925acfa282c7b"
+    },
+    "pins_manifest_sha256": "df213b0bdfb2b7d7f63df15a6b7be625454227ff3de4b03f624677c67b4a8fa1",
+    "python": "3.14",
+    "qemu_version": "10.2.1",
+    "rust_host": {
+      "commit_hash": "58cf8f9c35b355199727627d07ae34a4e2846d67",
+      "host": "aarch64-apple-darwin",
+      "llvm_version": "23.1.1",
+      "release": "1.99.1",
+      "toolchain": "stable"
+    },
+    "rust_kernel_nightly": {
+      "commit_hash": "4d56d8a174171b8c8cdb218d8c633e3aa280b647",
+      "host": "aarch64-apple-darwin",
+      "llvm_version": "23.1.7",
+      "release": "1.102.0-nightly",
+      "toolchain": "nightly"
+    },
+    "source_date_epoch": 1760313600
+  },
+  "revision": "6cd168a19f48116178818d5ca1f8bfc30b049562",
+  "status": "passed",
+  "steps": [
+    {
+      "log_file": "board-validate.log",
+      "log_sha256": "a1f4f813d728885cfa7c27c4ef354467e62067f038ee102cd2283237a2362bcc",
+      "name": "board_validate"
+    },
+    {
+      "log_file": "board-gaps-1.log",
+      "log_sha256": "5a54fb67ede435930709606bd5d359464b126e7035e1fd7e4a9854f682d7f3a9",
+      "name": "board_gaps_run1"
+    },
+    {
+      "log_file": "board-gaps-2.log",
+      "log_sha256": "36a0ca84ac89b4587d9b583e60f501b43f63e9c6048398a69fa3956b4f590590",
+      "name": "board_gaps_run2"
+    },
+    {
+      "log_file": "board-unittest.log",
+      "log_sha256": "680fbc198fd935689a87fe12e51b197d86cd9951fd2c4eb9b520be5e10031bc5",
+      "name": "board_unittest"
+    }
+  ],
+  "task": "BOARD"
+}

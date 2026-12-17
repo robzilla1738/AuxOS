@@ -1,0 +1,5 @@
+$ /var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-test-target-t2wwfwf0/debug/auxos-base-fixture --verify-self
+exit_code=0
+--- stdout ---
+{"schema_version":1,"package_name":"auxos-base-fixture","package_version":"0.1.0","profile":"debug","target_arch":"aarch64","target_os":"macos"}
+--- stderr ---

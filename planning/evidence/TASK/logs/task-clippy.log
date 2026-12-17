@@ -1,0 +1,7 @@
+$ cargo +stable clippy --manifest-path /private/tmp/final-vspec/spec/tasks/Cargo.toml --offline --locked --all-targets --target-dir /var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-task-verify-lux0qh_e -- -D warnings
+exit_code=0
+--- stdout ---
+--- stderr ---
+    Blocking waiting for file lock on package cache
+    Checking auxos-tasks v0.1.0 (/private/tmp/final-vspec/spec/tasks)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.44s

@@ -1,0 +1,6 @@
+$ cargo +stable build --release --offline --locked -p auxos-base-fixture --target-dir /var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-repro-7jujvv6h/target-alpha
+exit_code=0
+--- stdout ---
+--- stderr ---
+   Compiling auxos-base-fixture v0.1.0 (/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-repro-7jujvv6h/src-alpha/build/fixture)
+    Finished `release` profile [optimized] target(s) in 2.26s

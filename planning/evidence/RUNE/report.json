@@ -1,0 +1,93 @@
+{
+  "artifacts": {
+    "export_byte_identical": true,
+    "exported_files_sha256": {
+      "fixture_manifest.json": "26959ecd206834de7fa83b80ee9bd5ac5a27915574bc426842ba42d123747db7",
+      "frame_granted.png": "4d426ed902bdb5e73a356edb838c73aed78f6111770393d6d12aec0e0bf3b71e",
+      "frame_granted.ppm": "024ce5322b6d3ebf8faf7f1cef0959dd72f6d446f5b089aba9608ff8a15aec71",
+      "frame_revoked.png": "f9288732e40df51c222263c5968b7d47d9ecf597f90af9fe6e6239f53af7ab44",
+      "frame_revoked.ppm": "ecb1f7ab50ffc387a0f9002f233de9e2fe4019b1b938a5f3d6d44b457eb0b212",
+      "keyboard_script.json": "69200fe49a3084f3d31ec70208beb53686f9060e9da557b7b70abc4bcf352f64",
+      "semantic_tree.json": "5408a0025309fe11178fc13ed5304281c284d8d0466e45adc4809bef8e98476c"
+    }
+  },
+  "clean_inputs": true,
+  "command": [
+    "/opt/homebrew/opt/python@3.14/bin/python3.14",
+    "/private/tmp/final-vspec/build/verify.py",
+    "verify-rune",
+    "--out-dir",
+    "/tmp/final-vspec-out/RUNE"
+  ],
+  "dependency_isolation": "host_cargo_home_cache_transitional",
+  "dirty_inputs": [],
+  "pins": {
+    "cargo_dependencies": {
+      "external_package_count": 0,
+      "lockfile_sha256": "c7923bb30b3da12e7af31c923b80aa018d539228ed159160ffcedf31574eb244",
+      "package_count": 4
+    },
+    "darwin_linker": {
+      "cc_version": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+      "ld_project": "ld-27106.1",
+      "sdk_build_version": "26B118",
+      "sdk_version": "27.2"
+    },
+    "firmware_sha256": {
+      "edk2_i386_vars": "5d2ac383371b408398accee7ec27c8c09ea5b74a0de0ceea6513388b15be5d1e",
+      "edk2_x86_64_code": "33090cc07675baa5190d9f1e84bf5176b33bcbfa9bacac522961150cdb6dbb2a"
+    },
+    "handoff_sha256": {
+      "graph": "2bd548987a4bcdeac68cde117d3650c2da16a1d62aa03c3e46f47b87acd5248b",
+      "roadmap": "cc022a25f98047c03b00b5640622f03da71aeadfda2b5412c81925acfa282c7b"
+    },
+    "pins_manifest_sha256": "df213b0bdfb2b7d7f63df15a6b7be625454227ff3de4b03f624677c67b4a8fa1",
+    "python": "3.14",
+    "qemu_version": "10.2.1",
+    "rust_host": {
+      "commit_hash": "58cf8f9c35b355199727627d07ae34a4e2846d67",
+      "host": "aarch64-apple-darwin",
+      "llvm_version": "23.1.1",
+      "release": "1.99.1",
+      "toolchain": "stable"
+    },
+    "rust_kernel_nightly": {
+      "commit_hash": "4d56d8a174171b8c8cdb218d8c633e3aa280b647",
+      "host": "aarch64-apple-darwin",
+      "llvm_version": "23.1.7",
+      "release": "1.102.0-nightly",
+      "toolchain": "nightly"
+    },
+    "source_date_epoch": 1760313600
+  },
+  "revision": "6cd168a19f48116178818d5ca1f8bfc30b049562",
+  "status": "passed",
+  "steps": [
+    {
+      "log_file": "rune-fmt.log",
+      "log_sha256": "e49091b5f3c5cc59a30f52e6e71b513fe109a80d613756dee6399712bebeee3c",
+      "name": "rune_fmt"
+    },
+    {
+      "log_file": "rune-clippy.log",
+      "log_sha256": "910393de1f193a0a72d1a3db39623416929b6ca9dd4dbabff9df328ab5cfd607",
+      "name": "rune_clippy"
+    },
+    {
+      "log_file": "rune-test.log",
+      "log_sha256": "aded37f079c8548873691d30798713cd9013a897a6351a16b0a2414899b07439",
+      "name": "rune_test"
+    },
+    {
+      "log_file": "rune-export-1.log",
+      "log_sha256": "daf31ba989b0a41a80d3df4582febc916e1804f02affccb4e1b519999c389048",
+      "name": "rune_export_1"
+    },
+    {
+      "log_file": "rune-export-2.log",
+      "log_sha256": "b3934677b5075c7f5e22829e16a1a139cb824426fa6f6ea7bd8ecf2322c8f12e",
+      "name": "rune_export_2"
+    }
+  ],
+  "task": "RUNE"
+}

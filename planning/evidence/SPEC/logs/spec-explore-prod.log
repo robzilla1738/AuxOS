@@ -1,0 +1,8 @@
+$ cargo +stable run --manifest-path /private/tmp/final-vspec/spec/authority/Cargo.toml --release --offline --locked --target-dir /var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-spec-verify-42h8mvwz --bin explore -- verify-fixtures
+exit_code=0
+--- stdout ---
+OK: verified bounds.json (digest=469e542c9397061a, histories=10000, transitions=640000) and 6 negative fixtures
+--- stderr ---
+   Compiling auxos-authority-spec v0.1.0 (/private/tmp/final-vspec/spec/authority)
+    Finished `release` profile [optimized] target(s) in 4.50s
+     Running `/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-spec-verify-42h8mvwz/release/explore verify-fixtures`

@@ -1,0 +1,33 @@
+$ /opt/homebrew/opt/python@3.14/bin/python3.14 -B -m unittest -v
+exit_code=0
+--- stdout ---
+--- stderr ---
+test_accepts_fully_qualified_physical_board_with_real_evidence (test_validate.BoardMatrixValidatorTests.test_accepts_fully_qualified_physical_board_with_real_evidence) ... ok
+test_accepts_measured_physical_device_with_real_evidence_and_sha256 (test_validate.BoardMatrixValidatorTests.test_accepts_measured_physical_device_with_real_evidence_and_sha256) ... ok
+test_accepts_physical_unsupported_with_diagnostic_evidence (test_validate.BoardMatrixValidatorTests.test_accepts_physical_unsupported_with_diagnostic_evidence) ... ok
+test_cli_returns_nonzero_on_invalid_registry (test_validate.BoardMatrixValidatorTests.test_cli_returns_nonzero_on_invalid_registry) ... ok
+test_cli_writes_markdown_and_json_reports_to_isolated_temp_dir (test_validate.BoardMatrixValidatorTests.test_cli_writes_markdown_and_json_reports_to_isolated_temp_dir) ... ok
+test_gap_report_is_deterministic_across_runs (test_validate.BoardMatrixValidatorTests.test_gap_report_is_deterministic_across_runs) ... ok
+test_qemu_reference_matches_pinned_edk2_and_has_no_fabricated_iommu_pci_id (test_validate.BoardMatrixValidatorTests.test_qemu_reference_matches_pinned_edk2_and_has_no_fabricated_iommu_pci_id) ... ok
+test_rejects_boolean_schema_version_and_unlisted_board (test_validate.BoardMatrixValidatorTests.test_rejects_boolean_schema_version_and_unlisted_board) ... ok
+test_rejects_candidate_with_non_null_evidence_or_measured_identity (test_validate.BoardMatrixValidatorTests.test_rejects_candidate_with_non_null_evidence_or_measured_identity) ... ok
+test_rejects_detected_functional_or_qualified_without_measured_identity_and_evidence (test_validate.BoardMatrixValidatorTests.test_rejects_detected_functional_or_qualified_without_measured_identity_and_evidence) ... ok
+test_rejects_empty_evidence_file (test_validate.BoardMatrixValidatorTests.test_rejects_empty_evidence_file) ... ok
+test_rejects_emulated_vm_claiming_physical_qualified_status (test_validate.BoardMatrixValidatorTests.test_rejects_emulated_vm_claiming_physical_qualified_status) ... ok
+test_rejects_evidence_path_traversal (test_validate.BoardMatrixValidatorTests.test_rejects_evidence_path_traversal) ... ok
+test_rejects_evidence_sha256_mismatch (test_validate.BoardMatrixValidatorTests.test_rejects_evidence_sha256_mismatch) ... ok
+test_rejects_garbage_measured_ids_that_bypass_denylists (test_validate.BoardMatrixValidatorTests.test_rejects_garbage_measured_ids_that_bypass_denylists) ... ok
+test_rejects_invalid_status_enum (test_validate.BoardMatrixValidatorTests.test_rejects_invalid_status_enum) ... ok
+test_rejects_missing_alternate_board_in_registry (test_validate.BoardMatrixValidatorTests.test_rejects_missing_alternate_board_in_registry) ... ok
+test_rejects_missing_required_subsystem (test_validate.BoardMatrixValidatorTests.test_rejects_missing_required_subsystem) ... ok
+test_rejects_physical_board_claiming_qualified_with_unqualified_devices (test_validate.BoardMatrixValidatorTests.test_rejects_physical_board_claiming_qualified_with_unqualified_devices) ... ok
+test_rejects_physical_unsupported_without_diagnostic_evidence (test_validate.BoardMatrixValidatorTests.test_rejects_physical_unsupported_without_diagnostic_evidence) ... ok
+test_rejects_same_vendor_alternate_board (test_validate.BoardMatrixValidatorTests.test_rejects_same_vendor_alternate_board) ... ok
+test_rejects_source_file_as_evidence_and_source_dir_as_evidence_root (test_validate.BoardMatrixValidatorTests.test_rejects_source_file_as_evidence_and_source_dir_as_evidence_root) ... ok
+test_repo_matrices_pass_and_stay_honestly_unprobed (test_validate.BoardMatrixValidatorTests.test_repo_matrices_pass_and_stay_honestly_unprobed) ... ok
+test_validate_board_direct_call_enforces_evidence_existence (test_validate.BoardMatrixValidatorTests.test_validate_board_direct_call_enforces_evidence_existence) ... ok
+
+----------------------------------------------------------------------
+Ran 24 tests in 0.086s
+
+OK

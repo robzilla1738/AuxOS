@@ -1,0 +1,15 @@
+$ /opt/homebrew/opt/python@3.14/bin/python3.14 -B -m unittest discover -s planning -v
+exit_code=0
+--- stdout ---
+--- stderr ---
+test_evidence (test_ready.GraphTests.test_evidence) ... ok
+test_missing_predecessor (test_ready.GraphTests.test_missing_predecessor) ... ok
+test_reject_malformed_graphs (test_ready.GraphTests.test_reject_malformed_graphs) ... ok
+test_roadmap_update (test_ready.GraphTests.test_roadmap_update) ... ok
+test_start (test_ready.GraphTests.test_start) ... ok
+test_walk (test_ready.GraphTests.test_walk) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.010s
+
+OK

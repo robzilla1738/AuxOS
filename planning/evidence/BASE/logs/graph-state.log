@@ -1,0 +1,11 @@
+$ /opt/homebrew/opt/python@3.14/bin/python3.14 -B /private/tmp/final-vsys/planning/ready.py --state /private/tmp/final-vsys/planning/state.json
+exit_code=0
+--- stdout ---
+{
+  "total": 64,
+  "reviewed": 0,
+  "ready": [
+    "BASE"
+  ]
+}
+--- stderr ---

@@ -1,0 +1,15 @@
+$ /opt/homebrew/opt/python@3.14/bin/python3.14 -B -m unittest discover -s /private/tmp/final-vspec/spec/tasks/python -v
+exit_code=0
+--- stdout ---
+--- stderr ---
+test_canonical_unicode_code_point_key_order (test_auxos_tasks.TestAuxOSTasks.test_canonical_unicode_code_point_key_order) ... ok
+test_differential_parity_regressions (test_auxos_tasks.TestAuxOSTasks.test_differential_parity_regressions) ... ok
+test_fixtures_directory_if_present (test_auxos_tasks.TestAuxOSTasks.test_fixtures_directory_if_present) ... ok
+test_rejects_ambiguous_target_cycle_and_unknown_required_field (test_auxos_tasks.TestAuxOSTasks.test_rejects_ambiguous_target_cycle_and_unknown_required_field) ... ok
+test_strict_json_rejections (test_auxos_tasks.TestAuxOSTasks.test_strict_json_rejections) ... ok
+test_task_contract_and_approval_drift (test_auxos_tasks.TestAuxOSTasks.test_task_contract_and_approval_drift) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.023s
+
+OK

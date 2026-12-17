@@ -1,0 +1,9 @@
+$ cargo +stable clippy --offline --locked --workspace --all-targets --target-dir /var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-test-target-t2wwfwf0 -- -D warnings
+exit_code=0
+--- stdout ---
+--- stderr ---
+    Checking auxos-authority-spec v0.1.0 (/private/tmp/final-vsys/spec/authority)
+    Checking auxos-tasks v0.1.0 (/private/tmp/final-vsys/spec/tasks)
+    Checking auxos-base-fixture v0.1.0 (/private/tmp/final-vsys/build/fixture)
+    Checking auxos-boot-handoff v0.1.0 (/private/tmp/final-vsys/boot/handoff)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.53s

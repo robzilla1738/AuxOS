@@ -1,0 +1,6 @@
+$ cargo +stable build --offline --locked -p auxos-base-fixture --target-dir /var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-test-target-t2wwfwf0
+exit_code=0
+--- stdout ---
+--- stderr ---
+   Compiling auxos-base-fixture v0.1.0 (/private/tmp/final-vsys/build/fixture)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.20s

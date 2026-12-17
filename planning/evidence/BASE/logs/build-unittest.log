@@ -1,0 +1,23 @@
+$ /opt/homebrew/opt/python@3.14/bin/python3.14 -B -m unittest discover -s build/tests -v
+exit_code=0
+--- stdout ---
+--- stderr ---
+test_check_graph_passes_into_isolated_out_dir (test_verify.BaseVerificationTests.test_check_graph_passes_into_isolated_out_dir) ... ok
+test_check_pins_succeeds_with_repo_manifest (test_verify.BaseVerificationTests.test_check_pins_succeeds_with_repo_manifest) ... ok
+test_empty_pin_value_fails_before_cargo (test_verify.BaseVerificationTests.test_empty_pin_value_fails_before_cargo) ... ok
+test_external_crate_in_cargo_lock_is_rejected (test_verify.BaseVerificationTests.test_external_crate_in_cargo_lock_is_rejected) ... ok
+test_git_source_state_rejects_non_git_dir_and_reports_head (test_verify.BaseVerificationTests.test_git_source_state_rejects_non_git_dir_and_reports_head) ... ok
+test_mismatched_linker_or_sdk_fails_before_cargo (test_verify.BaseVerificationTests.test_mismatched_linker_or_sdk_fails_before_cargo) ... ok
+test_mismatched_toolchain_commit_fails_before_cargo (test_verify.BaseVerificationTests.test_mismatched_toolchain_commit_fails_before_cargo) ... ok
+test_missing_pin_key_fails_before_cargo_across_all_subcommands (test_verify.BaseVerificationTests.test_missing_pin_key_fails_before_cargo_across_all_subcommands) ... ok
+test_missing_pins_file_fails_before_cargo (test_verify.BaseVerificationTests.test_missing_pins_file_fails_before_cargo) ... ok
+test_missing_task_directory_fails_cleanly_for_r0_executors (test_verify.BaseVerificationTests.test_missing_task_directory_fails_cleanly_for_r0_executors) ... ok
+test_repro_build_produces_identical_unsigned_bytes_in_isolated_dir (test_verify.BaseVerificationTests.test_repro_build_produces_identical_unsigned_bytes_in_isolated_dir) ... ok
+test_rune_vendor_isolation_requires_config_and_isolates_cargo_home (test_verify.BaseVerificationTests.test_rune_vendor_isolation_requires_config_and_isolates_cargo_home) ... ok
+test_tampered_file_hash_fails_before_cargo (test_verify.BaseVerificationTests.test_tampered_file_hash_fails_before_cargo) ... ok
+test_verify_board_passes_into_isolated_out_dir (test_verify.BaseVerificationTests.test_verify_board_passes_into_isolated_out_dir) ... ok
+
+----------------------------------------------------------------------
+Ran 14 tests in 9.438s
+
+OK

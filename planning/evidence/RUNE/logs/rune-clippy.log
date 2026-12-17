@@ -1,0 +1,43 @@
+$ cargo +stable clippy --manifest-path /private/tmp/final-vspec/ui/host/Cargo.toml --offline --locked --all-targets --target-dir /var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-rune-verify-n0p1bdik/target -- -D warnings
+exit_code=0
+--- stdout ---
+--- stderr ---
+   Compiling libc v0.2.191
+    Checking rune-motion v0.1.0 (https://github.com/anomalyco/rune?rev=4c14c01bdb1f54414f6956e2702d1a62677fbc49#4c14c01b)
+    Checking rune-json v0.1.0 (https://github.com/anomalyco/rune?rev=4c14c01bdb1f54414f6956e2702d1a62677fbc49#4c14c01b)
+    Checking rune-objc v0.1.0 (https://github.com/anomalyco/rune?rev=4c14c01bdb1f54414f6956e2702d1a62677fbc49#4c14c01b)
+    Checking rune-deflate v0.1.0 (https://github.com/anomalyco/rune?rev=4c14c01bdb1f54414f6956e2702d1a62677fbc49#4c14c01b)
+    Checking bytemuck v1.25.2
+    Checking rune-unicode v0.1.0 (https://github.com/anomalyco/rune?rev=4c14c01bdb1f54414f6956e2702d1a62677fbc49#4c14c01b)
+    Checking raw-window-handle v0.6.2
+    Checking rune-alloc v0.1.0 (https://github.com/anomalyco/rune?rev=4c14c01bdb1f54414f6956e2702d1a62677fbc49#4c14c01b)
+    Checking rune-justify v0.1.0 (https://github.com/anomalyco/rune?rev=4c14c01bdb1f54414f6956e2702d1a62677fbc49#4c14c01b)
+    Checking rune-layout v0.0.1 (https://github.com/anomalyco/rune?rev=4c14c01bdb1f54414f6956e2702d1a62677fbc49#4c14c01b)
+    Checking rune-sha v0.1.0 (https://github.com/anomalyco/rune?rev=4c14c01bdb1f54414f6956e2702d1a62677fbc49#4c14c01b)
+    Checking rune-codecs v0.1.0 (https://github.com/anomalyco/rune?rev=4c14c01bdb1f54414f6956e2702d1a62677fbc49#4c14c01b)
+    Checking rune-font v0.1.0 (https://github.com/anomalyco/rune?rev=4c14c01bdb1f54414f6956e2702d1a62677fbc49#4c14c01b)
+    Checking procwatch v0.1.0 (https://github.com/anomalyco/rune?rev=4c14c01bdb1f54414f6956e2702d1a62677fbc49#4c14c01b)
+    Checking rune-core v0.0.1 (https://github.com/anomalyco/rune?rev=4c14c01bdb1f54414f6956e2702d1a62677fbc49#4c14c01b)
+    Checking rune-shape v0.0.1 (https://github.com/anomalyco/rune?rev=4c14c01bdb1f54414f6956e2702d1a62677fbc49#4c14c01b)
+    Checking rune-paint v0.0.1 (https://github.com/anomalyco/rune?rev=4c14c01bdb1f54414f6956e2702d1a62677fbc49#4c14c01b)
+    Checking rune-text-types v0.0.1 (https://github.com/anomalyco/rune?rev=4c14c01bdb1f54414f6956e2702d1a62677fbc49#4c14c01b)
+    Checking rune-svg v0.0.1 (https://github.com/anomalyco/rune?rev=4c14c01bdb1f54414f6956e2702d1a62677fbc49#4c14c01b)
+    Checking rune-gpu v0.0.1 (https://github.com/anomalyco/rune?rev=4c14c01bdb1f54414f6956e2702d1a62677fbc49#4c14c01b)
+    Checking rune-a11y v0.0.1 (https://github.com/anomalyco/rune?rev=4c14c01bdb1f54414f6956e2702d1a62677fbc49#4c14c01b)
+    Checking rune-window v0.0.1 (https://github.com/anomalyco/rune?rev=4c14c01bdb1f54414f6956e2702d1a62677fbc49#4c14c01b)
+    Checking rune-present v0.0.1 (https://github.com/anomalyco/rune?rev=4c14c01bdb1f54414f6956e2702d1a62677fbc49#4c14c01b)
+    Checking rune-text-fonts v0.0.1 (https://github.com/anomalyco/rune?rev=4c14c01bdb1f54414f6956e2702d1a62677fbc49#4c14c01b)
+    Checking rune-vector v0.0.1 (https://github.com/anomalyco/rune?rev=4c14c01bdb1f54414f6956e2702d1a62677fbc49#4c14c01b)
+    Checking rune-staging v0.0.1 (https://github.com/anomalyco/rune?rev=4c14c01bdb1f54414f6956e2702d1a62677fbc49#4c14c01b)
+    Checking rune-image v0.0.1 (https://github.com/anomalyco/rune?rev=4c14c01bdb1f54414f6956e2702d1a62677fbc49#4c14c01b)
+    Checking rune-text-raster v0.0.1 (https://github.com/anomalyco/rune?rev=4c14c01bdb1f54414f6956e2702d1a62677fbc49#4c14c01b)
+    Checking rune-transfer v0.0.1 (https://github.com/anomalyco/rune?rev=4c14c01bdb1f54414f6956e2702d1a62677fbc49#4c14c01b)
+    Checking rune-render v0.0.1 (https://github.com/anomalyco/rune?rev=4c14c01bdb1f54414f6956e2702d1a62677fbc49#4c14c01b)
+    Checking rune-el v0.0.1 (https://github.com/anomalyco/rune?rev=4c14c01bdb1f54414f6956e2702d1a62677fbc49#4c14c01b)
+    Checking rune-text v0.0.1 (https://github.com/anomalyco/rune?rev=4c14c01bdb1f54414f6956e2702d1a62677fbc49#4c14c01b)
+    Checking rune-runtime v0.0.1 (https://github.com/anomalyco/rune?rev=4c14c01bdb1f54414f6956e2702d1a62677fbc49#4c14c01b)
+    Checking rune-cpu-boot v0.0.1 (https://github.com/anomalyco/rune?rev=4c14c01bdb1f54414f6956e2702d1a62677fbc49#4c14c01b)
+    Checking rune-runtime-a11y v0.0.1 (https://github.com/anomalyco/rune?rev=4c14c01bdb1f54414f6956e2702d1a62677fbc49#4c14c01b)
+    Checking rune v0.0.1 (https://github.com/anomalyco/rune?rev=4c14c01bdb1f54414f6956e2702d1a62677fbc49#4c14c01b)
+    Checking auxos-rune-host v0.1.0 (/private/tmp/final-vspec/ui/host)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 28.60s

@@ -1,0 +1,65 @@
+$ cargo +stable run --manifest-path /private/tmp/final-vspec/ui/host/Cargo.toml --offline --locked --target-dir /var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-rune-verify-n0p1bdik/target --bin export_fixture -- --out /var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-rune-verify-n0p1bdik/export-2
+exit_code=0
+--- stdout ---
+{
+  "schema_version": 1,
+  "fixture": "auxos_release0_grant_inspector",
+  "rune_pin_status": {
+    "mode": "pinned_upstream_rune_offline_cache",
+    "status": "pinned",
+    "repository": "https://github.com/anomalyco/rune",
+    "rev": "4c14c01bdb1f54414f6956e2702d1a62677fbc49",
+    "offline_verified": true
+  },
+  "render_config": {
+    "renderer": "rune_cpu_boot::CpuPainter",
+    "threads": 1,
+    "viewport_pt": [
+      640.0,
+      400.0
+    ],
+    "scale": 1.0,
+    "pixel_size": [
+      640,
+      400
+    ],
+    "font_family": "Inter",
+    "system_fonts_enabled": false,
+    "font_smoothing": "Windfoil",
+    "clock_step_ms": 16,
+    "max_tree_nodes": 128,
+    "max_paint_instances": 1024,
+    "granted_paint_instances": 201,
+    "revoked_paint_instances": 199
+  },
+  "artifacts": {
+    "semantic_tree.json": {
+      "bytes": 82193,
+      "sha256": "5408a0025309fe11178fc13ed5304281c284d8d0466e45adc4809bef8e98476c"
+    },
+    "keyboard_script.json": {
+      "bytes": 3031,
+      "sha256": "69200fe49a3084f3d31ec70208beb53686f9060e9da557b7b70abc4bcf352f64"
+    },
+    "frame_granted.ppm": {
+      "bytes": 768015,
+      "sha256": "024ce5322b6d3ebf8faf7f1cef0959dd72f6d446f5b089aba9608ff8a15aec71"
+    },
+    "frame_revoked.ppm": {
+      "bytes": 768015,
+      "sha256": "ecb1f7ab50ffc387a0f9002f233de9e2fe4019b1b938a5f3d6d44b457eb0b212"
+    },
+    "frame_granted.png": {
+      "bytes": 30713,
+      "sha256": "4d426ed902bdb5e73a356edb838c73aed78f6111770393d6d12aec0e0bf3b71e"
+    },
+    "frame_revoked.png": {
+      "bytes": 29795,
+      "sha256": "f9288732e40df51c222263c5968b7d47d9ecf597f90af9fe6e6239f53af7ab44"
+    }
+  }
+}
+
+--- stderr ---
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.11s
+     Running `/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-rune-verify-n0p1bdik/target/debug/export_fixture --out /var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-rune-verify-n0p1bdik/export-2`

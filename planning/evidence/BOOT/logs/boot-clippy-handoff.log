@@ -1,0 +1,6 @@
+$ cargo +stable clippy --manifest-path /private/tmp/final-vsys/Cargo.toml -p auxos-boot-handoff --all-targets --offline --locked --target-dir /var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-boot-verify-sw2pwkij/clippy -- -D warnings
+exit_code=0
+--- stdout ---
+--- stderr ---
+    Checking auxos-boot-handoff v0.1.0 (/private/tmp/final-vsys/boot/handoff)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.20s

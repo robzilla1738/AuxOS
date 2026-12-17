@@ -1,0 +1,104 @@
+{
+  "artifacts": {
+    "qemu_report": "qemu-report.json",
+    "qemu_report_sha256": "2829605716178caaf9f8bdcee5eaced42ab0ae87d12eaed58e6eac8c8114b1b1"
+  },
+  "clean_inputs": true,
+  "command": [
+    "/opt/homebrew/opt/python@3.14/bin/python3.14",
+    "/private/tmp/final-vsys/build/verify.py",
+    "verify-boot",
+    "--out-dir",
+    "/tmp/final-vsys-out/BOOT"
+  ],
+  "dirty_inputs": [],
+  "pins": {
+    "cargo_dependencies": {
+      "external_package_count": 0,
+      "lockfile_sha256": "c7923bb30b3da12e7af31c923b80aa018d539228ed159160ffcedf31574eb244",
+      "package_count": 4
+    },
+    "darwin_linker": {
+      "cc_version": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+      "ld_project": "ld-27106.1",
+      "sdk_build_version": "26B118",
+      "sdk_version": "27.2"
+    },
+    "firmware_sha256": {
+      "edk2_i386_vars": "5d2ac383371b408398accee7ec27c8c09ea5b74a0de0ceea6513388b15be5d1e",
+      "edk2_x86_64_code": "33090cc07675baa5190d9f1e84bf5176b33bcbfa9bacac522961150cdb6dbb2a"
+    },
+    "handoff_sha256": {
+      "graph": "2bd548987a4bcdeac68cde117d3650c2da16a1d62aa03c3e46f47b87acd5248b",
+      "roadmap": "cc022a25f98047c03b00b5640622f03da71aeadfda2b5412c81925acfa282c7b"
+    },
+    "pins_manifest_sha256": "df213b0bdfb2b7d7f63df15a6b7be625454227ff3de4b03f624677c67b4a8fa1",
+    "python": "3.14",
+    "qemu_version": "10.2.1",
+    "rust_host": {
+      "commit_hash": "58cf8f9c35b355199727627d07ae34a4e2846d67",
+      "host": "aarch64-apple-darwin",
+      "llvm_version": "23.1.1",
+      "release": "1.99.1",
+      "toolchain": "stable"
+    },
+    "rust_kernel_nightly": {
+      "commit_hash": "4d56d8a174171b8c8cdb218d8c633e3aa280b647",
+      "host": "aarch64-apple-darwin",
+      "llvm_version": "23.1.7",
+      "release": "1.102.0-nightly",
+      "toolchain": "nightly"
+    },
+    "source_date_epoch": 1760313600
+  },
+  "revision": "6cd168a19f48116178818d5ca1f8bfc30b049562",
+  "status": "passed",
+  "steps": [
+    {
+      "log_file": "boot-fmt.log",
+      "log_sha256": "3b2f9aad71928461ee738491bbe838823d1ea2cdd321136d15cbdfe6f10f5b9a",
+      "name": "boot_fmt"
+    },
+    {
+      "log_file": "boot-fmt-handoff.log",
+      "log_sha256": "32e6a587b897b6c3497e0296d73a72c6884e6393d9fea3d32e3cd23fa37c114a",
+      "name": "boot_fmt_handoff"
+    },
+    {
+      "log_file": "boot-clippy-handoff.log",
+      "log_sha256": "e05070a94788971aacc1f72b9a4f2ba5741dfc6558a47b6917e0471d10dbc35a",
+      "name": "boot_clippy_handoff"
+    },
+    {
+      "log_file": "boot-clippy-uefi.log",
+      "log_sha256": "9556ed751801b743da9dc29abec2f211d3d512f04afe4721b206054d44c3364f",
+      "name": "boot_clippy_uefi"
+    },
+    {
+      "log_file": "boot-clippy-uefi-neg.log",
+      "log_sha256": "e1782f897fef1f8c18f4ea78d750dd9f23e9613347b17232c066951d722afc5b",
+      "name": "boot_clippy_uefi_neg"
+    },
+    {
+      "log_file": "boot-clippy-kernel.log",
+      "log_sha256": "7408d6dc05aec12dd0fafd801f18ced3778bf084faaea42ee783941e21c90047",
+      "name": "boot_clippy_kernel"
+    },
+    {
+      "log_file": "boot-clippy-kernel-neg.log",
+      "log_sha256": "d08e763737a5560fa0e501f026dec2a7ecbd9ddd2c675082f0cc64da4a4c8f85",
+      "name": "boot_clippy_kernel_neg"
+    },
+    {
+      "log_file": "boot-test-handoff.log",
+      "log_sha256": "8ff8dd537cb03a6083486d4aaf6bc50664abe92069376ea5b06c219a9d9906c9",
+      "name": "boot_test_handoff"
+    },
+    {
+      "log_file": "boot-qemu.log",
+      "log_sha256": "a668f5d06cf7292e52df008dac76d54d3652f9a3e5bd14470266ced9708e05ee",
+      "name": "boot_qemu"
+    }
+  ],
+  "task": "BOOT"
+}

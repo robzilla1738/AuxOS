@@ -1,0 +1,90 @@
+{
+  "clean_inputs": true,
+  "command": [
+    "/opt/homebrew/opt/python@3.14/bin/python3.14",
+    "/private/tmp/final-vspec/build/verify.py",
+    "verify-spec",
+    "--out-dir",
+    "/tmp/final-vspec-out/SPEC"
+  ],
+  "dirty_inputs": [],
+  "pins": {
+    "cargo_dependencies": {
+      "external_package_count": 0,
+      "lockfile_sha256": "c7923bb30b3da12e7af31c923b80aa018d539228ed159160ffcedf31574eb244",
+      "package_count": 4
+    },
+    "darwin_linker": {
+      "cc_version": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+      "ld_project": "ld-27106.1",
+      "sdk_build_version": "26B118",
+      "sdk_version": "27.2"
+    },
+    "firmware_sha256": {
+      "edk2_i386_vars": "5d2ac383371b408398accee7ec27c8c09ea5b74a0de0ceea6513388b15be5d1e",
+      "edk2_x86_64_code": "33090cc07675baa5190d9f1e84bf5176b33bcbfa9bacac522961150cdb6dbb2a"
+    },
+    "handoff_sha256": {
+      "graph": "2bd548987a4bcdeac68cde117d3650c2da16a1d62aa03c3e46f47b87acd5248b",
+      "roadmap": "cc022a25f98047c03b00b5640622f03da71aeadfda2b5412c81925acfa282c7b"
+    },
+    "pins_manifest_sha256": "df213b0bdfb2b7d7f63df15a6b7be625454227ff3de4b03f624677c67b4a8fa1",
+    "python": "3.14",
+    "qemu_version": "10.2.1",
+    "rust_host": {
+      "commit_hash": "58cf8f9c35b355199727627d07ae34a4e2846d67",
+      "host": "aarch64-apple-darwin",
+      "llvm_version": "23.1.1",
+      "release": "1.99.1",
+      "toolchain": "stable"
+    },
+    "rust_kernel_nightly": {
+      "commit_hash": "4d56d8a174171b8c8cdb218d8c633e3aa280b647",
+      "host": "aarch64-apple-darwin",
+      "llvm_version": "23.1.7",
+      "release": "1.102.0-nightly",
+      "toolchain": "nightly"
+    },
+    "source_date_epoch": 1760313600
+  },
+  "revision": "6cd168a19f48116178818d5ca1f8bfc30b049562",
+  "status": "passed",
+  "steps": [
+    {
+      "log_file": "spec-fmt.log",
+      "log_sha256": "256737389d7cd22d48781135f8e3b379c84459200cd9f432a3d2660918e35650",
+      "name": "spec_fmt"
+    },
+    {
+      "log_file": "spec-clippy-nostd.log",
+      "log_sha256": "7197dbeea58406aa529e0a8db7338dd6723cc7f2c7d24ce3a54c513de0f75a5b",
+      "name": "spec_clippy_nostd"
+    },
+    {
+      "log_file": "spec-clippy-all.log",
+      "log_sha256": "d6e6c8ecd4563b8bf4c021017c86de6b3bdd113559a77cc743a1c1d16a33e58d",
+      "name": "spec_clippy_all"
+    },
+    {
+      "log_file": "spec-clippy-fault.log",
+      "log_sha256": "91fd4cfbd1e78a5467f51f41a680e47e74fff43cd7411c3037eaf984fc6dff40",
+      "name": "spec_clippy_fault"
+    },
+    {
+      "log_file": "spec-test.log",
+      "log_sha256": "0c19fa84e1d9beae0ae5229d9b3e6543acdbadd48f6ddc5d2292777720973d95",
+      "name": "spec_test"
+    },
+    {
+      "log_file": "spec-explore-prod.log",
+      "log_sha256": "b35cda5b3d9da11909e34b4d1a1f5ca44b0401cd8f03d0a718e5fe839f402a1c",
+      "name": "spec_explore_prod"
+    },
+    {
+      "log_file": "spec-explore-fault.log",
+      "log_sha256": "1a13f7fa1a5ccdbab3bbfa8cc0b7c6032c02959721e8cc6ab8ff8b5d38ce733e",
+      "name": "spec_explore_fault"
+    }
+  ],
+  "task": "SPEC"
+}

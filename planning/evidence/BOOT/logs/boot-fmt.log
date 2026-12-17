@@ -1,0 +1,4 @@
+$ cargo +stable fmt --manifest-path /private/tmp/final-vsys/boot/Cargo.toml --all -- --check
+exit_code=0
+--- stdout ---
+--- stderr ---

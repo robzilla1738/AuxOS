@@ -1,0 +1,23 @@
+$ /opt/homebrew/opt/python@3.14/bin/python3.14 -B -O /private/tmp/final-vsys/boot/qemu/run_boot_test.py --target-dir /var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-boot-verify-sw2pwkij/qemu --report /private/tmp/final-vsys-out/BOOT/qemu-report.json
+exit_code=0
+--- stdout ---
+[1/5] Building production and test-only UEFI + kernel binaries offline (--locked)...
+      BOOTX64.EFI sha256: 325eb1d21e2ab99cba7dd4e2e7615a5572933aae0d4360af5075750fe04fabd7
+      KERNEL.ELF  sha256: c6520075a5dcb754d22287b6e02545a9378c204f6e3202909d001d790675f337
+[2/5] Running positive QEMU cold boot #1 (production binaries)...
+      PASS (exit=33, regions=31, usable=206 MiB, idt_selftest=pass)
+[3/5] Running positive QEMU cold boot #2 (determinism check)...
+      PASS (39 AUXOS_* lines identical across 2 cold boots)
+[4/5] Running negative malformed-handoff QEMU boots (unmodified production KERNEL.ELF)...
+      PASS checksum_mismatch            -> AUXOS_HANDOFF_REJECTED reason=checksum_mismatch handoff_ptr=0x000000000e5c1000 (exit=35)
+      PASS bad_magic                    -> AUXOS_HANDOFF_REJECTED reason=bad_magic handoff_ptr=0x000000000e5c1000 (exit=35)
+      PASS unsupported_version          -> AUXOS_HANDOFF_REJECTED reason=unsupported_version handoff_ptr=0x000000000e5c1000 (exit=35)
+      PASS null_handoff                 -> AUXOS_HANDOFF_REJECTED reason=null_pointer handoff_ptr=0x0000000000000000 (exit=35)
+      PASS overlapping_regions          -> AUXOS_HANDOFF_REJECTED reason=overlapping_regions handoff_ptr=0x000000000e5c1000 (exit=35)
+      PASS loaded_measurement_mismatch  -> AUXOS_HANDOFF_REJECTED reason=measurement_mismatch handoff_ptr=0x000000000e5c1000 (exit=35)
+      PASS kernel_overlap_map           -> AUXOS_HANDOFF_REJECTED reason=kernel_overlap handoff_ptr=0x000000000e5c1000 (exit=35)
+[5/5] Running fatal #UD exception vector QEMU boot (unmodified production BOOTX64.EFI)...
+      PASS -> AUXOS_PANIC reason=invalid_opcode vec=6 rip=0x0000000002001b69 cs=0x0008 rflags=0x0000000000010046 rsp=0x000000000201cde0 err=0x0 cr2=0x0000000000000000 (exit=37)
+Wrote verification report to /private/tmp/final-vsys-out/BOOT/qemu-report.json
+ALL AUXOS BOOT VERIFICATION CHECKS PASSED.
+--- stderr ---

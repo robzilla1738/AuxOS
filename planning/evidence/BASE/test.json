@@ -1,0 +1,88 @@
+{
+  "fixture_manifest": {
+    "package_name": "auxos-base-fixture",
+    "package_version": "0.1.0",
+    "profile": "debug",
+    "schema_version": 1,
+    "target_arch": "aarch64",
+    "target_os": "macos"
+  },
+  "pins": {
+    "cargo_dependencies": {
+      "external_package_count": 0,
+      "lockfile_sha256": "c7923bb30b3da12e7af31c923b80aa018d539228ed159160ffcedf31574eb244",
+      "package_count": 4
+    },
+    "darwin_linker": {
+      "cc_version": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+      "ld_project": "ld-27106.1",
+      "sdk_build_version": "26B118",
+      "sdk_version": "27.2"
+    },
+    "firmware_sha256": {
+      "edk2_i386_vars": "5d2ac383371b408398accee7ec27c8c09ea5b74a0de0ceea6513388b15be5d1e",
+      "edk2_x86_64_code": "33090cc07675baa5190d9f1e84bf5176b33bcbfa9bacac522961150cdb6dbb2a"
+    },
+    "handoff_sha256": {
+      "graph": "2bd548987a4bcdeac68cde117d3650c2da16a1d62aa03c3e46f47b87acd5248b",
+      "roadmap": "cc022a25f98047c03b00b5640622f03da71aeadfda2b5412c81925acfa282c7b"
+    },
+    "pins_manifest_sha256": "df213b0bdfb2b7d7f63df15a6b7be625454227ff3de4b03f624677c67b4a8fa1",
+    "python": "3.14",
+    "qemu_version": "10.2.1",
+    "rust_host": {
+      "commit_hash": "58cf8f9c35b355199727627d07ae34a4e2846d67",
+      "host": "aarch64-apple-darwin",
+      "llvm_version": "23.1.1",
+      "release": "1.99.1",
+      "toolchain": "stable"
+    },
+    "rust_kernel_nightly": {
+      "commit_hash": "4d56d8a174171b8c8cdb218d8c633e3aa280b647",
+      "host": "aarch64-apple-darwin",
+      "llvm_version": "23.1.7",
+      "release": "1.102.0-nightly",
+      "toolchain": "nightly"
+    },
+    "source_date_epoch": 1760313600
+  },
+  "status": "passed",
+  "steps": [
+    {
+      "log_file": "cargo-test.log",
+      "log_sha256": "a3f9c1d27934d4d9d542c2a98f80368a57884cd06dc6ed39443f51eae93f8ca7",
+      "name": "cargo_test"
+    },
+    {
+      "log_file": "cargo-clippy.log",
+      "log_sha256": "98f9790ba170b5eac2c0d6c2215c0dea6d71107dea5f10a7af6e4fb24fc38569",
+      "name": "cargo_clippy"
+    },
+    {
+      "log_file": "cargo-fmt.log",
+      "log_sha256": "2eff4ec2ff66a3c8983ca0f6ab23a5ae70d29602ec542ddcc3dccddfc1ddd956",
+      "name": "cargo_fmt"
+    },
+    {
+      "log_file": "cargo-build-dev.log",
+      "log_sha256": "aa786495f2b44e92093097b39093c3747474fd19a28eeac2d92f4ee68be9351f",
+      "name": "cargo_build_dev"
+    },
+    {
+      "log_file": "fixture-verify-self.log",
+      "log_sha256": "594d3edad329f7f8923dafdb98129a43e2a56cad60f2382d44b57cdc67de16d1",
+      "name": "fixture_verify_self"
+    },
+    {
+      "exit_code": 2,
+      "log_file": "fixture-negative-cli.log",
+      "log_sha256": "4f9817140f87a8680fddee6dc7ef88f61d4db2987624642c4d5641bd9f1d59f1",
+      "name": "fixture_negative_cli"
+    },
+    {
+      "log_file": "build-unittest.log",
+      "log_sha256": "547607891b90c1ddd7f7645ce60df51d700f90c2f5e500995fc00aa7b8130242",
+      "name": "build_unittest"
+    }
+  ]
+}

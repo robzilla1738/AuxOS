@@ -1,0 +1,5 @@
+$ /var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-test-target-t2wwfwf0/debug/auxos-base-fixture --unknown-flag
+exit_code=2
+--- stdout ---
+--- stderr ---
+error: unknown argument: --unknown-flag

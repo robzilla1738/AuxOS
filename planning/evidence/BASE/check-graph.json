@@ -1,0 +1,30 @@
+{
+  "empty_state": {
+    "ready": [
+      "BASE"
+    ],
+    "reviewed": 0,
+    "total": 64
+  },
+  "logs": [
+    {
+      "file": "graph-empty.log",
+      "sha256": "05ba9fd26b82b69647f3d49c92e2e01dde7c9d181f446bedef6c69d88d26d3ba"
+    },
+    {
+      "file": "graph-state.log",
+      "sha256": "5197a51c081442846574ac617db45ba98491e21904f9624f333ea5c1fd0c5302"
+    },
+    {
+      "file": "graph-unittest.log",
+      "sha256": "46b33e40a7d51823ddc10c5e795b0ebd9e0192a30cc0d54a53a7c13c9d82cf53"
+    }
+  ],
+  "working_state": {
+    "ready": [
+      "BASE"
+    ],
+    "reviewed": 0,
+    "total": 64
+  }
+}

@@ -1,0 +1,57 @@
+$ /opt/homebrew/opt/python@3.14/bin/python3.14 -B -O /private/tmp/final-vspec/spec/tasks/verify_roundtrip.py --target-dir /var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-task-verify-lux0qh_e
+exit_code=0
+--- stdout ---
+{
+  "ok": true,
+  "schema_version": "auxos.task.v1",
+  "valid_roundtrip_count": 9,
+  "invalid_parity_count": 29,
+  "valid_fixtures": [
+    {
+      "file": "action_node_local_branch.json",
+      "canonical_sha256": "492cb810881a8fb7fb45c88e07b10456269133c2c7acae883688d74b40104ab2",
+      "stable_id": "33bbb3f4373bdf1b66b16f80607444f46b38cc6c515f46d82081dde919700e07"
+    },
+    {
+      "file": "approval_binding_valid.json",
+      "canonical_sha256": "df406f41fad6411f4aff091ce6b2703ec99daf97001bf9f355190a3ca412f675",
+      "stable_id": "4c5d0806a3cd3c45868300c8039897b7843837860e0ff2547793b808ca61a2d1"
+    },
+    {
+      "file": "budget_standard.json",
+      "canonical_sha256": "a5d3f3921646b4e55d8afeba46dca5650f84d70245ff5d378fcb57cdd54d1899",
+      "stable_id": "1611c01fc0b18e767945a90dfd45bc8a7660ddad9c4a5ce5896eaac77c7b7307"
+    },
+    {
+      "file": "cancellation_policy_standard.json",
+      "canonical_sha256": "06305aa95e85646e30464c2ec4f57ed1e45ccad179f8ec45f0a980e22a61ffdc",
+      "stable_id": "cd21aa1ebdce01ada2ace7f3a538c94621b4cff89f76301029ed976739a22183"
+    },
+    {
+      "file": "error_record_sample.json",
+      "canonical_sha256": "5b3672396977f227f74b1fddba65cdf84650f549a8febee33b5985be4b3cb4d9",
+      "stable_id": "761674dc582f9fc6c3b402746a11e3dcffee50b2ae17324eed04f7bd56be22f4"
+    },
+    {
+      "file": "evidence_record_redacted.json",
+      "canonical_sha256": "b712ff10ce606861d42db6d0519fb845999e87276520abdbfb33ca73ac125ae0",
+      "stable_id": "5efc1b95b1d5f703a9b4b6f18d006b2b036114f73f770193bb4b6dd54d356701"
+    },
+    {
+      "file": "task_contract_basic.json",
+      "canonical_sha256": "7988aaa8ee596dc2713295fd4d75522fc5545b9ec211ce2a86f1fe22eb6df6ce",
+      "stable_id": "85ff69b67afd950e1472689aa3d1544e7b3627631709563d8e2e473d3b18b688"
+    },
+    {
+      "file": "task_contract_external_dispatch.json",
+      "canonical_sha256": "533e804402666792aa19cd533ba9bd22c1de630efd9c25f021bcdce15ed2df14",
+      "stable_id": "c25677134501f42d6ae3129806cfcc850cb67f40b870b542dffd1e02ae7fa3ae"
+    },
+    {
+      "file": "task_contract_supervised_loop.json",
+      "canonical_sha256": "d511a2cda5f5c78f0f3961bc2ae7a4593a508d7965873591344bb8dca17dde3c",
+      "stable_id": "b0dc0554b21a4075c6c513a1c07db82a8e1fb4e93a1eb225450909af52bc3d76"
+    }
+  ]
+}
+--- stderr ---

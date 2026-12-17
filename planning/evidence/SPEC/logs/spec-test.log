@@ -1,0 +1,40 @@
+$ cargo +stable test --manifest-path /private/tmp/final-vspec/spec/authority/Cargo.toml --offline --locked --target-dir /var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-spec-verify-42h8mvwz
+exit_code=0
+--- stdout ---
+
+running 2 tests
+test faults::tests::committed_negative_fixtures_match_minimal_counterexamples_and_trigger_invariants ... ok
+test faults::tests::fault_injection_detects_all_invalid_transitions_deterministically ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 8 tests
+test i1_monotonic_attenuation_and_depth_bounds ... ok
+test i6_i8_hierarchical_sibling_budget_atomicity_and_death_reclamation ... ok
+test i4_slot_generation_increment_stale_rejection_and_wrap_retirement ... ok
+test i2_i3_branch_revocation_deferred_reclamation_and_sibling_independence ... ok
+test i5_i2_ipc_full_queue_cancel_receiver_death_and_in_flight_revocation ... ok
+test committed_negative_fixtures_verify_against_honest_model ... ok
+test bounded_exhaustive_bfs_exploration_zero_violations ... ok
+test ten_thousand_seeded_histories_pass_with_full_coverage_and_determinism ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.16s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+--- stderr ---
+   Compiling auxos-authority-spec v0.1.0 (/private/tmp/final-vspec/spec/authority)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.83s
+     Running unittests src/lib.rs (/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-spec-verify-42h8mvwz/debug/deps/auxos_authority_spec-1e381a8ec81a4f73)
+     Running unittests src/bin/explore.rs (/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-spec-verify-42h8mvwz/debug/deps/explore-5f71bd25157d8a06)
+     Running tests/authority_tests.rs (/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-spec-verify-42h8mvwz/debug/deps/authority_tests-bcc37617609d3a81)
+   Doc-tests auxos_authority_spec

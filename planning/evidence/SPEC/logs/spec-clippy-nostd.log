@@ -1,0 +1,6 @@
+$ cargo +stable clippy --manifest-path /private/tmp/final-vspec/spec/authority/Cargo.toml --no-default-features --offline --locked --target-dir /var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-spec-verify-42h8mvwz -- -D warnings
+exit_code=0
+--- stdout ---
+--- stderr ---
+    Checking auxos-authority-spec v0.1.0 (/private/tmp/final-vspec/spec/authority)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.41s
