@@ -1107,6 +1107,7 @@ def execute_verify_boot(
                 "--target",
                 "x86_64-unknown-none",
                 "--offline",
+                "--locked",
                 "--target-dir",
                 str(clippy_dir),
                 "--",
@@ -1136,6 +1137,7 @@ def execute_verify_boot(
                 "--features",
                 "test-fatal-exception",
                 "--offline",
+                "--locked",
                 "--target-dir",
                 str(clippy_dir),
                 "--",
@@ -1445,7 +1447,7 @@ def execute_verify_task(
             label="TASK Python unit tests",
         )
         roundtrip_res = run_checked(
-            [sys.executable, "-B", str(roundtrip_py), "--target-dir", str(target_dir)],
+            [sys.executable, "-B", "-O", str(roundtrip_py), "--target-dir", str(target_dir)],
             cwd=repo_root,
             env=env,
             log_path=logs_dir / "task-roundtrip.log",
@@ -1471,6 +1473,19 @@ def hash_directory_files(directory: Path) -> dict[str, str]:
     return digests
 
 
+def rune_cargo_env(pins: dict, rune_dir: Path, tmp_root: Path) -> tuple[dict[str, str], str]:
+    env = task_env(pins)
+    has_vendor_config = (rune_dir / "vendor").is_dir() and (
+        rune_dir / ".cargo" / "config.toml"
+    ).is_file()
+    if has_vendor_config:
+        empty_cargo_home = tmp_root / "empty-cargo-home"
+        empty_cargo_home.mkdir(parents=True, exist_ok=True)
+        env["CARGO_HOME"] = str(empty_cargo_home)
+        return env, "vendored"
+    return env, "host_cargo_home_cache_transitional"
+
+
 def execute_verify_rune(
     pins: dict,
     pin_report: dict,
@@ -1484,18 +1499,18 @@ def execute_verify_rune(
 
     source_state = git_source_state(repo_root, TASK_INPUTS["RUNE"])
     logs_dir = out_dir / "logs"
-    env = task_env(pins)
     stable = pins["rust_host"]["toolchain"]
 
     with tempfile.TemporaryDirectory(prefix="auxos-rune-verify-") as tmp:
         tmp_root = Path(tmp)
+        env, dependency_isolation = rune_cargo_env(pins, rune_dir, tmp_root)
         target_dir = tmp_root / "target"
         export_1 = tmp_root / "export-1"
         export_2 = tmp_root / "export-2"
 
         fmt_res = run_checked(
             ["cargo", f"+{stable}", "fmt", "--manifest-path", str(rune_manifest), "--check"],
-            cwd=repo_root,
+            cwd=rune_dir,
             env=env,
             log_path=logs_dir / "rune-fmt.log",
             label="RUNE cargo fmt",
@@ -1516,7 +1531,7 @@ def execute_verify_rune(
                 "-D",
                 "warnings",
             ],
-            cwd=repo_root,
+            cwd=rune_dir,
             env=env,
             log_path=logs_dir / "rune-clippy.log",
             label="RUNE cargo clippy",
@@ -1533,7 +1548,7 @@ def execute_verify_rune(
                 "--target-dir",
                 str(target_dir),
             ],
-            cwd=repo_root,
+            cwd=rune_dir,
             env=env,
             log_path=logs_dir / "rune-test.log",
             label="RUNE cargo test",
@@ -1555,7 +1570,7 @@ def execute_verify_rune(
                 "--out",
                 str(export_1),
             ],
-            cwd=repo_root,
+            cwd=rune_dir,
             env=env,
             log_path=logs_dir / "rune-export-1.log",
             label="RUNE fixture export (run 1)",
@@ -1577,7 +1592,7 @@ def execute_verify_rune(
                 "--out",
                 str(export_2),
             ],
-            cwd=repo_root,
+            cwd=rune_dir,
             env=env,
             log_path=logs_dir / "rune-export-2.log",
             label="RUNE fixture export (run 2)",
@@ -1589,12 +1604,6 @@ def execute_verify_rune(
             raise VerificationError(
                 f"RUNE exported fixtures diverged across two clean runs: {hashes_1} != {hashes_2}"
             )
-
-    dependency_isolation = (
-        "vendored"
-        if (rune_dir / "vendor").is_dir()
-        else "host_cargo_home_cache_transitional"
-    )
 
     report = task_report_header("RUNE", source_state, invoked_command, pin_report)
     report["dependency_isolation"] = dependency_isolation

@@ -212,6 +212,28 @@ class BaseVerificationTests(unittest.TestCase):
             verify.run_verify_r0(PINS_FILE, empty_repo, r0_out, ["verify.py", "verify-r0"])
         self.assertFalse((r0_out / "report.json").exists())
 
+    def test_rune_vendor_isolation_requires_config_and_isolates_cargo_home(self) -> None:
+        fake_rune = self.work / "fake-rune"
+        fake_rune.mkdir()
+        tmp_root = self.work / "rune-tmp"
+        tmp_root.mkdir()
+
+        # Empty vendor/ without .cargo/config.toml must NOT claim "vendored".
+        (fake_rune / "vendor").mkdir()
+        env_no_cfg, mode_no_cfg = verify.rune_cargo_env(self.base_pins, fake_rune, tmp_root)
+        self.assertEqual(mode_no_cfg, "host_cargo_home_cache_transitional")
+        self.assertNotEqual(env_no_cfg.get("CARGO_HOME"), str(tmp_root / "empty-cargo-home"))
+
+        # With both vendor/ and .cargo/config.toml, CARGO_HOME must be isolated to an empty dir.
+        (fake_rune / ".cargo").mkdir()
+        (fake_rune / ".cargo" / "config.toml").write_text("[source.vendored-sources]\n", encoding="utf-8")
+        env_vendored, mode_vendored = verify.rune_cargo_env(self.base_pins, fake_rune, tmp_root)
+        self.assertEqual(mode_vendored, "vendored")
+        isolated_home = Path(env_vendored["CARGO_HOME"])
+        self.assertEqual(isolated_home, tmp_root / "empty-cargo-home")
+        self.assertTrue(isolated_home.is_dir())
+        self.assertEqual(list(isolated_home.iterdir()), [])
+
     def test_repro_build_produces_identical_unsigned_bytes_in_isolated_dir(self) -> None:
         spy_bin = self.work / "spy-cc-bin"
         spy_bin.mkdir(exist_ok=True)
