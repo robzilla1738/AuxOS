@@ -20,9 +20,9 @@ sys.path.insert(0, str(REPO_ROOT / "build"))
 import verify  # noqa: E402
 
 
-def write_cargo_spy(bin_dir: Path, marker_file: Path) -> None:
-    """Install a sentinel `cargo` binary that records invocation if ever reached."""
-    spy = bin_dir / "cargo"
+def write_spy_executable(bin_dir: Path, name: str, marker_file: Path) -> None:
+    """Install a sentinel executable that records invocation if ever reached."""
+    spy = bin_dir / name
     spy.write_text(
         f"#!/bin/sh\necho invoked > {str(marker_file)!r}\nexit 99\n",
         encoding="utf-8",
@@ -65,7 +65,7 @@ class BaseVerificationTests(unittest.TestCase):
         marker = self.work / "cargo-was-invoked"
         if marker.exists():
             marker.unlink()
-        write_cargo_spy(spy_bin, marker)
+        write_spy_executable(spy_bin, "cargo", marker)
 
         env = dict(os.environ)
         env["PATH"] = f"{spy_bin}:{env['PATH']}"
@@ -168,8 +168,20 @@ class BaseVerificationTests(unittest.TestCase):
         self.assertTrue((self.out_dir / "logs" / "graph-unittest.log").is_file())
 
     def test_repro_build_produces_identical_unsigned_bytes_in_isolated_dir(self) -> None:
-        proc = self.run_verify(["repro-build", "--out-dir", str(self.out_dir)])
+        spy_bin = self.work / "spy-cc-bin"
+        spy_bin.mkdir(exist_ok=True)
+        cc_marker = self.work / "cc-spy-invoked"
+        write_spy_executable(spy_bin, "cc", cc_marker)
+
+        env = dict(os.environ)
+        env["PATH"] = f"{spy_bin}:{env['PATH']}"
+
+        proc = self.run_verify(["repro-build", "--out-dir", str(self.out_dir)], env=env)
         self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertFalse(
+            cc_marker.exists(),
+            "PATH cc spy was invoked; repro-build must pin -C linker to pins.darwin_linker.cc_binary",
+        )
         payload = json.loads(proc.stdout)
         self.assertTrue(payload["byte_identical"])
         self.assertTrue(payload["unsigned"])

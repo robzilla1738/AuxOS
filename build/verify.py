@@ -567,6 +567,8 @@ def build_unsigned_fixture(
         f"--remap-path-prefix={sysroot}=/rust-sysroot",
         f"--remap-path-prefix={Path.home()}=/user-home",
         "-C",
+        f"linker={pins['darwin_linker']['cc_binary']}",
+        "-C",
         "link-arg=-Wl,-no_uuid",
         "-C",
         "link-arg=-Wl,-no_adhoc_codesign",
@@ -694,9 +696,11 @@ def execute_tests(pins: dict, pin_report: dict, repo_root: Path, out_dir: Path) 
     binary_name = pins["reproducibility"]["fixture_binary"]
     logs_dir = out_dir / "logs"
 
+    host_env = pins["rust_host"]["host"].upper().replace("-", "_")
     env = dict(os.environ)
     env["PYTHONDONTWRITEBYTECODE"] = "1"
     env["CARGO_TERM_COLOR"] = "never"
+    env[f"CARGO_TARGET_{host_env}_LINKER"] = pins["darwin_linker"]["cc_binary"]
 
     with tempfile.TemporaryDirectory(prefix="auxos-test-target-") as tmp_target:
         target_dir = Path(tmp_target)
