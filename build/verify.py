@@ -42,6 +42,7 @@ BASE_BUILD_INPUTS = (
     "services/supervisor",
     "spec/authority",
     "spec/tasks",
+    "runtime/components",
     "ui/compositor",
     "ui/platform",
     "ui/shell",
@@ -74,6 +75,7 @@ TASK_INPUTS = {
     "DIRECT": BASE_BUILD_INPUTS + ("services/actions",),
     "SHELL": BASE_BUILD_INPUTS + ("ui/shell",),
     "CORPUS": BASE_BUILD_INPUTS + ("verify/outcomes",),
+    "WASM": BASE_BUILD_INPUTS + ("runtime/components",),
 }
 
 
@@ -629,6 +631,7 @@ ROOT_WORKSPACE_MEMBER_DIRS = (
     "kernel/caps",
     "kernel/ipc",
     "kernel/memory",
+    "runtime/components",
     "services/actions",
     "services/block",
     "services/identity",
@@ -3850,6 +3853,158 @@ def execute_verify_corpus(
     return report
 
 
+def execute_verify_wasm(
+    pins: dict,
+    pin_report: dict,
+    repo_root: Path,
+    out_dir: Path,
+    invoked_command: list[str],
+) -> dict:
+    wasm_dir = repo_root / "runtime" / "components"
+    manifest = wasm_dir / "Cargo.toml"
+    lib = wasm_dir / "src" / "lib.rs"
+    generated = wasm_dir / "src" / "generated_bindings.rs"
+    wit = wasm_dir / "wit" / "action.wit"
+    wit_tool = wasm_dir / "tools" / "generate_wit.py"
+    fixture_tool = wasm_dir / "tools" / "build_fixture_wasm.py"
+    test_file = wasm_dir / "tests" / "components_contract.rs"
+    fixtures = (
+        wasm_dir / "fixtures" / "notes_action.wasm",
+        wasm_dir / "fixtures" / "trap.wasm",
+        wasm_dir / "fixtures" / "spin.wasm",
+    )
+    for path in (manifest, lib, generated, wit, wit_tool, fixture_tool, test_file, *fixtures):
+        require_task_path(path, "WASM")
+
+    source_state = git_source_state(repo_root, TASK_INPUTS["WASM"])
+    logs_dir = out_dir / "logs"
+    env = task_env(pins)
+    stable = pins["rust_host"]["toolchain"]
+    marker = "WASM_DRILL status=pass"
+
+    with tempfile.TemporaryDirectory(prefix="auxos-wasm-verify-") as tmp:
+        tmp_root = Path(tmp)
+        target_dir = tmp_root / "target"
+        clippy_dir = tmp_root / "clippy"
+        fixture_out = tmp_root / "fixtures"
+        wit_res = run_checked(
+            [
+                sys.executable,
+                "-B",
+                str(wit_tool),
+                "--check",
+                "--input",
+                str(wit),
+                "--output",
+                str(generated),
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "wasm-wit-check.log",
+            label="WASM WIT bindings check",
+        )
+        fixture_res = run_checked(
+            [
+                sys.executable,
+                "-B",
+                str(fixture_tool),
+                "--out",
+                str(fixture_out),
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "wasm-fixtures.log",
+            label="WASM fixture regeneration",
+        )
+        for fixture in fixtures:
+            regenerated = fixture_out / fixture.name
+            if not regenerated.is_file() or sha256_file(regenerated) != sha256_file(fixture):
+                raise VerificationError(f"WASM fixture regeneration diverged: {fixture.name}")
+        fmt_wasm = run_checked(
+            [
+                "cargo",
+                f"+{stable}",
+                "fmt",
+                "--manifest-path",
+                str(repo_root / "Cargo.toml"),
+                "-p",
+                "auxos-components",
+                "--",
+                "--check",
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "wasm-fmt.log",
+            label="WASM cargo fmt",
+        )
+        clippy_wasm = run_checked(
+            [
+                "cargo",
+                f"+{stable}",
+                "clippy",
+                "--manifest-path",
+                str(repo_root / "Cargo.toml"),
+                "-p",
+                "auxos-components",
+                "--all-targets",
+                "--offline",
+                "--locked",
+                "--target-dir",
+                str(clippy_dir),
+                "--",
+                "-D",
+                "warnings",
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "wasm-clippy.log",
+            label="WASM cargo clippy",
+        )
+        test_wasm = run_checked(
+            [
+                "cargo",
+                f"+{stable}",
+                "test",
+                "--manifest-path",
+                str(repo_root / "Cargo.toml"),
+                "-p",
+                "auxos-components",
+                "--offline",
+                "--locked",
+                "--target-dir",
+                str(target_dir),
+                "--",
+                "--nocapture",
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "wasm-test.log",
+            label="WASM cargo test",
+        )
+        log_text = (logs_dir / "wasm-test.log").read_text(encoding="utf-8")
+        if marker not in log_text:
+            raise VerificationError("WASM drill summary marker missing from test log")
+
+    report = task_report_header("WASM", source_state, invoked_command, pin_report)
+    report["artifacts"] = {
+        "drill_marker": marker,
+        "test_log": "logs/wasm-test.log",
+        "test_log_sha256": sha256_file(logs_dir / "wasm-test.log"),
+        "generated_bindings_sha256": sha256_file(generated),
+        "wit_sha256": sha256_file(wit),
+        "fixtures": {fixture.name: sha256_file(fixture) for fixture in fixtures},
+    }
+    report["steps"] = [
+        step_record("wasm_wit_check", wit_res),
+        step_record("wasm_fixture_regen", fixture_res),
+        step_record("wasm_fmt", fmt_wasm),
+        step_record("wasm_clippy", clippy_wasm),
+        step_record("wasm_test", test_wasm),
+    ]
+    write_json(out_dir / "report.json", report)
+    return report
+
+
 TASK_EXECUTORS = {
     "BASE": execute_verify_base,
     "BOARD": execute_verify_board,
@@ -3866,6 +4021,7 @@ TASK_EXECUTORS = {
     "DIRECT": execute_verify_direct,
     "SHELL": execute_verify_shell,
     "CORPUS": execute_verify_corpus,
+    "WASM": execute_verify_wasm,
     "BLOCK": execute_verify_block,
     "SERV": execute_verify_serv,
     "KEYS": execute_verify_keys,
@@ -3887,6 +4043,7 @@ R0_TASK_ORDER = (
     "DIRECT",
     "SHELL",
     "CORPUS",
+    "WASM",
     "KEYS",
     "STORE",
     "MEM",
@@ -3962,6 +4119,7 @@ def build_parser() -> argparse.ArgumentParser:
         ("verify-direct", "Run the pin-gated DIRECT notes-to-draft action verification suite", "DIRECT"),
         ("verify-shell", "Run the pin-gated SHELL desktop workflow verification suite", "SHELL"),
         ("verify-corpus", "Run the pin-gated CORPUS frozen outcome benchmark verification suite", "CORPUS"),
+        ("verify-wasm", "Run the pin-gated WASM component host and WIT bindings verification suite", "WASM"),
         ("verify-block", "Run the pin-gated BLOCK verification suite and write isolated report", "BLOCK"),
         ("verify-serv", "Run the pin-gated SERV verification suite and write isolated report", "SERV"),
         ("verify-keys", "Run the pin-gated KEYS verification suite and write isolated report", "KEYS"),
@@ -4011,6 +4169,7 @@ VERIFY_SUBCOMMAND_TO_TASK = {
     "verify-direct": "DIRECT",
     "verify-shell": "SHELL",
     "verify-corpus": "CORPUS",
+    "verify-wasm": "WASM",
     "verify-block": "BLOCK",
     "verify-serv": "SERV",
     "verify-keys": "KEYS",

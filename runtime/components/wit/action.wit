@@ -1,0 +1,12 @@
+package auxos:action@1.0.0;
+
+interface worker {
+  grant-read: func(grant: u32) -> u32;
+  record-effect: func(effect: u32, value: u32) -> u32;
+  charge-budget: func(units: u32) -> u32;
+  release-handle: func(handle: u32) -> u32;
+}
+
+world notes-action {
+  export run: func(seed: u32) -> u32;
+}
