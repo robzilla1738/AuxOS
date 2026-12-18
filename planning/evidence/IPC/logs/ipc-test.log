@@ -1,0 +1,38 @@
+$ cargo +stable test --manifest-path /private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-ipc-clean/Cargo.toml -p auxos-kernel-ipc --offline --locked --target-dir /var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-ipc-verify-e1d79wea/target
+exit_code=0
+--- stdout ---
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 5 tests
+test full_endpoint_channel_backpressure_and_cancel_preserve_ownership ... ok
+test receiver_death_rolls_back_queued_move_and_preserves_sender_slot ... ok
+test revoked_inflight_transfer_rejected_and_reclaim_restores_slot ... ok
+test notifications_order_counts_cancel_and_bounded_waiters ... ok
+test interrupt_delivery_bind_mask_unmask_quarantine_and_cleanup ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 2 tests
+test explicit_ipc_ownership_scenarios_match_model ... ok
+test seeded_corpus_10000_histories_zero_disagreements ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.12s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+--- stderr ---
+   Compiling auxos-authority-spec v0.1.0 (/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-ipc-clean/spec/authority)
+   Compiling auxos-kernel-ipc v0.1.0 (/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-ipc-clean/kernel/ipc)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.87s
+     Running unittests src/lib.rs (/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-ipc-verify-e1d79wea/target/debug/deps/auxos_kernel_ipc-fdb96eceb9847488)
+     Running tests/ipc_contract.rs (/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-ipc-verify-e1d79wea/target/debug/deps/ipc_contract-d91aa1106ec04d50)
+     Running tests/model_agreement.rs (/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-ipc-verify-e1d79wea/target/debug/deps/model_agreement-c5534cca4d5685a6)
+   Doc-tests auxos_kernel_ipc

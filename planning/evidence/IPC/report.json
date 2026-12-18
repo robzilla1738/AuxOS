@@ -1,0 +1,91 @@
+{
+  "artifacts": {
+    "ipc_report": "ipc-report.json",
+    "ipc_report_sha256": "648a8f1bb86bdaff863149b9629df1294b600a2117960018f3207edb5478371d",
+    "ipc_selftest_line": "AUXOS_IPC_SELFTEST status=pass queue_full=rejected cancel_ownership=preserved receiver_death=rollback notification_wake=1 interrupt_route=1"
+  },
+  "clean_inputs": true,
+  "command": [
+    "/opt/homebrew/opt/python@3.14/bin/python3.14",
+    "/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-ipc-clean/build/verify.py",
+    "verify-ipc",
+    "--out-dir",
+    "/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-ipc-clean/out-ipc"
+  ],
+  "dirty_inputs": [],
+  "environment": "qemu-emulated-x86_64",
+  "pins": {
+    "cargo_dependencies": {
+      "external_package_count": 0,
+      "lockfile_sha256": "ca9dac02d21d0f8257dbd5171108b202ae4ba9c485b384393b43a5547189d73f",
+      "package_count": 6
+    },
+    "darwin_linker": {
+      "cc_version": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+      "ld_project": "ld-27106.1",
+      "sdk_build_version": "26B118",
+      "sdk_version": "27.2"
+    },
+    "firmware_sha256": {
+      "edk2_i386_vars": "5d2ac383371b408398accee7ec27c8c09ea5b74a0de0ceea6513388b15be5d1e",
+      "edk2_x86_64_code": "33090cc07675baa5190d9f1e84bf5176b33bcbfa9bacac522961150cdb6dbb2a"
+    },
+    "handoff_sha256": {
+      "graph": "2bd548987a4bcdeac68cde117d3650c2da16a1d62aa03c3e46f47b87acd5248b",
+      "roadmap": "cc022a25f98047c03b00b5640622f03da71aeadfda2b5412c81925acfa282c7b"
+    },
+    "pins_manifest_sha256": "7d27293342e0b8b49be3c1bc16fa245b27ef09212948f53d948b1e8f88bbeb9e",
+    "python": "3.14",
+    "qemu_version": "10.2.1",
+    "rust_host": {
+      "commit_hash": "58cf8f9c35b355199727627d07ae34a4e2846d67",
+      "host": "aarch64-apple-darwin",
+      "llvm_version": "23.1.1",
+      "release": "1.99.1",
+      "toolchain": "stable"
+    },
+    "rust_kernel_nightly": {
+      "commit_hash": "4d56d8a174171b8c8cdb218d8c633e3aa280b647",
+      "host": "aarch64-apple-darwin",
+      "llvm_version": "23.1.7",
+      "release": "1.102.0-nightly",
+      "toolchain": "nightly"
+    },
+    "source_date_epoch": 1760313600
+  },
+  "revision": "60e3b299208d3f6a56c6e2e43bc672309589a3a9",
+  "status": "passed",
+  "steps": [
+    {
+      "log_file": "ipc-fmt.log",
+      "log_sha256": "c999228276269106a77f7a6dbac0ad71efa2c0a5283105306c066a2ee0aa11a0",
+      "name": "ipc_fmt"
+    },
+    {
+      "log_file": "ipc-fmt-boot.log",
+      "log_sha256": "50f67dd9cc3aa7c413febc9a067f3659e9b30da0102195b6f1cdd0b817065ca4",
+      "name": "ipc_fmt_boot"
+    },
+    {
+      "log_file": "ipc-clippy.log",
+      "log_sha256": "c58b457d46d4f16c9cd885342cb096cd81f6aa1032a109fc9f97174f0e3e8e8f",
+      "name": "ipc_clippy"
+    },
+    {
+      "log_file": "ipc-test.log",
+      "log_sha256": "ff445bbfd43076476dbcf0d99fe84dca3264fc279560a882460c86dda787ecd7",
+      "name": "ipc_test"
+    },
+    {
+      "log_file": "ipc-clippy-kernel.log",
+      "log_sha256": "48e9787cc7d9a657dae9b6545b177fef6af7cd7dd73f46fd7ddf006aee510e5a",
+      "name": "ipc_clippy_kernel"
+    },
+    {
+      "log_file": "ipc-qemu.log",
+      "log_sha256": "e911c5fe0c94fee9d857d0c91375b897bbf0b27da5e8033237925ce9fb48cf9e",
+      "name": "ipc_qemu"
+    }
+  ],
+  "task": "IPC"
+}

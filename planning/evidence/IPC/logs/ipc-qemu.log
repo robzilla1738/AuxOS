@@ -1,0 +1,11 @@
+$ /opt/homebrew/opt/python@3.14/bin/python3.14 -B -O /private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-ipc-clean/boot/qemu/run_ipc_test.py --target-dir /var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-ipc-verify-e1d79wea/qemu --report /private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-ipc-clean/out-ipc/ipc-report.json
+exit_code=0
+--- stdout ---
+[1/2] Building production UEFI loader and kernel offline (--locked)...
+      BOOTX64.EFI sha256: 325eb1d21e2ab99cba7dd4e2e7615a5572933aae0d4360af5075750fe04fabd7
+      KERNEL.ELF  sha256: caaaef4d19fcad57370268a6cf14ef335eed6acc4c754a57e81cee1f078063e7
+[2/2] Running cold QEMU boot (production binaries)...
+      PASS (exit=33) AUXOS_IPC_SELFTEST status=pass queue_full=rejected cancel_ownership=preserved receiver_death=rollback notification_wake=1 interrupt_route=1
+Wrote verification report to /private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-ipc-clean/out-ipc/ipc-report.json
+ALL AUXOS IPC VERIFICATION CHECKS PASSED.
+--- stderr ---

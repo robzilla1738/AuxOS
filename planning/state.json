@@ -25,6 +25,14 @@
       "revision": "6cd168a19f48116178818d5ca1f8bfc30b049562",
       "sha256": "78823c9382b3f1edb7e69430e4f3977a1fef4a0b0e549a8900cf5047c31a68e6"
     },
+    "IPC": {
+      "artifact": "evidence/IPC/report.json",
+      "command": "python3 -B build/verify.py verify-ipc --out-dir <clean-clone>/out-ipc (recorded command in evidence/IPC/report.json)",
+      "environment": "macOS aarch64-apple-darwin; rustc stable 1.99.1 (58cf8f9c3, LLVM 23.1.1) + nightly 1.102.0-nightly (4d56d8a17, LLVM 23.1.7); Apple clang 21.0.0 / ld-27106.1 / SDK 27.2 (26B118); Python 3.14.6; QEMU 10.2.1 (q35, qemu64,+smap,+smep, 256M, 1 vCPU; emulated x86_64); offline --locked; 0 external crates",
+      "review": "Independent clean-clone verification on 60e3b299208d3f6a56c6e2e43bc672309589a3a9 (fresh git clone, clean_inputs=true): protected build/verify.py verify-ipc passed 6 steps (root/boot fmt, clippy -D warnings, 5 endpoint/notification/interrupt contract tests, 2 differential model-agreement tests replaying 10,000 published seeded histories = 640,000 transitions with zero disagreements and FNV-1a64 digest 469e542c9397061a, production QEMU boot with exact AUXOS_IPC_SELFTEST pass record). Clean-clone verify-boot and verify-vm also passed on 60e3b29.",
+      "revision": "60e3b299208d3f6a56c6e2e43bc672309589a3a9",
+      "sha256": "811e107b07bbbe4055a7007c27f4d1322f78836d151589721723222b1821f613"
+    },
     "RUNE": {
       "artifact": "evidence/RUNE/report.json",
       "command": "python3 -B build/verify.py verify-rune --out-dir /tmp/final-vspec-out/RUNE",

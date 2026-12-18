@@ -1,0 +1,14 @@
+{
+  "binaries": {
+    "prod_kernel_loaded_sha256": "5e1b26f1e8c17eaff975f84cfc43ee712e723594fbeb6504af86b9c7d60328e9",
+    "prod_kernel_sha256": "caaaef4d19fcad57370268a6cf14ef335eed6acc4c754a57e81cee1f078063e7",
+    "prod_loader_sha256": "325eb1d21e2ab99cba7dd4e2e7615a5572933aae0d4360af5075750fe04fabd7"
+  },
+  "cold_boots": 1,
+  "environment": "qemu-emulated-x86_64",
+  "ipc_selftest_line": "AUXOS_IPC_SELFTEST status=pass queue_full=rejected cancel_ownership=preserved receiver_death=rollback notification_wake=1 interrupt_route=1",
+  "machine": "auxos-qemu-x86_64-q35-v1",
+  "qemu_version": "10.2.1",
+  "status": "PASS",
+  "task": "IPC"
+}
