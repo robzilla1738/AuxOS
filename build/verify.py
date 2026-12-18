@@ -73,6 +73,7 @@ TASK_INPUTS = {
     "COMP": BASE_BUILD_INPUTS + ("ui/compositor",),
     "DIRECT": BASE_BUILD_INPUTS + ("services/actions",),
     "SHELL": BASE_BUILD_INPUTS + ("ui/shell",),
+    "CORPUS": BASE_BUILD_INPUTS + ("verify/outcomes",),
 }
 
 
@@ -3711,6 +3712,144 @@ def execute_verify_shell(
     return report
 
 
+def execute_verify_corpus(
+    pins: dict,
+    pin_report: dict,
+    repo_root: Path,
+    out_dir: Path,
+    invoked_command: list[str],
+) -> dict:
+    corpus_dir = repo_root / "verify" / "outcomes"
+    corpus_py = corpus_dir / "corpus.py"
+    grader_py = corpus_dir / "graders.py"
+    run_py = corpus_dir / "run_corpus.py"
+    direct_py = corpus_dir / "direct_script.py"
+    tests_dir = corpus_dir / "tests"
+    frozen_dir = corpus_dir / "frozen"
+    manifest_path = frozen_dir / "corpus_manifest.json"
+    expected_path = frozen_dir / "expected_artifacts.jsonl"
+    scripts_path = frozen_dir / "direct_scripts.jsonl"
+    for path in (
+        corpus_py,
+        grader_py,
+        run_py,
+        direct_py,
+        tests_dir,
+        manifest_path,
+        expected_path,
+        scripts_path,
+    ):
+        require_task_path(path, "CORPUS")
+
+    source_state = git_source_state(repo_root, TASK_INPUTS["CORPUS"])
+    logs_dir = out_dir / "logs"
+    env = task_env(pins)
+    marker = "CORPUS_DRILL status=pass"
+
+    with tempfile.TemporaryDirectory(prefix="auxos-corpus-verify-") as tmp:
+        tmp_root = Path(tmp)
+        refrozen = tmp_root / "frozen"
+        report_path = out_dir / "corpus-report.json"
+
+        unit_res = run_checked(
+            [
+                sys.executable,
+                "-B",
+                "-m",
+                "unittest",
+                "discover",
+                "-s",
+                str(tests_dir),
+                "-v",
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "corpus-unittest.log",
+            label="CORPUS unittest suite",
+        )
+        freeze_res = run_checked(
+            [
+                sys.executable,
+                "-B",
+                str(corpus_py),
+                "--out",
+                str(refrozen),
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "corpus-refreeze.log",
+            label="CORPUS isolated re-freeze",
+        )
+        for name in (
+            "corpus_manifest.json",
+            "expected_artifacts.jsonl",
+            "direct_scripts.jsonl",
+        ):
+            if sha256_file(refrozen / name) != sha256_file(frozen_dir / name):
+                raise VerificationError(
+                    f"CORPUS re-freeze diverged from frozen file {name}"
+                )
+        run_res = run_checked(
+            [
+                sys.executable,
+                "-B",
+                str(run_py),
+                "--frozen",
+                str(frozen_dir),
+                "--report",
+                str(report_path),
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "corpus-run.log",
+            label="CORPUS benchmark runner",
+        )
+        run_log = (logs_dir / "corpus-run.log").read_text(encoding="utf-8")
+        if marker not in run_log:
+            raise VerificationError("CORPUS drill summary marker missing from runner log")
+        if not report_path.is_file():
+            raise VerificationError("CORPUS runner did not write corpus-report.json")
+        payload = json.loads(report_path.read_text(encoding="utf-8"))
+        if payload.get("status") != "pass":
+            raise VerificationError(f"CORPUS report did not pass: {payload.get('status')!r}")
+        counts = payload.get("counts", {})
+        if (
+            counts.get("tasks") != 100
+            or counts.get("categories") != 5
+            or counts.get("development_variants") != 100
+            or counts.get("withheld_variants") != 1000
+        ):
+            raise VerificationError(f"CORPUS counts mismatch: {counts}")
+        if not payload.get("direct_intervention_baseline", {}).get("nonzero"):
+            raise VerificationError("CORPUS direct intervention baseline was zero")
+        if payload.get("failure_accounting", {}).get("failed") != 0:
+            raise VerificationError("CORPUS failure accounting reported failures")
+        if payload.get("failure_accounting", {}).get("unauthorized_effects") != 0:
+            raise VerificationError("CORPUS unauthorized effects were reported")
+
+    report = task_report_header("CORPUS", source_state, invoked_command, pin_report)
+    report["artifacts"] = {
+        "drill_marker": marker,
+        "corpus_report": report_path.name,
+        "corpus_report_sha256": sha256_file(report_path),
+        "corpus_manifest_sha256": sha256_file(manifest_path),
+        "expected_artifacts_sha256": sha256_file(expected_path),
+        "direct_scripts_sha256": sha256_file(scripts_path),
+        "counts": counts,
+        "withheld": payload.get("withheld"),
+        "direct_intervention_baseline": payload.get("direct_intervention_baseline"),
+        "failure_accounting": payload.get("failure_accounting"),
+        "negative_controls": payload.get("negative_controls"),
+    }
+    report["steps"] = [
+        step_record("corpus_unittest", unit_res),
+        step_record("corpus_refreeze", freeze_res),
+        step_record("corpus_run", run_res),
+    ]
+    write_json(out_dir / "report.json", report)
+    return report
+
+
 TASK_EXECUTORS = {
     "BASE": execute_verify_base,
     "BOARD": execute_verify_board,
@@ -3726,6 +3865,7 @@ TASK_EXECUTORS = {
     "COMP": execute_verify_comp,
     "DIRECT": execute_verify_direct,
     "SHELL": execute_verify_shell,
+    "CORPUS": execute_verify_corpus,
     "BLOCK": execute_verify_block,
     "SERV": execute_verify_serv,
     "KEYS": execute_verify_keys,
@@ -3746,6 +3886,7 @@ R0_TASK_ORDER = (
     "COMP",
     "DIRECT",
     "SHELL",
+    "CORPUS",
     "KEYS",
     "STORE",
     "MEM",
@@ -3820,6 +3961,7 @@ def build_parser() -> argparse.ArgumentParser:
         ("verify-comp", "Run the pin-gated COMP compositor policy verification suite", "COMP"),
         ("verify-direct", "Run the pin-gated DIRECT notes-to-draft action verification suite", "DIRECT"),
         ("verify-shell", "Run the pin-gated SHELL desktop workflow verification suite", "SHELL"),
+        ("verify-corpus", "Run the pin-gated CORPUS frozen outcome benchmark verification suite", "CORPUS"),
         ("verify-block", "Run the pin-gated BLOCK verification suite and write isolated report", "BLOCK"),
         ("verify-serv", "Run the pin-gated SERV verification suite and write isolated report", "SERV"),
         ("verify-keys", "Run the pin-gated KEYS verification suite and write isolated report", "KEYS"),
@@ -3868,6 +4010,7 @@ VERIFY_SUBCOMMAND_TO_TASK = {
     "verify-comp": "COMP",
     "verify-direct": "DIRECT",
     "verify-shell": "SHELL",
+    "verify-corpus": "CORPUS",
     "verify-block": "BLOCK",
     "verify-serv": "SERV",
     "verify-keys": "KEYS",
