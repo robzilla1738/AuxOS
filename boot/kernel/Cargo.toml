@@ -6,6 +6,7 @@ license.workspace = true
 
 [dependencies]
 auxos-boot-handoff = { path = "../handoff" }
+auxos-kernel-caps = { path = "../../kernel/caps" }
 auxos-kernel-ipc = { path = "../../kernel/ipc" }
 auxos-kernel-memory = { path = "../../kernel/memory" }
 

@@ -20,6 +20,7 @@ pub(crate) fn run(
     paging::selftest(layout).map_err(|err| err.as_str())?;
     let baseline = memory::selftest().map_err(|_| "frame_selftest")?;
     crate::ipc::selftest()?;
+    crate::caps::selftest()?;
     timer::init().map_err(|_| "timer_init")?;
     sched::init(baseline);
     sched::start_supervisor().map_err(|_| "supervisor_create")?;
@@ -34,6 +35,9 @@ pub(crate) fn run(
     );
     serial_println!(
         "AUXOS_IPC_SELFTEST status=pass queue_full=rejected cancel_ownership=preserved receiver_death=rollback notification_wake=1 interrupt_route=1"
+    );
+    serial_println!(
+        "AUXOS_CAPS_SELFTEST status=pass derive=attenuated escalation=rejected depth=bounded generation=stale slot=retired revoke=branch sibling=valid reclaim=deferred"
     );
 
     sched::run_until_no_runnable();

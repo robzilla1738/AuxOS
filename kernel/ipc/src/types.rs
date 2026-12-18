@@ -303,6 +303,17 @@ pub enum Outcome {
     },
 }
 
+/// Read-only view of a revocation receipt and its deferred reclamation progress.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RevocationProgress {
+    pub id: RevocationId,
+    pub root_grant: GrantId,
+    pub revoked_at: Epoch,
+    pub reclaimed_at: Option<Epoch>,
+    pub reclaimed_slots: u32,
+    pub purged_messages: u32,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ModelError {
     InvalidBounds,

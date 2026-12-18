@@ -31,6 +31,7 @@ BASE_BUILD_INPUTS = (
     "Cargo.lock",
     "rust-toolchain.toml",
     "boot/handoff",
+    "kernel/caps",
     "kernel/ipc",
     "kernel/memory",
     "spec/authority",
@@ -52,6 +53,7 @@ TASK_INPUTS = {
     "RUNE": BASE_BUILD_INPUTS + ("ui/host",),
     "VM": BASE_BUILD_INPUTS + ("boot",),
     "IPC": BASE_BUILD_INPUTS + ("boot", "kernel/ipc"),
+    "CAPS": BASE_BUILD_INPUTS + ("boot", "kernel/caps", "kernel/ipc"),
 }
 
 
@@ -604,6 +606,7 @@ def check_graph(repo_root: Path, state_path: Path, out_dir: Path) -> dict:
 ROOT_WORKSPACE_MEMBER_DIRS = (
     "build/fixture",
     "boot/handoff",
+    "kernel/caps",
     "kernel/ipc",
     "kernel/memory",
     "spec/authority",
@@ -2047,6 +2050,187 @@ def execute_verify_ipc(
     return report
 
 
+def execute_verify_caps(
+    pins: dict,
+    pin_report: dict,
+    repo_root: Path,
+    out_dir: Path,
+    invoked_command: list[str],
+) -> dict:
+    caps_dir = repo_root / "kernel" / "caps"
+    caps_manifest = caps_dir / "Cargo.toml"
+    caps_contract_test = caps_dir / "tests" / "caps_contract.rs"
+    caps_model_test = caps_dir / "tests" / "model_agreement.rs"
+    ipc_manifest = repo_root / "kernel" / "ipc" / "Cargo.toml"
+    boot_dir = repo_root / "boot"
+    boot_manifest = boot_dir / "Cargo.toml"
+    caps_harness = boot_dir / "qemu" / "run_caps_test.py"
+    root_manifest = repo_root / "Cargo.toml"
+    require_task_path(caps_manifest, "CAPS")
+    require_task_path(caps_contract_test, "CAPS")
+    require_task_path(caps_model_test, "CAPS")
+    require_task_path(ipc_manifest, "CAPS")
+    require_task_path(boot_manifest, "CAPS")
+    require_task_path(caps_harness, "CAPS")
+
+    source_state = git_source_state(repo_root, TASK_INPUTS["CAPS"])
+    logs_dir = out_dir / "logs"
+    env = task_env(pins)
+    stable = pins["rust_host"]["toolchain"]
+    nightly = pins["rust_kernel_nightly"]["toolchain"]
+
+    with tempfile.TemporaryDirectory(prefix="auxos-caps-verify-") as tmp:
+        tmp_root = Path(tmp)
+        target_dir = tmp_root / "target"
+        clippy_dir = tmp_root / "clippy"
+        qemu_dir = tmp_root / "qemu"
+        caps_report_path = out_dir / "caps-report.json"
+
+        fmt_caps = run_checked(
+            [
+                "cargo",
+                f"+{stable}",
+                "fmt",
+                "--manifest-path",
+                str(root_manifest),
+                "-p",
+                "auxos-kernel-caps",
+                "--",
+                "--check",
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "caps-fmt.log",
+            label="CAPS cargo fmt",
+        )
+        fmt_boot = run_checked(
+            [
+                "cargo",
+                f"+{stable}",
+                "fmt",
+                "--manifest-path",
+                str(boot_manifest),
+                "--all",
+                "--",
+                "--check",
+            ],
+            cwd=boot_dir,
+            env=env,
+            log_path=logs_dir / "caps-fmt-boot.log",
+            label="CAPS boot kernel cargo fmt",
+        )
+        clippy_caps = run_checked(
+            [
+                "cargo",
+                f"+{stable}",
+                "clippy",
+                "--manifest-path",
+                str(root_manifest),
+                "-p",
+                "auxos-kernel-caps",
+                "--all-targets",
+                "--offline",
+                "--locked",
+                "--target-dir",
+                str(clippy_dir),
+                "--",
+                "-D",
+                "warnings",
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "caps-clippy.log",
+            label="CAPS cargo clippy",
+        )
+        test_caps = run_checked(
+            [
+                "cargo",
+                f"+{stable}",
+                "test",
+                "--manifest-path",
+                str(root_manifest),
+                "-p",
+                "auxos-kernel-caps",
+                "--offline",
+                "--locked",
+                "--target-dir",
+                str(target_dir),
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "caps-test.log",
+            label="CAPS cargo test",
+        )
+        clippy_kernel = run_checked(
+            [
+                "cargo",
+                f"+{nightly}",
+                "clippy",
+                "--manifest-path",
+                str(boot_manifest),
+                "-p",
+                "auxos-boot-kernel",
+                "-Z",
+                "build-std=core,compiler_builtins",
+                "-Z",
+                "build-std-features=compiler-builtins-mem",
+                "--target",
+                "x86_64-unknown-none",
+                "--offline",
+                "--locked",
+                "--target-dir",
+                str(clippy_dir),
+                "--",
+                "-D",
+                "warnings",
+            ],
+            cwd=boot_dir,
+            env=env,
+            log_path=logs_dir / "caps-clippy-kernel.log",
+            label="CAPS boot kernel clippy",
+        )
+        qemu_res = run_checked(
+            [
+                sys.executable,
+                "-B",
+                "-O",
+                str(caps_harness),
+                "--target-dir",
+                str(qemu_dir),
+                "--report",
+                str(caps_report_path),
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "caps-qemu.log",
+            label="CAPS QEMU harness",
+        )
+
+    if not caps_report_path.is_file():
+        raise VerificationError(f"CAPS QEMU harness did not produce report: {caps_report_path}")
+    caps_payload = json.loads(caps_report_path.read_text(encoding="utf-8"))
+    if caps_payload.get("status") != "PASS":
+        raise VerificationError(f"CAPS QEMU report did not pass: {caps_payload!r}")
+
+    report = task_report_header("CAPS", source_state, invoked_command, pin_report)
+    report["environment"] = caps_payload.get("environment")
+    report["artifacts"] = {
+        "caps_report": caps_report_path.name,
+        "caps_report_sha256": sha256_file(caps_report_path),
+        "caps_selftest_line": caps_payload.get("caps_selftest_line"),
+    }
+    report["steps"] = [
+        step_record("caps_fmt", fmt_caps),
+        step_record("caps_fmt_boot", fmt_boot),
+        step_record("caps_clippy", clippy_caps),
+        step_record("caps_test", test_caps),
+        step_record("caps_clippy_kernel", clippy_kernel),
+        step_record("caps_qemu", qemu_res),
+    ]
+    write_json(out_dir / "report.json", report)
+    return report
+
+
 TASK_EXECUTORS = {
     "BASE": execute_verify_base,
     "BOARD": execute_verify_board,
@@ -2056,9 +2240,10 @@ TASK_EXECUTORS = {
     "RUNE": execute_verify_rune,
     "VM": execute_verify_vm,
     "IPC": execute_verify_ipc,
+    "CAPS": execute_verify_caps,
 }
 
-R0_TASK_ORDER = ("BASE", "BOARD", "BOOT", "VM", "IPC", "SPEC", "TASK", "RUNE")
+R0_TASK_ORDER = ("BASE", "BOARD", "BOOT", "VM", "IPC", "CAPS", "SPEC", "TASK", "RUNE")
 
 
 def run_verify_task_by_id(
@@ -2119,6 +2304,7 @@ def build_parser() -> argparse.ArgumentParser:
         ("verify-rune", "Run the pin-gated RUNE verification suite and write isolated report", "RUNE"),
         ("verify-vm", "Run the pin-gated VM verification suite and write isolated report", "VM"),
         ("verify-ipc", "Run the pin-gated IPC verification suite and write isolated report", "IPC"),
+        ("verify-caps", "Run the pin-gated CAPS verification suite and write isolated report", "CAPS"),
         ("verify-r0", "Run all Release 0 task verifiers in dependency order", "R0"),
     )
     for name, help_text, default_task_dir in pin_subcommands:
@@ -2156,6 +2342,7 @@ VERIFY_SUBCOMMAND_TO_TASK = {
     "verify-rune": "RUNE",
     "verify-vm": "VM",
     "verify-ipc": "IPC",
+    "verify-caps": "CAPS",
 }
 
 

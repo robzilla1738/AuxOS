@@ -23,5 +23,6 @@ pub use state::{
 };
 pub use types::{
     BootstrapGrant, Bounds, Epoch, Generation, GrantId, Handle, MessageId, ModelError, ObjectId,
-    ObjectKind, Operation, Outcome, RevocationId, Rights, SlotIndex, TaskId, TransferMode,
+    ObjectKind, Operation, Outcome, RevocationId, RevocationProgress, Rights, SlotIndex, TaskId,
+    TransferMode,
 };

@@ -3,6 +3,7 @@ resolver = "2"
 members = [
     "build/fixture",
     "boot/handoff",
+    "kernel/caps",
     "kernel/ipc",
     "kernel/memory",
     "spec/authority",

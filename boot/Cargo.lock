@@ -11,8 +11,16 @@ name = "auxos-boot-kernel"
 version = "0.1.0"
 dependencies = [
  "auxos-boot-handoff",
+ "auxos-kernel-caps",
  "auxos-kernel-ipc",
  "auxos-kernel-memory",
+]
+
+[[package]]
+name = "auxos-kernel-caps"
+version = "0.1.0"
+dependencies = [
+ "auxos-kernel-ipc",
 ]
 
 [[package]]

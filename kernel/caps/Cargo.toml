@@ -1,0 +1,15 @@
+[package]
+name = "auxos-kernel-caps"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0 OR MIT"
+publish = false
+
+[dependencies]
+auxos-kernel-ipc = { path = "../ipc" }
+
+[dev-dependencies]
+auxos-authority-spec = { path = "../../spec/authority", default-features = false, features = ["std"] }
+
+[lints]
+workspace = true

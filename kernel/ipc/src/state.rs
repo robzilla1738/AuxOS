@@ -4,7 +4,7 @@ use core::fmt;
 
 use crate::types::{
     Bounds, Epoch, GrantId, Handle, MessageId, ModelError, ObjectId, ObjectKind, RevocationId,
-    Rights, SlotIndex, TaskId, TransferMode,
+    RevocationProgress, Rights, SlotIndex, TaskId, TransferMode,
 };
 
 /// Hard upper bounds of the zero-allocation kernel tables.
@@ -436,6 +436,74 @@ impl KernelAuthority {
 
     pub const fn revocation_count(&self) -> usize {
         self.revocation_count
+    }
+
+    /// Count slots currently permanently retired across all tasks.
+    pub fn retired_slot_count(&self) -> u64 {
+        let mut count = 0u64;
+        let mut task_index = 0usize;
+        while task_index < self.task_count {
+            let mut slot_index = 0usize;
+            while slot_index < usize::from(self.bounds.max_slots_per_task) {
+                if matches!(
+                    self.tasks[task_index].slots[slot_index].state,
+                    SlotState::Retired
+                ) {
+                    count += 1;
+                }
+                slot_index += 1;
+            }
+            task_index += 1;
+        }
+        count
+    }
+
+    /// Whether a live handle's slot currently references a revoked grant branch.
+    pub fn handle_grant_revoked(&self, task_id: TaskId, handle: Handle) -> bool {
+        let Ok(task) = self.task(task_id) else {
+            return false;
+        };
+        let index = usize::from(handle.slot.0);
+        if index >= usize::from(self.bounds.max_slots_per_task) {
+            return false;
+        }
+        match task.slots[index].state {
+            SlotState::Occupied { generation, grant }
+            | SlotState::PendingMove {
+                generation, grant, ..
+            } => generation == handle.generation.0 && self.is_grant_revoked(grant),
+            _ => false,
+        }
+    }
+
+    /// Observe a revocation receipt and its deferred reclamation progress.
+    pub fn revocation_progress(&self, id: RevocationId) -> Option<RevocationProgress> {
+        let index = id.0 as usize;
+        if index >= self.revocation_count {
+            return None;
+        }
+        let receipt = self.revocations[index];
+        Some(RevocationProgress {
+            id: receipt.id,
+            root_grant: receipt.root_grant,
+            revoked_at: receipt.revoked_at,
+            reclaimed_at: receipt.reclaimed_at,
+            reclaimed_slots: receipt.reclaimed_slots,
+            purged_messages: receipt.purged_messages,
+        })
+    }
+
+    /// Count revocation receipts awaiting deferred reclamation.
+    pub fn pending_revocation_count(&self) -> usize {
+        let mut count = 0usize;
+        let mut index = 0usize;
+        while index < self.revocation_count {
+            if self.revocations[index].reclaimed_at.is_none() {
+                count += 1;
+            }
+            index += 1;
+        }
+        count
     }
 
     pub(crate) fn task(&self, id: TaskId) -> Result<&Task, ModelError> {

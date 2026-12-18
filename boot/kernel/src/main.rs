@@ -4,6 +4,7 @@
 #![no_main]
 
 mod arch;
+mod caps;
 mod ipc;
 mod layout;
 mod memory;
