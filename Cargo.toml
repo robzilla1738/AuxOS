@@ -15,6 +15,7 @@ members = [
     "services/supervisor",
     "spec/authority",
     "spec/tasks",
+    "toolchain/host",
     "ui/compositor",
     "ui/platform",
     "ui/shell",

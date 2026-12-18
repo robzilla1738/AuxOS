@@ -45,6 +45,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "auxos-host"
+version = "0.1.0"
+
+[[package]]
 name = "auxos-identity-service"
 version = "0.1.0"
 dependencies = [

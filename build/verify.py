@@ -43,6 +43,7 @@ BASE_BUILD_INPUTS = (
     "spec/authority",
     "spec/tasks",
     "runtime/components",
+    "toolchain/host",
     "ui/compositor",
     "ui/platform",
     "ui/shell",
@@ -76,6 +77,7 @@ TASK_INPUTS = {
     "SHELL": BASE_BUILD_INPUTS + ("ui/shell",),
     "CORPUS": BASE_BUILD_INPUTS + ("verify/outcomes",),
     "WASM": BASE_BUILD_INPUTS + ("runtime/components",),
+    "HOST": BASE_BUILD_INPUTS + ("toolchain/host",),
 }
 
 
@@ -640,6 +642,7 @@ ROOT_WORKSPACE_MEMBER_DIRS = (
     "services/supervisor",
     "spec/authority",
     "spec/tasks",
+    "toolchain/host",
     "ui/compositor",
     "ui/platform",
     "ui/shell",
@@ -4005,6 +4008,120 @@ def execute_verify_wasm(
     return report
 
 
+def execute_verify_host(
+    pins: dict,
+    pin_report: dict,
+    repo_root: Path,
+    out_dir: Path,
+    invoked_command: list[str],
+) -> dict:
+    host_dir = repo_root / "toolchain" / "host"
+    host_manifest = host_dir / "Cargo.toml"
+    host_lib = host_dir / "src" / "lib.rs"
+    host_test = host_dir / "tests" / "host_contract.rs"
+    fixture = host_dir / "fixtures" / "build_fixture.rs"
+    gaps = host_dir / "PLATFORM_GAPS.md"
+    root_manifest = repo_root / "Cargo.toml"
+    for path in (host_manifest, host_lib, host_test, fixture, gaps):
+        require_task_path(path, "HOST")
+    gaps_text = gaps.read_text(encoding="utf-8")
+    if "| Area |" not in gaps_text or "native" not in gaps_text.lower():
+        raise VerificationError("HOST PLATFORM_GAPS.md missing required gap table/native caveat")
+
+    source_state = git_source_state(repo_root, TASK_INPUTS["HOST"])
+    logs_dir = out_dir / "logs"
+    env = task_env(pins)
+    stable = pins["rust_host"]["toolchain"]
+    marker = "HOST_DRILL status=pass"
+
+    with tempfile.TemporaryDirectory(prefix="auxos-host-verify-") as tmp:
+        tmp_root = Path(tmp)
+        target_dir = tmp_root / "target"
+        clippy_dir = tmp_root / "clippy"
+        fmt_host = run_checked(
+            [
+                "cargo",
+                f"+{stable}",
+                "fmt",
+                "--manifest-path",
+                str(root_manifest),
+                "-p",
+                "auxos-host",
+                "--",
+                "--check",
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "host-fmt.log",
+            label="HOST cargo fmt",
+        )
+        clippy_host = run_checked(
+            [
+                "cargo",
+                f"+{stable}",
+                "clippy",
+                "--manifest-path",
+                str(root_manifest),
+                "-p",
+                "auxos-host",
+                "--all-targets",
+                "--offline",
+                "--locked",
+                "--target-dir",
+                str(clippy_dir),
+                "--",
+                "-D",
+                "warnings",
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "host-clippy.log",
+            label="HOST cargo clippy",
+        )
+        test_host = run_checked(
+            [
+                "cargo",
+                f"+{stable}",
+                "test",
+                "--manifest-path",
+                str(root_manifest),
+                "-p",
+                "auxos-host",
+                "--offline",
+                "--locked",
+                "--target-dir",
+                str(target_dir),
+                "--",
+                "--nocapture",
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "host-test.log",
+            label="HOST cargo test",
+        )
+        log_text = (logs_dir / "host-test.log").read_text(encoding="utf-8")
+        if marker not in log_text:
+            raise VerificationError("HOST drill summary marker missing from test log")
+
+    report = task_report_header("HOST", source_state, invoked_command, pin_report)
+    report["artifacts"] = {
+        "drill_marker": marker,
+        "test_log": "logs/host-test.log",
+        "test_log_sha256": sha256_file(logs_dir / "host-test.log"),
+        "platform_gaps": "PLATFORM_GAPS.md",
+        "platform_gaps_sha256": sha256_file(gaps),
+        "fixture_source_sha256": sha256_file(fixture),
+        "runtime_scope": "host-side process/pipes/threads/files/pages/build-isolation surface; native AuxOS std port gaps reported",
+    }
+    report["steps"] = [
+        step_record("host_fmt", fmt_host),
+        step_record("host_clippy", clippy_host),
+        step_record("host_test", test_host),
+    ]
+    write_json(out_dir / "report.json", report)
+    return report
+
+
 TASK_EXECUTORS = {
     "BASE": execute_verify_base,
     "BOARD": execute_verify_board,
@@ -4022,6 +4139,7 @@ TASK_EXECUTORS = {
     "SHELL": execute_verify_shell,
     "CORPUS": execute_verify_corpus,
     "WASM": execute_verify_wasm,
+    "HOST": execute_verify_host,
     "BLOCK": execute_verify_block,
     "SERV": execute_verify_serv,
     "KEYS": execute_verify_keys,
@@ -4044,6 +4162,7 @@ R0_TASK_ORDER = (
     "SHELL",
     "CORPUS",
     "WASM",
+    "HOST",
     "KEYS",
     "STORE",
     "MEM",
@@ -4120,6 +4239,7 @@ def build_parser() -> argparse.ArgumentParser:
         ("verify-shell", "Run the pin-gated SHELL desktop workflow verification suite", "SHELL"),
         ("verify-corpus", "Run the pin-gated CORPUS frozen outcome benchmark verification suite", "CORPUS"),
         ("verify-wasm", "Run the pin-gated WASM component host and WIT bindings verification suite", "WASM"),
+        ("verify-host", "Run the pin-gated HOST runtime surface and build isolation verification suite", "HOST"),
         ("verify-block", "Run the pin-gated BLOCK verification suite and write isolated report", "BLOCK"),
         ("verify-serv", "Run the pin-gated SERV verification suite and write isolated report", "SERV"),
         ("verify-keys", "Run the pin-gated KEYS verification suite and write isolated report", "KEYS"),
@@ -4170,6 +4290,7 @@ VERIFY_SUBCOMMAND_TO_TASK = {
     "verify-shell": "SHELL",
     "verify-corpus": "CORPUS",
     "verify-wasm": "WASM",
+    "verify-host": "HOST",
     "verify-block": "BLOCK",
     "verify-serv": "SERV",
     "verify-keys": "KEYS",
