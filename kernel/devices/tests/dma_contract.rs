@@ -2033,3 +2033,183 @@ fn dma_simulated_drill() {
     assert!(marker.contains("cleanup_leaks=0"));
     println!("{marker}");
 }
+
+#[test]
+fn interrupt_requester_id_isolates_group_siblings() {
+    let mut manager = manager();
+    let alice = register(&mut manager, 1, ClientTrust::Untrusted);
+    let multi0 = device_id(&manager, sim::MULTIFUNCTION_ENDPOINT_0);
+    let multi1 = device_id(&manager, sim::MULTIFUNCTION_ENDPOINT_1);
+    let assignment = manager
+        .assign_group(sim::GROUP_MULTIFUNCTION_ISOLATED, alice)
+        .expect("assign group");
+    assert_eq!(
+        manager.device_info(multi1).expect("multi1").status,
+        DeviceStatus::Assigned
+    );
+
+    let route = manager
+        .route_interrupt(&assignment, multi0, 0, VectorId(0x41))
+        .expect("route primary function");
+    assert_eq!(
+        manager
+            .simulate_interrupt(sim::MULTIFUNCTION_ENDPOINT_1, 0)
+            .expect_err("sibling requester must not share route"),
+        DeviceError::InterruptUnrouted
+    );
+    assert_eq!(manager.stats().interrupts_dropped, 1);
+    assert_eq!(manager.pending_interrupt_count(), 0);
+
+    let delivery = manager
+        .simulate_interrupt(sim::MULTIFUNCTION_ENDPOINT_0, 0)
+        .expect("own requester delivery");
+    assert_eq!(delivery.device(), multi0);
+    assert_eq!(delivery.source(), 0);
+    assert_eq!(delivery.vector(), VectorId(0x41));
+    assert_eq!(manager.pending_interrupt_count(), 1);
+    let ack = manager
+        .ack_interrupt(&assignment, delivery)
+        .expect("ack own delivery");
+    assert_eq!(ack.device, multi0);
+    assert_eq!(ack.vector, VectorId(0x41));
+
+    manager
+        .unroute_interrupt(&assignment, route)
+        .expect("unroute");
+    let cleanup = manager
+        .release_assignment(&assignment)
+        .expect("release assignment");
+    assert_eq!(cleanup.assignments_released, 1);
+    assert_eq!(cleanup.devices_released, 2);
+    assert_eq!(cleanup.routes_disabled, 0);
+    let audit = assert_clean(&manager);
+    assert_eq!(audit.devices_bound, 7);
+}
+
+#[test]
+fn group_reset_requires_all_members_support_confirmed_clean() {
+    let bdf0 = PciBdf::new(0, 5, 0);
+    let bdf1 = PciBdf::new(0, 5, 1);
+    let mut fabric = SimulatedPciFabric::new();
+    let mut function0 = raw_function(bdf0);
+    function0.header_type = 0x80;
+    let mut function1 = raw_function(bdf1);
+    function1.header_type = 0x80;
+    fabric.insert(function0).expect("insert function 0");
+    fabric.insert(function1).expect("insert function 1");
+    let discovery = fabric.enumerate().expect("enumerate pair");
+    let profiles = [
+        DeviceFirmwareProfile {
+            bdf: bdf0,
+            iommu_group: GroupId(7),
+            dma_remapping: true,
+            interrupt_remapping: true,
+            peer_isolated: true,
+            reset_supported: true,
+            interrupt_sources: 2,
+        },
+        DeviceFirmwareProfile {
+            bdf: bdf1,
+            iommu_group: GroupId(7),
+            dma_remapping: true,
+            interrupt_remapping: true,
+            peer_isolated: true,
+            reset_supported: false,
+            interrupt_sources: 2,
+        },
+    ];
+    let mut manager = DeviceManager::bind(&discovery, &profiles).expect("bind pair");
+    let alice = register(&mut manager, 1, ClientTrust::Untrusted);
+    let device0 = device_id(&manager, bdf0);
+    let device1 = device_id(&manager, bdf1);
+    let group = GroupId(7);
+    let assignment = manager.assign_group(group, alice).expect("assign pair");
+
+    let buffer = manager
+        .allocate_buffer(&assignment, device0, 1)
+        .expect("allocate buffer");
+    let mapping = manager
+        .map_buffer(
+            &assignment,
+            device0,
+            buffer,
+            0x80_0000,
+            DmaPerms::READ_WRITE,
+        )
+        .expect("map buffer");
+    let route = manager
+        .route_interrupt(&assignment, device1, 0, VectorId(0x77))
+        .expect("route peer");
+    let delivery = manager
+        .simulate_interrupt(bdf1, 0)
+        .expect("pending peer delivery");
+
+    let ticket = manager
+        .begin_reset(device1, ResetCause::Fault)
+        .expect("begin group reset");
+    assert_eq!(ticket.group(), group);
+    let cleanup = ticket.cleanup();
+    assert_eq!(cleanup.assignments_released, 1);
+    assert_eq!(cleanup.devices_released, 2);
+    assert_eq!(cleanup.buffers_freed, 1);
+    assert_eq!(cleanup.mappings_removed, 1);
+    assert_eq!(cleanup.routes_disabled, 1);
+    assert_eq!(cleanup.interrupts_invalidated, 1);
+    assert_eq!(cleanup.domains_released, 1);
+    assert_eq!(
+        manager
+            .allocate_buffer(&assignment, device0, 1)
+            .expect_err("assignment torn down"),
+        DeviceError::ResetInProgress
+    );
+    assert_eq!(
+        manager
+            .ack_interrupt(&assignment, delivery)
+            .expect_err("delivery invalidated"),
+        DeviceError::StaleInterrupt
+    );
+    assert_eq!(
+        manager
+            .unroute_interrupt(&assignment, route)
+            .expect_err("route invalidated"),
+        DeviceError::StaleInterruptRoute
+    );
+    assert_eq!(
+        manager
+            .unmap_buffer(&assignment, mapping)
+            .expect_err("mapping invalidated"),
+        DeviceError::StaleMapping
+    );
+
+    assert_eq!(
+        manager
+            .complete_reset(ticket, ResetOutcome::ConfirmedClean)
+            .expect_err("one member lacks reset support"),
+        DeviceError::ResetUnsupported
+    );
+    assert_eq!(
+        manager.device_info(device0).expect("device 0").status,
+        DeviceStatus::Quarantined
+    );
+    assert_eq!(
+        manager.device_info(device1).expect("device 1").status,
+        DeviceStatus::Quarantined
+    );
+    assert_eq!(
+        manager.complete_reset(ticket, ResetOutcome::ConfirmedClean),
+        Err(DeviceError::StaleResetTicket)
+    );
+    assert_eq!(
+        manager.assign_group(group, alice),
+        Err(DeviceError::DeviceQuarantined)
+    );
+    assert_eq!(manager.stats().resets_started, 1);
+    assert_eq!(manager.stats().resets_quarantined, 1);
+    assert_eq!(manager.stats().resets_completed_clean, 0);
+    assert_eq!(manager.stats().devices_quarantined, 2);
+    let audit = manager.audit().expect("audit quarantined pair");
+    assert_eq!(audit.devices_quarantined, 2);
+    assert_eq!(audit.active_buffers, 0);
+    assert_eq!(audit.allocated_frames, 0);
+    assert!(audit.is_leak_free());
+}

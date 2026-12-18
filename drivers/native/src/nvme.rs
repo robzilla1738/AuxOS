@@ -343,48 +343,73 @@ impl SimulatedNvme {
         let mut requests_completed = self.requests_completed;
         let mut writes_committed = self.writes_committed;
         let mut flushes_completed = self.flushes_completed;
+        let queue = &mut self.queue;
         let backing = &mut self.backing;
-        for entry in &mut self.queue {
-            if !entry.used || entry.state != NvmeEntryState::Pending {
-                continue;
-            }
-            let completes_first = entry.complete_tick <= entry.deadline_tick;
-            if completes_first {
-                if entry.complete_tick > now {
+        loop {
+            let mut next: Option<(usize, NvmeEntry)> = None;
+            for (index, entry) in queue.iter().enumerate() {
+                if !entry.used
+                    || entry.state != NvmeEntryState::Pending
+                    || entry.complete_tick > entry.deadline_tick
+                    || entry.complete_tick > now
+                {
                     continue;
                 }
-                let bytes = usize::from(entry.sector_count) * SECTOR_SIZE;
-                let offset = usize::try_from(entry.lba)
-                    .ok()
-                    .and_then(|lba| lba.checked_mul(SECTOR_SIZE));
-                if let Some(start) = offset
-                    && let Some(end) = start.checked_add(bytes)
-                {
-                    match entry.opcode {
-                        NvmeOpcode::Read => {
-                            if let (Some(source), Some(destination)) =
-                                (backing.get(start..end), entry.buffer.get_mut(..bytes))
-                            {
-                                destination.copy_from_slice(source);
-                            }
-                        }
-                        NvmeOpcode::Write => {
-                            if let (Some(destination), Some(source)) =
-                                (backing.get_mut(start..end), entry.buffer.get(..bytes))
-                            {
-                                destination.copy_from_slice(source);
-                                writes_committed = writes_committed.saturating_add(1);
-                            }
-                        }
-                        NvmeOpcode::Flush => {
-                            flushes_completed = flushes_completed.saturating_add(1);
+                let replace = match next {
+                    None => true,
+                    Some((_, best)) => {
+                        (entry.complete_tick, entry.request_id)
+                            < (best.complete_tick, best.request_id)
+                    }
+                };
+                if replace {
+                    next = Some((index, *entry));
+                }
+            }
+            let Some((index, mut entry)) = next else {
+                break;
+            };
+            let bytes = usize::from(entry.sector_count) * SECTOR_SIZE;
+            let offset = usize::try_from(entry.lba)
+                .ok()
+                .and_then(|lba| lba.checked_mul(SECTOR_SIZE));
+            if let Some(start) = offset
+                && let Some(end) = start.checked_add(bytes)
+            {
+                match entry.opcode {
+                    NvmeOpcode::Read => {
+                        if let (Some(source), Some(destination)) =
+                            (backing.get(start..end), entry.buffer.get_mut(..bytes))
+                        {
+                            destination.copy_from_slice(source);
                         }
                     }
+                    NvmeOpcode::Write => {
+                        if let (Some(destination), Some(source)) =
+                            (backing.get_mut(start..end), entry.buffer.get(..bytes))
+                        {
+                            destination.copy_from_slice(source);
+                            writes_committed = writes_committed.saturating_add(1);
+                        }
+                    }
+                    NvmeOpcode::Flush => {
+                        flushes_completed = flushes_completed.saturating_add(1);
+                    }
                 }
-                entry.state = NvmeEntryState::Completed;
-                requests_completed = requests_completed.saturating_add(1);
-                completed = completed.saturating_add(1);
-            } else if entry.deadline_tick <= now {
+            }
+            entry.state = NvmeEntryState::Completed;
+            if let Some(slot) = queue.get_mut(index) {
+                *slot = entry;
+            }
+            requests_completed = requests_completed.saturating_add(1);
+            completed = completed.saturating_add(1);
+        }
+        for entry in queue.iter() {
+            if entry.used
+                && entry.state == NvmeEntryState::Pending
+                && entry.complete_tick > entry.deadline_tick
+                && entry.deadline_tick <= now
+            {
                 timed_out = timed_out.saturating_add(1);
             }
         }

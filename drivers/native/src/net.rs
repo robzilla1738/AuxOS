@@ -298,24 +298,43 @@ impl SimulatedWiredNet {
     pub(crate) fn advance(&mut self, now: u64) -> DeviceTick {
         let mut completed = 0u32;
         let mut timed_out = 0u32;
-        for slot in &mut self.tx {
-            let (completes, timed) = match slot.as_ref() {
-                Some(entry) => (
-                    entry.complete_tick <= entry.deadline_tick && entry.complete_tick <= now,
-                    entry.complete_tick > entry.deadline_tick && entry.deadline_tick <= now,
-                ),
-                None => (false, false),
-            };
-            if completes {
-                if let Some(entry) = slot.take() {
-                    let bytes = entry.frame.as_bytes();
-                    self.last_tx_id = Some(entry.id);
-                    self.last_tx_digest = Some(digest_bytes(bytes));
-                    self.last_tx_len = Some(bytes.len());
-                    self.frames_transmitted = self.frames_transmitted.saturating_add(1);
-                    completed = completed.saturating_add(1);
+        loop {
+            let mut next: Option<(usize, NetTxEntry)> = None;
+            for (index, slot) in self.tx.iter().enumerate() {
+                let Some(entry) = slot.as_ref() else {
+                    continue;
+                };
+                if entry.complete_tick > entry.deadline_tick || entry.complete_tick > now {
+                    continue;
                 }
-            } else if timed {
+                let replace = match next {
+                    None => true,
+                    Some((_, best)) => {
+                        (entry.complete_tick, entry.id) < (best.complete_tick, best.id)
+                    }
+                };
+                if replace {
+                    next = Some((index, *entry));
+                }
+            }
+            let Some((index, entry)) = next else {
+                break;
+            };
+            if let Some(slot) = self.tx.get_mut(index) {
+                *slot = None;
+            }
+            let bytes = entry.frame.as_bytes();
+            self.last_tx_id = Some(entry.id);
+            self.last_tx_digest = Some(digest_bytes(bytes));
+            self.last_tx_len = Some(bytes.len());
+            self.frames_transmitted = self.frames_transmitted.saturating_add(1);
+            completed = completed.saturating_add(1);
+        }
+        for slot in &self.tx {
+            if let Some(entry) = slot.as_ref()
+                && entry.complete_tick > entry.deadline_tick
+                && entry.deadline_tick <= now
+            {
                 timed_out = timed_out.saturating_add(1);
             }
         }

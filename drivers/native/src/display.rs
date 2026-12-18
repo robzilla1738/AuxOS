@@ -310,39 +310,60 @@ impl SimulatedDisplay {
     pub(crate) fn advance(&mut self, now: u64) -> DeviceTick {
         let mut completed = 0u32;
         let mut timed_out = 0u32;
-        for slot in &mut self.pending {
-            let Some(pending) = *slot else {
-                continue;
-            };
-            let completes =
-                pending.complete_tick <= pending.deadline_tick && pending.complete_tick <= now;
-            let timed =
-                pending.complete_tick > pending.deadline_tick && pending.deadline_tick <= now;
-            if completes {
-                *slot = None;
-                if let Some(buffer_index) = self.buffers.iter().position(
-                    |candidate| matches!(candidate, Some(buffer) if buffer.id == pending.buffer_id),
-                ) && let Some(Some(buffer)) = self.buffers.get_mut(buffer_index)
-                {
-                    buffer.device_owned = false;
-                }
-                if let Some(record_slot) = self.history.get_mut(self.history_next) {
-                    *record_slot = Some(FenceRecord {
-                        fence_id: pending.fence_id,
-                        at_tick: pending.complete_tick,
-                    });
-                }
-                self.history_next = if self.history_next + 1 >= DISPLAY_FENCE_HISTORY {
-                    0
-                } else {
-                    self.history_next + 1
+        loop {
+            let mut next: Option<(usize, DisplayPending)> = None;
+            for (index, slot) in self.pending.iter().enumerate() {
+                let Some(pending) = *slot else {
+                    continue;
                 };
-                self.frames_presented = self.frames_presented.saturating_add(1);
-                self.last_fence_id = Some(pending.fence_id);
-                self.last_frame_digest = Some(pending.digest);
-                self.last_frame_tick = Some(pending.complete_tick);
-                completed = completed.saturating_add(1);
-            } else if timed {
+                if pending.complete_tick > pending.deadline_tick || pending.complete_tick > now {
+                    continue;
+                }
+                let replace = match next {
+                    None => true,
+                    Some((_, best)) => {
+                        (pending.complete_tick, pending.fence_id)
+                            < (best.complete_tick, best.fence_id)
+                    }
+                };
+                if replace {
+                    next = Some((index, pending));
+                }
+            }
+            let Some((pending_index, pending)) = next else {
+                break;
+            };
+            if let Some(slot) = self.pending.get_mut(pending_index) {
+                *slot = None;
+            }
+            if let Some(buffer_index) = self.buffers.iter().position(
+                |candidate| matches!(candidate, Some(buffer) if buffer.id == pending.buffer_id),
+            ) && let Some(Some(buffer)) = self.buffers.get_mut(buffer_index)
+            {
+                buffer.device_owned = false;
+            }
+            if let Some(record_slot) = self.history.get_mut(self.history_next) {
+                *record_slot = Some(FenceRecord {
+                    fence_id: pending.fence_id,
+                    at_tick: pending.complete_tick,
+                });
+            }
+            self.history_next = if self.history_next + 1 >= DISPLAY_FENCE_HISTORY {
+                0
+            } else {
+                self.history_next + 1
+            };
+            self.frames_presented = self.frames_presented.saturating_add(1);
+            self.last_fence_id = Some(pending.fence_id);
+            self.last_frame_digest = Some(pending.digest);
+            self.last_frame_tick = Some(pending.complete_tick);
+            completed = completed.saturating_add(1);
+        }
+        for slot in &self.pending {
+            if let Some(pending) = slot.as_ref()
+                && pending.complete_tick > pending.deadline_tick
+                && pending.deadline_tick <= now
+            {
                 timed_out = timed_out.saturating_add(1);
             }
         }

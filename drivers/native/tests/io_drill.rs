@@ -1121,3 +1121,123 @@ fn io_drill_contract() {
         QUALIFICATION_STATUS, TASK_ID, PHYSICAL_BLOCKER_REASON
     );
 }
+
+#[test]
+fn display_completions_record_latest_by_tick() {
+    let mut sup = supervisor(3, 100, 5);
+    let display = sup.handle(DriverKind::Display).expect("display handle");
+    let buffer_a = sup.display_allocate_buffer(display).expect("buffer a");
+    let buffer_b = sup.display_allocate_buffer(display).expect("buffer b");
+    let buffer_c = sup.display_allocate_buffer(display).expect("buffer c");
+    let pattern_a = [0x11u8; DISPLAY_FRAME_BYTES];
+    let pattern_b = [0x22u8; DISPLAY_FRAME_BYTES];
+    let pattern_c = [0x33u8; DISPLAY_FRAME_BYTES];
+    assert_eq!(
+        sup.display_write_buffer(display, buffer_a, 0, &pattern_a),
+        Ok(())
+    );
+    assert_eq!(
+        sup.display_write_buffer(display, buffer_b, 0, &pattern_b),
+        Ok(())
+    );
+    assert_eq!(
+        sup.display_write_buffer(display, buffer_c, 0, &pattern_c),
+        Ok(())
+    );
+
+    let fence_a = sup
+        .display_present(display, buffer_a, 100)
+        .expect("present a");
+    assert_eq!(sup.sim_display_set_scanout_latency(display, 3), Ok(()));
+    let fence_b = sup
+        .display_present(display, buffer_b, 100)
+        .expect("present b");
+    let first = sup.advance_ticks(1).expect("complete a");
+    assert_eq!(first.completed_operations, 1);
+    assert_eq!(
+        sup.display_fence_status(display, fence_a),
+        Ok(auxos_native_drivers::DisplayFenceStatus::Signaled { at_tick: 1 })
+    );
+
+    assert_eq!(sup.sim_display_set_scanout_latency(display, 5), Ok(()));
+    let fence_c = sup
+        .display_present(display, buffer_c, 100)
+        .expect("present c");
+    let second = sup.advance_ticks(8).expect("complete b and c");
+    assert_eq!(second.completed_operations, 2);
+    assert_eq!(
+        sup.display_fence_status(display, fence_b),
+        Ok(auxos_native_drivers::DisplayFenceStatus::Signaled { at_tick: 4 })
+    );
+    assert_eq!(
+        sup.display_fence_status(display, fence_c),
+        Ok(auxos_native_drivers::DisplayFenceStatus::Signaled { at_tick: 9 })
+    );
+    let status = sup.display_status(display).expect("display status");
+    assert_eq!(status.pending_scanouts, 0);
+    assert_eq!(status.frames_presented, 3);
+    assert_eq!(status.last_fence_id, Some(fence_c));
+    assert_eq!(status.last_frame_tick, Some(9));
+    assert_eq!(status.last_frame_digest, Some(digest_bytes(&pattern_c)));
+}
+
+#[test]
+fn network_tx_completions_record_latest_by_tick() {
+    let mut sup = supervisor(3, 100, 5);
+    let net = sup.handle(DriverKind::WiredNet).expect("net handle");
+    let id_a = sup.net_transmit(net, b"aaaa", 100).expect("tx a");
+    assert_eq!(sup.sim_net_set_tx_latency(net, 3), Ok(()));
+    let id_b = sup.net_transmit(net, b"bbbb", 100).expect("tx b");
+    let first = sup.advance_ticks(1).expect("complete a");
+    assert_eq!(first.completed_operations, 1);
+    assert_eq!(
+        sup.net_status(net).expect("net status").last_tx_id,
+        Some(id_a)
+    );
+
+    assert_eq!(sup.sim_net_set_tx_latency(net, 5), Ok(()));
+    let id_c = sup.net_transmit(net, b"cccc", 100).expect("tx c");
+    let second = sup.advance_ticks(5).expect("complete b and c");
+    assert_eq!(second.completed_operations, 2);
+    let status = sup.net_status(net).expect("net status");
+    assert_eq!(status.tx_queued, 0);
+    assert_eq!(status.frames_transmitted, 3);
+    assert_eq!(status.last_tx_id, Some(id_c));
+    assert_eq!(status.last_tx_len, Some(4));
+    assert_eq!(status.last_tx_digest, Some(digest_bytes(b"cccc")));
+    let _ = (id_a, id_b);
+}
+
+#[test]
+fn nvme_overlapping_writes_complete_in_tick_order() {
+    let mut sup = supervisor(3, 100, 5);
+    let nvme = sup.handle(DriverKind::Nvme).expect("nvme handle");
+    let first_payload = [0xAAu8; SECTOR_SIZE];
+    let second_payload = [0xBBu8; SECTOR_SIZE];
+    assert_eq!(sup.sim_nvme_set_latency(nvme, 10), Ok(()));
+    let first_id = sup
+        .nvme_submit_write(nvme, 0, &first_payload, 100)
+        .expect("first write");
+    assert_eq!(sup.sim_nvme_set_latency(nvme, 3), Ok(()));
+    let second_id = sup
+        .nvme_submit_write(nvme, 0, &second_payload, 100)
+        .expect("second write");
+    assert!(first_id < second_id);
+    let writes = sup.advance_ticks(10).expect("complete both writes");
+    assert_eq!(writes.completed_operations, 2);
+
+    assert_eq!(sup.sim_nvme_set_latency(nvme, 1), Ok(()));
+    let read_id = sup.nvme_submit_read(nvme, 0, 1, 100).expect("read back");
+    assert_eq!(
+        sup.advance_ticks(1)
+            .expect("complete read")
+            .completed_operations,
+        1
+    );
+    let mut read_back = [0u8; SECTOR_SIZE];
+    assert_eq!(
+        sup.nvme_poll(nvme, read_id, &mut read_back),
+        Ok(NvmePoll::Completed { bytes: SECTOR_SIZE })
+    );
+    assert_eq!(read_back, first_payload);
+}

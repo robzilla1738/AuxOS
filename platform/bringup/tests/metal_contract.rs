@@ -514,3 +514,152 @@ fn cli_emits_structured_reports_and_fails_on_bad_bundle() -> TestResult {
     assert!(bad_stdout.contains("METAL_ERROR code=manifest_digest_mismatch"));
     Ok(())
 }
+
+#[test]
+fn rejects_serial_failures_duplicates_and_mmap_digest_mismatch() -> TestResult {
+    let failure_bundle = fresh_bundle("serial-failure", "primary-x86_64")?;
+    let failure_path = failure_bundle.path.join("serial.log");
+    let failure_serial = fs::read_to_string(&failure_path)?;
+    fs::write(
+        &failure_path,
+        format!("{failure_serial}AUXOS_VM_FAIL reason=fixture_failure\n"),
+    )?;
+    rewrite_manifest_digests(&failure_bundle.path)?;
+    assert_honest_failure(
+        &verify_bundle(&failure_bundle.path),
+        "serial_failure_record",
+    )?;
+
+    let duplicate_bundle = fresh_bundle("serial-duplicate", "primary-x86_64")?;
+    let duplicate_path = duplicate_bundle.path.join("serial.log");
+    let duplicate_serial = fs::read_to_string(&duplicate_path)?;
+    fs::write(
+        &duplicate_path,
+        format!("{duplicate_serial}AUXOS_BOOT_READY status=ok\n"),
+    )?;
+    rewrite_manifest_digests(&duplicate_bundle.path)?;
+    assert_honest_failure(
+        &verify_bundle(&duplicate_bundle.path),
+        "serial_duplicate_record",
+    )?;
+
+    let mmap_bundle = fresh_bundle("mmap-digest", "primary-x86_64")?;
+    let mmap_path = mmap_bundle.path.join("serial.log");
+    let mmap_serial = fs::read_to_string(&mmap_path)?;
+    let mutated_mmap = replace_once(
+        &mmap_serial,
+        "mmap_sha256=7e4387927a8c82866ea152bcf024bcb2d59facd1aec633fc9a8fe3af61d29abe",
+        "mmap_sha256=8e4387927a8c82866ea152bcf024bcb2d59facd1aec633fc9a8fe3af61d29abe",
+    )?;
+    fs::write(&mmap_path, mutated_mmap)?;
+    rewrite_manifest_digests(&mmap_bundle.path)?;
+    assert_honest_failure(&verify_bundle(&mmap_bundle.path), "mmap_sha256_mismatch")?;
+    Ok(())
+}
+
+#[test]
+fn rejects_identity_schema_framebuffer_and_missing_evidence() -> TestResult {
+    let transport_bundle = fresh_bundle("transport", "primary-x86_64")?;
+    let transport_path = transport_bundle.path.join("firmware.txt");
+    let transport_fw = fs::read_to_string(&transport_path)?;
+    fs::write(
+        &transport_path,
+        set_key(&transport_fw, "serial_transport", "usb_dbc")?,
+    )?;
+    rewrite_manifest_digests(&transport_bundle.path)?;
+    assert_honest_failure(
+        &verify_bundle(&transport_bundle.path),
+        "unsupported_serial_transport",
+    )?;
+
+    let settings_bundle = fresh_bundle("settings", "primary-x86_64")?;
+    let settings_path = settings_bundle.path.join("firmware.txt");
+    let settings_fw = fs::read_to_string(&settings_path)?;
+    fs::write(
+        &settings_path,
+        set_key(&settings_fw, "serial_settings", "9600-8N1")?,
+    )?;
+    rewrite_manifest_digests(&settings_bundle.path)?;
+    assert_honest_failure(
+        &verify_bundle(&settings_bundle.path),
+        "invalid_serial_settings",
+    )?;
+
+    let vendor_bundle = fresh_bundle("firmware-vendor", "primary-x86_64")?;
+    let vendor_path = vendor_bundle.path.join("firmware.txt");
+    let vendor_fw = fs::read_to_string(&vendor_path)?;
+    fs::write(&vendor_path, set_key(&vendor_fw, "firmware_vendor", "TBD")?)?;
+    rewrite_manifest_digests(&vendor_bundle.path)?;
+    assert_honest_failure(&verify_bundle(&vendor_bundle.path), "placeholder_field")?;
+
+    let board_mismatch_bundle = fresh_bundle("board-mismatch", "primary-x86_64")?;
+    let board_mismatch_manifest_path = board_mismatch_bundle.path.join("manifest.txt");
+    let board_mismatch_manifest = fs::read_to_string(&board_mismatch_manifest_path)?;
+    fs::write(
+        &board_mismatch_manifest_path,
+        set_key(&board_mismatch_manifest, "board_id", "alternate-x86_64")?,
+    )?;
+    assert_honest_failure(
+        &verify_bundle(&board_mismatch_bundle.path),
+        "board_id_mismatch",
+    )?;
+
+    let framebuffer_bundle = fresh_bundle("framebuffer", "primary-x86_64")?;
+    let framebuffer_path = framebuffer_bundle.path.join("serial.log");
+    let framebuffer_serial = fs::read_to_string(&framebuffer_path)?;
+    fs::write(
+        &framebuffer_path,
+        replace_once(&framebuffer_serial, "fb_stride=1280", "fb_stride=1000")?,
+    )?;
+    rewrite_manifest_digests(&framebuffer_bundle.path)?;
+    assert_honest_failure(
+        &verify_bundle(&framebuffer_bundle.path),
+        "invalid_framebuffer",
+    )?;
+
+    let schema_bundle = fresh_bundle("schema", "primary-x86_64")?;
+    let schema_path = schema_bundle.path.join("manifest.txt");
+    let schema_manifest = fs::read_to_string(&schema_path)?;
+    fs::write(
+        &schema_path,
+        set_key(&schema_manifest, "schema_version", "2")?,
+    )?;
+    assert_honest_failure(&verify_bundle(&schema_bundle.path), "unsupported_schema")?;
+
+    let unknown_bundle = fresh_bundle("unknown-board", "primary-x86_64")?;
+    let unknown_path = unknown_bundle.path.join("manifest.txt");
+    let unknown_manifest = fs::read_to_string(&unknown_path)?;
+    fs::write(
+        &unknown_path,
+        set_key(&unknown_manifest, "board_id", "unknown-board")?,
+    )?;
+    assert_honest_failure(&verify_bundle(&unknown_bundle.path), "unsupported_board")?;
+
+    let missing_bundle = fresh_bundle("missing-file", "primary-x86_64")?;
+    fs::remove_file(missing_bundle.path.join("firmware_map.txt"))?;
+    assert_honest_failure(&verify_bundle(&missing_bundle.path), "missing_file")?;
+    Ok(())
+}
+
+#[test]
+fn failed_physical_declared_bundle_stays_blocked() -> TestResult {
+    let bundle = fresh_bundle("physical-failure", "primary-x86_64")?;
+    let manifest_path = bundle.path.join("manifest.txt");
+    let manifest = fs::read_to_string(&manifest_path)?;
+    fs::write(
+        &manifest_path,
+        set_key(&manifest, "bundle_kind", "physical")?,
+    )?;
+    let serial_path = bundle.path.join("serial.log");
+    let mut serial = fs::read(&serial_path)?;
+    serial[0] ^= 0x01;
+    fs::write(&serial_path, serial)?;
+    let report = verify_bundle(&bundle.path);
+    assert_honest_failure(&report, "manifest_digest_mismatch")?;
+    let text = report.render_text();
+    assert!(text.contains("bundle_kind=physical"));
+    assert!(text.contains("physical_qualification=blocked"));
+    assert!(!text.contains("physical_evidence=present"));
+    assert!(!text.contains("status=validated_physical_bundle"));
+    Ok(())
+}
