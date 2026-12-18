@@ -13,8 +13,8 @@ use auxos_accessibility::session::{AccessibilitySession, InputSource, Key as Acc
 use auxos_compositor::{Compositor, InputKind, InputResult, PROMPT_SURFACE_ID};
 use auxos_desktop_showcase::layout::control_center_rect;
 use auxos_desktop_showcase::{
-    DESIGN_HEIGHT, DESIGN_WIDTH, DesktopEvent, DesktopKey, DesktopState, PROTECTED_BAND, Theme,
-    WindowId, render_svg, showcase_svg,
+    Appearance, DESIGN_HEIGHT, DESIGN_WIDTH, DesktopEvent, DesktopKey, DesktopState,
+    PROTECTED_BAND, Theme, WindowId, preview_fixture, render_svg, showcase_svg, showcase_svg_for,
 };
 use auxos_generated_ui::{GeneratedUi, InputProvenance as UiProvenance, UiError};
 use auxos_graphics::{ProtectedSurface, RunePresenter, render_protected_reference};
@@ -22,6 +22,10 @@ use auxos_shell::WindowKind;
 use auxos_surface_platform::input::InputProvenance;
 use auxos_surface_platform::inspector::{
     PROTECTED_APPROVAL_RECT, PROTECTED_DETAIL_TEXT, PROTECTED_TITLE_TEXT,
+};
+use auxos_theme::{
+    ComponentRole, Elevation, HIGH_CONTRAST, MotionRole, Paint, PaletteToken, StyleState, TextRole,
+    Theme as InkTheme, contrast_ratio_x100 as theme_ratio_x100,
 };
 
 fn must_ok<T, E: core::fmt::Debug>(result: Result<T, E>) -> T {
@@ -79,6 +83,17 @@ fn fixture_path() -> std::path::PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("fixtures")
         .join("auxos_desktop.svg")
+}
+
+fn fixture_path_for(appearance: Appearance) -> std::path::PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join(preview_fixture(appearance))
+}
+
+fn ratio_x100(
+    foreground: auxos_desktop_showcase::Rgb,
+    background: auxos_desktop_showcase::Rgb,
+) -> u32 {
+    theme_ratio_x100(foreground.to_theme(), background.to_theme())
 }
 
 fn projection_without_status(state: &DesktopState) -> Vec<String> {
@@ -255,6 +270,353 @@ fn theme_tokens_meet_contrast_for_all_modes() {
     assert_ne!(normal.color.border_focus, high.color.border_focus);
     assert_eq!(high.color.bg_deep.hex(), "#000000");
     assert_eq!(high.color.text_primary.hex(), "#FFFFFF");
+    for appearance in Appearance::ALL {
+        let themed = Theme::for_appearance(appearance);
+        assert_eq!(themed.appearance, appearance);
+        assert!(
+            themed.meets_contrast(),
+            "appearance {} contrast",
+            appearance.name()
+        );
+        if appearance != Appearance::HighContrast {
+            assert_ne!(themed.color.surface_1, themed.color.bg_deep);
+        }
+    }
+    let light = Theme::for_appearance(Appearance::Light);
+    assert_eq!(light.mode, ContrastMode::Normal);
+    assert_eq!(light.color.bg_deep.hex(), "#EDF1F8");
+    let increased_light =
+        Theme::for_scene(ContrastMode::Increased, Appearance::Light, false, false);
+    assert_eq!(increased_light.mode, ContrastMode::Increased);
+    assert_eq!(increased_light.appearance, Appearance::Light);
+    assert!(increased_light.meets_contrast());
+}
+
+#[test]
+fn theme_resolves_ink_and_lumen_tokens_and_protected_style() {
+    use auxos_desktop_showcase::Rgb;
+
+    let dark = Theme::for_appearance(Appearance::Dark);
+    assert_eq!(dark.mode, ContrastMode::Normal);
+    assert_eq!(dark.appearance, Appearance::Dark);
+    assert_eq!(dark.palette(), auxos_theme::DARK);
+    let dark_token = |role: PaletteToken| Rgb::from_theme(role.color(&auxos_theme::DARK));
+    assert_eq!(
+        dark.color.text_primary,
+        dark_token(PaletteToken::TextPrimary)
+    );
+    assert_eq!(dark.color.surface_1, dark_token(PaletteToken::Surface));
+    assert_eq!(
+        dark.color.surface_2,
+        dark_token(PaletteToken::SurfaceRaised)
+    );
+    assert_eq!(dark.color.surface_3, dark_token(PaletteToken::SurfaceHover));
+    assert_eq!(
+        dark.color.sidebar_bg,
+        dark_token(PaletteToken::SurfaceSunken)
+    );
+    assert_eq!(
+        dark.color.editor_bg,
+        dark_token(PaletteToken::EditorBackground)
+    );
+    assert_eq!(
+        dark.color.terminal_bg,
+        dark_token(PaletteToken::TerminalBackground)
+    );
+    assert_eq!(dark.color.indigo, dark_token(PaletteToken::Accent));
+    assert_eq!(dark.color.teal, dark_token(PaletteToken::Teal));
+    assert_eq!(dark.color.amber, dark_token(PaletteToken::Highlight));
+    assert_eq!(dark.color.amber_bright, dark_token(PaletteToken::Warning));
+    assert_eq!(dark.color.amber_ink, dark_token(PaletteToken::OnHighlight));
+    assert_eq!(
+        dark.color.protected_border,
+        dark_token(PaletteToken::ProtectedBorder)
+    );
+
+    let light = Theme::for_appearance(Appearance::Light);
+    assert_eq!(light.palette(), auxos_theme::LIGHT);
+    assert_eq!(
+        light.color.bg_deep,
+        Rgb::from_theme(auxos_theme::LIGHT.canvas)
+    );
+    assert_eq!(
+        light.color.text_primary,
+        Rgb::from_theme(auxos_theme::LIGHT.text_primary)
+    );
+    assert_eq!(
+        light.color.border_focus,
+        Rgb::from_theme(auxos_theme::LIGHT.focus_ring)
+    );
+
+    let high = Theme::for_appearance(Appearance::HighContrast);
+    assert_eq!(high.mode, ContrastMode::High);
+    assert_eq!(high.appearance, Appearance::HighContrast);
+    assert_eq!(high.palette(), HIGH_CONTRAST);
+    assert_eq!(
+        high.color.surface_3,
+        Rgb::from_theme(HIGH_CONTRAST.surface_raised)
+    );
+    assert_eq!(
+        high.color.amber,
+        Rgb::from_theme(HIGH_CONTRAST.protected_border)
+    );
+    assert_eq!(high.focus_ring().width_px, 3);
+    assert_eq!(high.focus_ring().offset_px, 2);
+    assert_eq!(
+        high.elevation_shadow(Elevation::Overlay).color.a,
+        0,
+        "high contrast shadows are flat"
+    );
+    assert_eq!(dark.focus_ring().width_px, 2);
+    assert_eq!(dark.focus_ring().color, auxos_theme::DARK.focus_ring);
+
+    assert_eq!(dark.font.sans, auxos_theme::FontFamily::Sans.stack());
+    assert_eq!(dark.font.mono, auxos_theme::FontFamily::Mono.stack());
+    assert_eq!(
+        dark.font.display,
+        i32::from(TextRole::Heading.token().size_px)
+    );
+    assert_eq!(
+        dark.font.title,
+        i32::from(TextRole::BodyStrong.token().size_px)
+    );
+    assert_eq!(dark.font.body, i32::from(TextRole::Body.token().size_px));
+    assert_eq!(dark.font.small, i32::from(TextRole::Label.token().size_px));
+    assert_eq!(
+        dark.font.caption,
+        i32::from(TextRole::Caption.token().size_px)
+    );
+    assert_eq!(
+        dark.font.micro,
+        i32::from(TextRole::Overline.token().size_px)
+    );
+    assert_eq!(
+        dark.font.mono_size,
+        i32::from(TextRole::Code.token().size_px)
+    );
+    assert_eq!(dark.font.weight_regular, TextRole::Body.token().weight);
+    assert_eq!(dark.font.weight_medium, TextRole::Caption.token().weight);
+    assert_eq!(dark.font.weight_semibold, TextRole::Label.token().weight);
+    assert_eq!(dark.font.weight_bold, TextRole::Overline.token().weight);
+    assert_eq!(dark.space.md, i32::from(auxos_theme::Spacing::Md.px()));
+    assert_eq!(
+        dark.space.section,
+        i32::from(auxos_theme::Spacing::X3l.px())
+    );
+    assert_eq!(dark.radius.xl, i32::from(auxos_theme::Radius::Xl.px()));
+    assert_eq!(dark.radius.pill, i32::from(auxos_theme::Radius::FULL_PX));
+    assert_eq!(dark.tracking_tenths(TextRole::Overline), 9);
+
+    let ink = InkTheme::new(
+        Appearance::Dark,
+        auxos_theme::Direction::Ltr,
+        auxos_theme::Scale::default(),
+        false,
+    );
+    assert_eq!(
+        dark.elevation_shadow(Elevation::High),
+        ink.elevation_shadow(Elevation::High)
+    );
+    assert_eq!(dark.elevation_shadow(Elevation::High).offset_y, 12);
+    assert_eq!(light.elevation_shadow(Elevation::High).color.a, 41);
+
+    for appearance in Appearance::ALL {
+        let theme = Theme::for_appearance(appearance);
+        let palette = appearance.palette();
+        let style = theme.protected_style();
+        assert_eq!(style.background, Paint::Solid(palette.protected_background));
+        assert_eq!(style.foreground, palette.protected_foreground);
+        assert_eq!(style.border_color, palette.protected_border);
+        assert_eq!(style.border_width, 3);
+        assert_eq!(style.radius, 12);
+        assert_eq!(style.text_role, TextRole::Subheading);
+        assert_eq!(style.elevation, Elevation::Overlay);
+        assert_eq!(style.motion, theme.motion(MotionRole::OverlayOpen));
+        assert_eq!(
+            theme.resolve(ComponentRole::ProtectedPrompt, StyleState::Rest),
+            style
+        );
+    }
+    let increased = Theme::for_scene(ContrastMode::Increased, Appearance::Light, false, false);
+    assert_ne!(increased.palette(), auxos_theme::LIGHT);
+    let increased_style = increased.protected_style();
+    assert_eq!(
+        increased_style.background,
+        Paint::Solid(increased.palette().protected_background)
+    );
+    assert_eq!(
+        increased_style.foreground,
+        increased.palette().protected_foreground
+    );
+
+    let reduced = Theme::for_scene(ContrastMode::Normal, Appearance::Light, true, true);
+    for role in MotionRole::ALL {
+        let motion = reduced.motion(role);
+        assert_eq!(motion.duration_ms, 0);
+        assert_eq!(motion.spring_ms, 0);
+        assert!(!motion.animates);
+    }
+    let full = Theme::for_scene(ContrastMode::Normal, Appearance::Light, true, false);
+    assert!(full.motion(MotionRole::OverlayOpen).animates);
+    assert!(full.motion(MotionRole::Hover).duration_ms > 0);
+}
+
+#[test]
+fn expanded_theme_pairs_and_terminal_colors_meet_contrast() {
+    let configurations = [
+        (ContrastMode::Normal, Appearance::Dark),
+        (ContrastMode::Normal, Appearance::Light),
+        (ContrastMode::Increased, Appearance::Dark),
+        (ContrastMode::Increased, Appearance::Light),
+        (ContrastMode::High, Appearance::HighContrast),
+    ];
+    for (mode, appearance) in configurations {
+        let theme = Theme::for_scene(mode, appearance, false, false);
+        assert_eq!(theme.mode, mode);
+        assert_eq!(theme.appearance, appearance);
+        let minimum = mode.minimum_ratio_x100();
+        let c = theme.color;
+        let pairs = [
+            ("edited chip", c.amber_bright, c.amber_soft),
+            ("unread count", c.amber_bright, c.surface_1),
+            ("saved chip", c.teal, c.teal_soft),
+            ("on-device chip", c.teal, c.teal_soft),
+            ("muted on card", c.text_muted, c.surface_2),
+            ("secondary on editor", c.text_secondary, c.editor_bg),
+            ("editor foreground", c.editor_foreground, c.editor_bg),
+            ("syntax keyword", c.syntax_keyword, c.editor_bg),
+            ("syntax string", c.syntax_string, c.editor_bg),
+            ("muted on sidebar", c.text_muted, c.sidebar_bg),
+            ("protected overline", c.amber_bright, c.protected_background),
+            ("protected hint", c.text_muted, c.protected_background),
+            ("confirm action", c.amber_ink, c.amber),
+            ("primary button", c.on_accent, c.indigo),
+            ("secondary button", c.indigo_bright, c.surface_2),
+            ("muted on surface_3", c.text_muted, c.surface_3),
+        ];
+        for (label, foreground, background) in pairs {
+            let ratio = ratio_x100(foreground, background);
+            assert!(
+                ratio >= minimum,
+                "{} {label} ratio {ratio} below {minimum}",
+                appearance.name()
+            );
+        }
+        for accent in [c.teal, c.amber_bright, c.indigo_bright, c.rose, c.green] {
+            let readable = theme.readable_on_terminal(accent);
+            let ratio = ratio_x100(readable, c.terminal_bg);
+            assert!(
+                ratio >= minimum,
+                "{} terminal accent ratio {ratio} below {minimum}",
+                appearance.name()
+            );
+        }
+    }
+}
+
+#[test]
+fn appearance_variants_render_deterministically_and_match_fixtures() {
+    for appearance in Appearance::ALL {
+        let svg = must_ok(showcase_svg_for(appearance));
+        let state = must_ok(DesktopState::showcase_with_appearance(appearance));
+        let scene = state.scene();
+        assert_eq!(scene.appearance, appearance);
+        assert_eq!(scene.theme.appearance, appearance);
+        assert!(scene.theme.meets_contrast());
+        assert_eq!(render_svg(&scene), svg);
+        assert_eq!(svg.matches("<svg ").count(), 1);
+        assert_eq!(svg.matches("</svg>").count(), 1);
+        assert!(svg.contains("data-theme=\"ink-lumen\""));
+        assert!(svg.contains(&format!("data-appearance=\"{}\"", appearance.name())));
+        match appearance {
+            Appearance::Dark => {
+                assert!(svg.contains("data-contrast=\"Normal\""));
+                assert!(svg.contains("filter=\"url(#shadow-window)\""));
+                assert!(svg.contains("#070B14"));
+            }
+            Appearance::Light => {
+                assert!(svg.contains("data-contrast=\"Normal\""));
+                assert!(svg.contains("#EDF1F8"));
+                assert!(svg.contains("#2947D8"));
+                assert!(svg.contains("filter=\"url(#shadow-window)\""));
+            }
+            Appearance::HighContrast => {
+                assert!(svg.contains("data-contrast=\"High\""));
+                assert!(svg.contains("#FFE600"));
+                assert!(!svg.contains("filter=\"url(#shadow-"));
+                assert!(!svg.contains("<filter id=\"shadow-"));
+            }
+        }
+        let fixture = must_ok(fs::read_to_string(fixture_path_for(appearance)));
+        assert_eq!(fixture, svg, "fixture for {} is stale", appearance.name());
+    }
+    let dark = must_ok(showcase_svg());
+    assert_eq!(
+        dark,
+        must_ok(fs::read_to_string(fixture_path_for(Appearance::Dark)))
+    );
+}
+
+#[test]
+fn light_and_high_contrast_scene_variants_keep_layout_and_motion_semantics() {
+    let mut state = new_state();
+    state.set_appearance(Appearance::Light);
+    assert_eq!(state.appearance(), Appearance::Light);
+    let _ = press_hw(&mut state, DesktopKey::ToggleDirection);
+    let _ = press_hw(&mut state, DesktopKey::ToggleReducedMotion);
+    let scene = state.scene();
+    assert_eq!(scene.appearance, Appearance::Light);
+    assert_eq!(scene.theme.appearance, Appearance::Light);
+    assert_eq!(scene.contrast_mode, ContrastMode::Normal);
+    assert!(scene.rtl);
+    assert!(scene.reduced_motion);
+    assert_eq!(state.validate_protected_layout(), Ok(()));
+    let svg = render_svg(&scene);
+    assert!(svg.contains("data-appearance=\"light\""));
+    assert!(svg.contains("data-direction=\"rtl\""));
+    assert!(svg.contains("data-reduced-motion=\"true\""));
+    assert!(!svg.contains("auxos-pulse"));
+    for (id, ltr_rect) in WindowId::ALL.iter().map(|id| (*id, id.base_rect())) {
+        let window = must_some(scene.window(id));
+        assert_eq!(window.rect.x, DESIGN_WIDTH - ltr_rect.x - ltr_rect.width);
+    }
+
+    let mut high = new_state();
+    high.set_appearance(Appearance::HighContrast);
+    let scene = high.scene();
+    assert_eq!(scene.appearance, Appearance::HighContrast);
+    assert_eq!(scene.contrast_mode, ContrastMode::High);
+    assert_eq!(high.session().contrast_mode(), ContrastMode::High);
+    assert_eq!(scene.theme.focus_ring().width_px, 3);
+    high.set_appearance(Appearance::Dark);
+    assert_eq!(high.scene().contrast_mode, ContrastMode::Normal);
+    assert_eq!(high.scene().appearance, Appearance::Dark);
+
+    let mut cycle = new_state();
+    cycle.set_appearance(Appearance::Light);
+    assert_eq!(
+        press_hw(&mut cycle, DesktopKey::CycleContrast),
+        DesktopEvent::ContrastChanged(ContrastMode::Increased)
+    );
+    let scene = cycle.scene();
+    assert_eq!(scene.theme.appearance, Appearance::Light);
+    assert_eq!(scene.theme.mode, ContrastMode::Increased);
+    assert!(scene.theme.meets_contrast());
+    assert_eq!(
+        press_hw(&mut cycle, DesktopKey::CycleContrast),
+        DesktopEvent::ContrastChanged(ContrastMode::High)
+    );
+    let scene = cycle.scene();
+    assert_eq!(scene.theme.appearance, Appearance::HighContrast);
+    assert_eq!(scene.theme.mode, ContrastMode::High);
+    assert!(scene.theme.meets_contrast());
+    assert_eq!(
+        press_hw(&mut cycle, DesktopKey::CycleContrast),
+        DesktopEvent::ContrastChanged(ContrastMode::Normal)
+    );
+    let scene = cycle.scene();
+    assert_eq!(scene.theme.appearance, Appearance::Light);
+    assert_eq!(scene.theme.mode, ContrastMode::Normal);
 }
 
 #[test]
@@ -1281,11 +1643,47 @@ fn render_cli_check_and_write_modes_are_deterministic() {
     let expected = must_ok(fs::read(&fixture));
     let check = must_ok(Command::new(bin).arg("--check").output());
     assert!(check.status.success());
-    assert!(String::from_utf8_lossy(&check.stdout).contains("up to date"));
+    let check_stdout = String::from_utf8_lossy(&check.stdout);
+    assert!(check_stdout.contains("up to date"));
+    assert_eq!(check_stdout.matches("up to date").count(), 3);
 
     let stdout = must_ok(Command::new(bin).arg("--stdout").output());
     assert!(stdout.status.success());
     assert_eq!(stdout.stdout, expected);
+
+    for (appearance, flag) in [
+        (Appearance::Light, "light"),
+        (Appearance::HighContrast, "high-contrast"),
+    ] {
+        let expected = must_ok(fs::read(fixture_path_for(appearance)));
+        let variant_stdout = must_ok(
+            Command::new(bin)
+                .args(["--appearance", flag, "--stdout"])
+                .output(),
+        );
+        assert!(variant_stdout.status.success());
+        assert_eq!(variant_stdout.stdout, expected);
+        let variant_check = must_ok(
+            Command::new(bin)
+                .args(["--appearance", flag, "--check"])
+                .output(),
+        );
+        assert!(variant_check.status.success());
+        assert!(String::from_utf8_lossy(&variant_check.stdout).contains("up to date"));
+    }
+    let alias = must_ok(
+        Command::new(bin)
+            .args(["--appearance", "high_contrast", "--check"])
+            .output(),
+    );
+    assert!(alias.status.success());
+    let bad_appearance = must_ok(
+        Command::new(bin)
+            .args(["--appearance", "sepia", "--check"])
+            .output(),
+    );
+    assert!(!bad_appearance.status.success());
+    assert!(String::from_utf8_lossy(&bad_appearance.stderr).contains("unknown appearance"));
 
     let temp = std::env::temp_dir().join(format!(
         "auxos_desktop_preview_check_{}.svg",
@@ -1320,11 +1718,31 @@ fn render_cli_check_and_write_modes_are_deterministic() {
     );
     assert!(!stale.status.success());
     assert!(String::from_utf8_lossy(&stale.stderr).contains("out of date"));
+
+    let light_fixture = must_ok(fs::read(fixture_path_for(Appearance::Light)));
+    let write_light = must_ok(
+        Command::new(bin)
+            .args(["--appearance", "light", "--write", "--out"])
+            .arg(&temp)
+            .output(),
+    );
+    assert!(write_light.status.success());
+    let written_light = must_ok(fs::read(&temp));
+    assert_eq!(written_light, light_fixture);
+    let light_check = must_ok(
+        Command::new(bin)
+            .args(["--appearance", "light", "--check", "--out"])
+            .arg(&temp)
+            .output(),
+    );
+    assert!(light_check.status.success());
     let _ = fs::remove_file(&temp);
 
     let help = must_ok(Command::new(bin).arg("--help").output());
     assert!(help.status.success());
-    assert!(String::from_utf8_lossy(&help.stdout).contains("--check"));
+    let help_stdout = String::from_utf8_lossy(&help.stdout);
+    assert!(help_stdout.contains("--check"));
+    assert!(help_stdout.contains("--appearance"));
 
     let unknown = must_ok(Command::new(bin).arg("--nonsense").output());
     assert!(!unknown.status.success());

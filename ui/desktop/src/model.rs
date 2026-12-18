@@ -2,6 +2,7 @@
 
 use auxos_accessibility::contrast::ContrastMode;
 use auxos_accessibility::geometry::LayoutDirection;
+use auxos_theme::Appearance;
 
 use crate::layout::{DesignRect, WindowId};
 use crate::theme::Theme;
@@ -290,7 +291,7 @@ pub const MONITOR_METRICS: [MetricScene; 3] = [
     MetricScene {
         label: "CPU",
         value: "23%",
-        detail: "8 cores · 1.9 GHz",
+        detail: "8 cores",
         percent: 23,
         accent: Accent::Indigo,
     },
@@ -414,6 +415,7 @@ pub struct DesktopScene {
     pub scale_percent: u32,
     pub reduced_motion: bool,
     pub contrast_mode: ContrastMode,
+    pub appearance: Appearance,
     pub focus_key: Option<String>,
     pub status_message: String,
     pub windows: Vec<WindowScene>,

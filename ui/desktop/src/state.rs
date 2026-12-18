@@ -27,6 +27,7 @@ use auxos_surface_platform::inspector::{
 use auxos_surface_platform::semantic::{
     PROTECTED_DETAIL_PATH, PROTECTED_KEY_PATH, PROTECTED_TITLE_PATH, TinyText,
 };
+use auxos_theme::Appearance;
 
 use crate::layout::{
     DesignRect, PROTECTED_BAND, WindowId, assistant_content_box, control_center_rect,
@@ -200,6 +201,7 @@ pub struct DesktopState {
     volume: u8,
     assistant_pinned: bool,
     monitor_live: bool,
+    appearance: Appearance,
     status_message: String,
     accessibility_error: Option<AccessError>,
 }
@@ -267,6 +269,7 @@ impl DesktopState {
             volume,
             assistant_pinned,
             monitor_live,
+            appearance: Appearance::Dark,
             status_message,
             accessibility_error: None,
         };
@@ -280,6 +283,39 @@ impl DesktopState {
         let mut state = Self::new()?;
         state.seed_showcase();
         Ok(state)
+    }
+
+    /// Build the canonical preview scene in an explicit Ink & Lumen appearance.
+    pub fn showcase_with_appearance(appearance: Appearance) -> Result<Self, DesktopError> {
+        let mut state = Self::showcase()?;
+        state.set_appearance(appearance);
+        Ok(state)
+    }
+
+    pub fn appearance(&self) -> Appearance {
+        self.appearance
+    }
+
+    /// Select the presentation appearance. High contrast switches the accessibility contrast mode
+    /// to High; leaving high contrast returns to Normal contrast.
+    pub fn set_appearance(&mut self, appearance: Appearance) {
+        let contrast_mode = self.session.contrast_mode();
+        let target_mode = match appearance {
+            Appearance::HighContrast => ContrastMode::High,
+            Appearance::Dark | Appearance::Light if contrast_mode == ContrastMode::High => {
+                ContrastMode::Normal
+            }
+            Appearance::Dark | Appearance::Light => contrast_mode,
+        };
+        if self.appearance == appearance && contrast_mode == target_mode {
+            return;
+        }
+        self.appearance = appearance;
+        if target_mode != contrast_mode {
+            self.session.set_contrast_mode(target_mode);
+        }
+        self.status_message = format!("Appearance {}.", appearance.name());
+        self.sync_accessibility();
     }
 
     pub fn shell(&self) -> &ShellState {
@@ -506,8 +542,14 @@ impl DesktopState {
         } else {
             None
         };
+        let theme = Theme::for_scene(
+            self.session.contrast_mode(),
+            self.appearance,
+            rtl,
+            prefs.reduced_motion,
+        );
         DesktopScene {
-            theme: Theme::for_contrast(self.session.contrast_mode()),
+            theme,
             app_name: APP_NAME,
             clock_time: CLOCK_TIME,
             clock_date: CLOCK_DATE,
@@ -518,7 +560,8 @@ impl DesktopState {
             direction,
             scale_percent: prefs.scale_percent,
             reduced_motion: prefs.reduced_motion,
-            contrast_mode: self.session.contrast_mode(),
+            contrast_mode: theme.mode,
+            appearance: theme.appearance,
             focus_key,
             status_message: self.status_message.clone(),
             windows,

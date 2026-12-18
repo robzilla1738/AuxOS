@@ -137,9 +137,9 @@ let _ = shadow;
 
 ### Workspace integration
 
-Add `ui/theme` to the root `Cargo.toml` `[workspace] members` (and refresh `Cargo.lock`) as the
-integration step. Until that member entry lands, `cargo -p auxos-theme` requires a manifest that
-lists the crate; it has no external dependencies and no build script.
+`ui/theme` is a member of the root `Cargo.toml` `[workspace] members`; consumers such as
+`ui/desktop/Cargo.toml` add `auxos-theme = { path = "../theme" }` and refresh `Cargo.lock` when
+integrating shared workspace files. The crate has no external dependencies and no build script.
 
 ## Preview generator
 
@@ -402,9 +402,11 @@ Test coverage (`tests/theme_contract.rs`, `tests/token_manifest.rs`):
   `Palette::for_appearance` values should not be mutated at runtime. The preview generator
   duplicates the contrast/spring verification rules for the manifest and asserts its own
   computed values match the manifest (213 checks and exact spring settle times).
-- The crate is not yet wired into `ui/compositor`, `ui/shell`, or `ui/accessibility`; those
-  crates keep their existing local palettes until an integration change replaces them. The
-  preview SVG is a documentation/tool artifact, not a rendered OS framebuffer.
+- The crate is wired into the `ui/desktop` showcase (`auxos-desktop-showcase`), which resolves its
+  dark, light and high-contrast previews and protected prompt from these tokens. It is not yet
+  wired into `ui/compositor`, `ui/shell`, or `ui/accessibility`; those crates keep their existing
+  local palettes until an integration change replaces them. The preview SVG is a
+  documentation/tool artifact, not a rendered OS framebuffer.
 
 ## Migration and removal plan
 

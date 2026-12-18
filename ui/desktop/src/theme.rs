@@ -1,10 +1,18 @@
-//! Design tokens for the AuxOS desktop showcase: deep slate/ink surfaces, luminous indigo and
-//! teal accents, warm amber highlights, restrained radii and contrast-validated palettes.
+//! Desktop design tokens resolved from the `auxos-theme` "Ink & Lumen" design system.
 //!
+//! The desktop showcase consumes the shared theme palettes, typography, spacing, radius,
+//! elevation, motion, focus and protected-prompt styles instead of carrying its own palette.
 //! Every palette is checked against the same WCAG contrast math used by `auxos-accessibility`
 //! (`ContrastMode::{Normal, Increased, High}` require 4.5:1, 7:1 and 15:1 foreground ratios).
 
-use auxos_accessibility::contrast::{Color, ContrastMode, contrast_ratio_x100};
+use auxos_accessibility::contrast::{
+    Color as AccessibilityColor, ContrastMode, contrast_ratio_x100 as accessibility_contrast_x100,
+};
+use auxos_theme::{
+    Appearance, Color, ComponentRole, ComponentStyle, Direction, Elevation, FocusRing, FontFamily,
+    HIGH_CONTRAST, MotionRole, Paint, Palette, PaletteToken, Radius, ResolvedMotion, Scale, Shadow,
+    Spacing, StyleState, TextRole, Theme as InkTheme, TypeToken, contrast_ratio_x100,
+};
 
 /// sRGB color token (`r`, `g`, `b` in 0..=255).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -19,13 +27,26 @@ impl Rgb {
         Self { r, g, b }
     }
 
+    /// Build a preview color token from an Ink & Lumen semantic color.
+    pub const fn from_theme(color: Color) -> Self {
+        Self {
+            r: color.r,
+            g: color.g,
+            b: color.b,
+        }
+    }
+
     /// Uppercase `#RRGGBB` value suitable for deterministic SVG attributes.
     pub fn hex(self) -> String {
         format!("#{:02X}{:02X}{:02X}", self.r, self.g, self.b)
     }
 
-    pub fn to_accessibility(self) -> Color {
-        Color::new(self.r, self.g, self.b)
+    pub fn to_accessibility(self) -> AccessibilityColor {
+        AccessibilityColor::new(self.r, self.g, self.b)
+    }
+
+    pub fn to_theme(self) -> Color {
+        Color::rgb(self.r, self.g, self.b)
     }
 }
 
@@ -37,7 +58,7 @@ pub struct ContrastPair {
     pub background: Rgb,
 }
 
-/// Surface, border, text and accent colors for one contrast mode.
+/// Surface, border, text and accent colors resolved from one Ink & Lumen palette.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ColorTokens {
     pub bg_deep: Rgb,
@@ -61,7 +82,6 @@ pub struct ColorTokens {
     pub indigo_deep: Rgb,
     pub on_accent: Rgb,
     pub teal: Rgb,
-    pub teal_bright: Rgb,
     pub amber: Rgb,
     pub amber_bright: Rgb,
     pub amber_ink: Rgb,
@@ -71,11 +91,76 @@ pub struct ColorTokens {
     pub accent_soft: Rgb,
     pub teal_soft: Rgb,
     pub amber_soft: Rgb,
-    pub white: Rgb,
-    pub black: Rgb,
+    pub terminal_foreground: Rgb,
+    pub editor_foreground: Rgb,
+    pub syntax_keyword: Rgb,
+    pub syntax_string: Rgb,
+    pub syntax_number: Rgb,
+    pub protected_background: Rgb,
+    pub protected_foreground: Rgb,
+    pub protected_border: Rgb,
 }
 
-/// Font stacks and type scale (SVG user units at the 1440x900 preview size).
+impl ColorTokens {
+    fn from_palette(palette: Palette, appearance: Appearance) -> Self {
+        let token = |role: PaletteToken| Rgb::from_theme(role.color(&palette));
+        let high = appearance.is_high_contrast();
+        Self {
+            bg_deep: token(PaletteToken::Canvas),
+            bg_base: token(PaletteToken::SurfaceSunken),
+            surface_1: token(PaletteToken::Surface),
+            surface_2: token(PaletteToken::SurfaceRaised),
+            surface_3: if high {
+                token(PaletteToken::SurfaceRaised)
+            } else {
+                token(PaletteToken::SurfaceHover)
+            },
+            sidebar_bg: token(PaletteToken::SurfaceSunken),
+            editor_bg: token(PaletteToken::EditorBackground),
+            terminal_bg: token(PaletteToken::TerminalBackground),
+            input_bg: token(PaletteToken::SurfaceSunken),
+            border: token(PaletteToken::Border),
+            border_soft: token(PaletteToken::BorderSubtle),
+            border_strong: token(PaletteToken::BorderStrong),
+            border_focus: token(PaletteToken::FocusRing),
+            text_primary: token(PaletteToken::TextPrimary),
+            text_secondary: token(PaletteToken::TextSecondary),
+            text_muted: token(PaletteToken::TextMuted),
+            indigo: token(PaletteToken::Accent),
+            indigo_bright: token(PaletteToken::AccentHover),
+            indigo_deep: token(PaletteToken::AccentPressed),
+            on_accent: token(PaletteToken::OnAccent),
+            teal: token(PaletteToken::Teal),
+            amber: if high {
+                token(PaletteToken::ProtectedBorder)
+            } else {
+                token(PaletteToken::Highlight)
+            },
+            amber_bright: if high {
+                token(PaletteToken::ProtectedBorder)
+            } else {
+                token(PaletteToken::Warning)
+            },
+            amber_ink: token(PaletteToken::OnHighlight),
+            rose: token(PaletteToken::Danger),
+            green: token(PaletteToken::Success),
+            selection: token(PaletteToken::Selection),
+            accent_soft: token(PaletteToken::AccentSubtle),
+            teal_soft: token(PaletteToken::TealSubtle),
+            amber_soft: token(PaletteToken::HighlightSubtle),
+            terminal_foreground: token(PaletteToken::TerminalForeground),
+            editor_foreground: token(PaletteToken::EditorForeground),
+            syntax_keyword: token(PaletteToken::SyntaxKeyword),
+            syntax_string: token(PaletteToken::SyntaxString),
+            syntax_number: token(PaletteToken::SyntaxNumber),
+            protected_background: token(PaletteToken::ProtectedBackground),
+            protected_foreground: token(PaletteToken::ProtectedForeground),
+            protected_border: token(PaletteToken::ProtectedBorder),
+        }
+    }
+}
+
+/// Font stacks and type scale derived from Ink & Lumen `TextRole` tokens.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct FontTokens {
     pub sans: &'static str,
@@ -89,9 +174,13 @@ pub struct FontTokens {
     pub micro: i32,
     pub mono_size: i32,
     pub mono_small: i32,
+    pub weight_regular: u16,
+    pub weight_medium: u16,
+    pub weight_semibold: u16,
+    pub weight_bold: u16,
 }
 
-/// Spacing scale in preview units (4-point rhythm).
+/// Spacing scale derived from Ink & Lumen `Spacing` tokens (4-point rhythm).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SpaceTokens {
     pub xs: i32,
@@ -103,9 +192,10 @@ pub struct SpaceTokens {
     pub section: i32,
 }
 
-/// Corner radii in preview units.
+/// Corner radii derived from Ink & Lumen `Radius` tokens.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RadiusTokens {
+    pub xs: i32,
     pub sm: i32,
     pub md: i32,
     pub lg: i32,
@@ -113,102 +203,180 @@ pub struct RadiusTokens {
     pub pill: i32,
 }
 
-/// Complete design-token theme for one contrast mode.
+/// Complete desktop design-token theme resolved from an Ink & Lumen appearance.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Theme {
     pub mode: ContrastMode,
+    pub appearance: Appearance,
     pub color: ColorTokens,
     pub font: FontTokens,
     pub space: SpaceTokens,
     pub radius: RadiusTokens,
+    ink: InkTheme,
+    palette: Palette,
 }
 
 impl Theme {
-    /// Resolve the AuxOS desktop theme for an accessibility contrast mode.
-    pub const fn for_contrast(mode: ContrastMode) -> Self {
-        let color = match mode {
-            ContrastMode::Normal => normal_colors(),
-            ContrastMode::Increased => increased_colors(),
-            ContrastMode::High => high_colors(),
+    /// Resolve the default Ink & Lumen theme for an accessibility contrast mode.
+    pub fn for_contrast(mode: ContrastMode) -> Self {
+        let appearance = match mode {
+            ContrastMode::High => Appearance::HighContrast,
+            ContrastMode::Normal | ContrastMode::Increased => Appearance::Dark,
         };
+        Self::for_scene(mode, appearance, false, false)
+    }
+
+    /// Resolve a named Ink & Lumen appearance (dark, light, or high contrast).
+    pub fn for_appearance(appearance: Appearance) -> Self {
+        let mode = match appearance {
+            Appearance::HighContrast => ContrastMode::High,
+            Appearance::Dark | Appearance::Light => ContrastMode::Normal,
+        };
+        Self::for_scene(mode, appearance, false, false)
+    }
+
+    /// Resolve a theme for the showcase scene: contrast mode, appearance, direction and motion.
+    ///
+    /// High contrast always resolves to the high-contrast palette. Increased contrast in dark or
+    /// light appearance applies a deterministic palette boost derived from the same tokens so text
+    /// pairs clear the 7:1 threshold.
+    pub fn for_scene(
+        mode: ContrastMode,
+        appearance: Appearance,
+        rtl: bool,
+        reduced_motion: bool,
+    ) -> Self {
+        let resolved = if mode == ContrastMode::High || appearance == Appearance::HighContrast {
+            Appearance::HighContrast
+        } else {
+            appearance
+        };
+        let mode = if resolved == Appearance::HighContrast {
+            ContrastMode::High
+        } else {
+            mode
+        };
+        let base = resolved.palette();
+        let palette = if mode == ContrastMode::Increased && !resolved.is_high_contrast() {
+            boosted_palette(base, resolved)
+        } else {
+            base
+        };
+        let ink = InkTheme::new(
+            resolved,
+            if rtl { Direction::Rtl } else { Direction::Ltr },
+            Scale::default(),
+            reduced_motion,
+        );
         Self {
             mode,
-            color,
-            font: FONTS,
-            space: SPACE,
-            radius: RADIUS,
+            appearance: resolved,
+            color: ColorTokens::from_palette(palette, resolved),
+            font: font_tokens(&ink),
+            space: space_tokens(&ink),
+            radius: radius_tokens(&ink),
+            ink,
+            palette,
         }
+    }
+
+    /// Active semantic palette (including the increased-contrast boost when active).
+    pub const fn palette(&self) -> Palette {
+        self.palette
+    }
+
+    /// Resolve an Ink & Lumen component style, keeping protected prompts on active tokens.
+    pub fn resolve(&self, role: ComponentRole, state: StyleState) -> ComponentStyle {
+        let style = self.ink.resolve(role, state);
+        if role != ComponentRole::ProtectedPrompt {
+            return style;
+        }
+        ComponentStyle {
+            background: Paint::Solid(self.palette.protected_background),
+            foreground: self.palette.protected_foreground,
+            border_color: self.palette.protected_border,
+            focus_ring: self.focus_ring(),
+            ..style
+        }
+    }
+
+    pub fn protected_style(&self) -> ComponentStyle {
+        self.resolve(ComponentRole::ProtectedPrompt, StyleState::Rest)
+    }
+
+    pub fn typography(&self, role: TextRole) -> TypeToken {
+        self.ink.typography(role)
+    }
+
+    /// Letter-spacing in tenths of a pixel for a typography role (for SVG `letter-spacing`).
+    pub fn tracking_tenths(&self, role: TextRole) -> i32 {
+        let token = self.typography(role);
+        let product = i32::from(token.size_px) * i32::from(token.tracking_milli_em);
+        let rounded_tenths = (product.abs() + 50) / 100;
+        if product < 0 {
+            -rounded_tenths
+        } else {
+            rounded_tenths
+        }
+    }
+
+    pub fn motion(&self, role: MotionRole) -> ResolvedMotion {
+        self.ink.motion(role)
+    }
+
+    pub fn elevation_shadow(&self, elevation: Elevation) -> Shadow {
+        self.ink.elevation_shadow(elevation)
+    }
+
+    pub fn focus_ring(&self) -> FocusRing {
+        let ring = self.ink.focus_ring();
+        FocusRing {
+            color: self.palette.focus_ring,
+            ..ring
+        }
+    }
+
+    /// Blend a semantic accent toward the terminal foreground until it clears the active contrast
+    /// threshold against the terminal surface (light appearance keeps its dark terminal readable).
+    pub fn readable_on_terminal(&self, color: Rgb) -> Rgb {
+        let background = self.palette.terminal_background;
+        let source = color.to_theme();
+        let minimum = self.mode.minimum_ratio_x100();
+        if contrast_ratio_x100(source, background) >= minimum {
+            return color;
+        }
+        let target = self.palette.terminal_foreground;
+        for step in 1..=20 {
+            let mixed = source.mix(target, percent_q16(step * 5));
+            if contrast_ratio_x100(mixed, background) >= minimum {
+                return Rgb::from_theme(mixed);
+            }
+        }
+        Rgb::from_theme(target)
+    }
+
+    /// Overlay scrim color (with alpha from the active Ink & Lumen palette).
+    pub const fn scrim(&self) -> Color {
+        self.palette.scrim
     }
 
     /// Foreground/background pairs that must satisfy the active contrast threshold.
     pub fn contrast_pairs(&self) -> [ContrastPair; 13] {
         let c = self.color;
         [
-            ContrastPair {
-                label: "text_primary on bg_deep",
-                foreground: c.text_primary,
-                background: c.bg_deep,
-            },
-            ContrastPair {
-                label: "text_primary on surface_1",
-                foreground: c.text_primary,
-                background: c.surface_1,
-            },
-            ContrastPair {
-                label: "text_primary on surface_2",
-                foreground: c.text_primary,
-                background: c.surface_2,
-            },
-            ContrastPair {
-                label: "text_primary on surface_3",
-                foreground: c.text_primary,
-                background: c.surface_3,
-            },
-            ContrastPair {
-                label: "text_secondary on surface_1",
-                foreground: c.text_secondary,
-                background: c.surface_1,
-            },
-            ContrastPair {
-                label: "text_secondary on surface_2",
-                foreground: c.text_secondary,
-                background: c.surface_2,
-            },
-            ContrastPair {
-                label: "text_secondary on surface_3",
-                foreground: c.text_secondary,
-                background: c.surface_3,
-            },
-            ContrastPair {
-                label: "text_muted on surface_1",
-                foreground: c.text_muted,
-                background: c.surface_1,
-            },
-            ContrastPair {
-                label: "text_muted on surface_3",
-                foreground: c.text_muted,
-                background: c.surface_3,
-            },
-            ContrastPair {
-                label: "indigo_bright on surface_1",
-                foreground: c.indigo_bright,
-                background: c.surface_1,
-            },
-            ContrastPair {
-                label: "teal on surface_1",
-                foreground: c.teal,
-                background: c.surface_1,
-            },
-            ContrastPair {
-                label: "on_accent on indigo_deep",
-                foreground: c.on_accent,
-                background: c.indigo_deep,
-            },
-            ContrastPair {
-                label: "amber_ink on amber",
-                foreground: c.amber_ink,
-                background: c.amber,
-            },
+            pair("text_primary on bg_deep", c.text_primary, c.bg_deep),
+            pair("text_primary on surface_1", c.text_primary, c.surface_1),
+            pair("text_primary on surface_2", c.text_primary, c.surface_2),
+            pair("text_primary on surface_3", c.text_primary, c.surface_3),
+            pair("text_secondary on surface_1", c.text_secondary, c.surface_1),
+            pair("text_secondary on surface_2", c.text_secondary, c.surface_2),
+            pair("text_secondary on surface_3", c.text_secondary, c.surface_3),
+            pair("text_muted on surface_1", c.text_muted, c.surface_1),
+            pair("text_muted on surface_3", c.text_muted, c.surface_3),
+            pair("indigo_bright on surface_1", c.indigo_bright, c.surface_1),
+            pair("teal on surface_1", c.teal, c.surface_1),
+            pair("on_accent on indigo_deep", c.on_accent, c.indigo_deep),
+            pair("amber_ink on amber", c.amber_ink, c.amber),
         ]
     }
 
@@ -216,7 +384,7 @@ impl Theme {
     pub fn meets_contrast(&self) -> bool {
         let minimum = self.mode.minimum_ratio_x100();
         self.contrast_pairs().iter().all(|pair| {
-            contrast_ratio_x100(
+            accessibility_contrast_x100(
                 pair.foreground.to_accessibility(),
                 pair.background.to_accessibility(),
             ) >= minimum
@@ -230,152 +398,140 @@ impl Default for Theme {
     }
 }
 
-const fn rgb(r: u8, g: u8, b: u8) -> Rgb {
-    Rgb::new(r, g, b)
-}
-
-const FONTS: FontTokens = FontTokens {
-    sans: "Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif",
-    mono: "'JetBrains Mono', 'SF Mono', 'Cascadia Code', ui-monospace, monospace",
-    display: 20,
-    heading: 17,
-    title: 14,
-    body: 12,
-    small: 11,
-    caption: 10,
-    micro: 9,
-    mono_size: 11,
-    mono_small: 10,
-};
-
-const SPACE: SpaceTokens = SpaceTokens {
-    xs: 4,
-    sm: 8,
-    md: 12,
-    lg: 16,
-    xl: 20,
-    xxl: 24,
-    section: 32,
-};
-
-const RADIUS: RadiusTokens = RadiusTokens {
-    sm: 8,
-    md: 12,
-    lg: 16,
-    xl: 20,
-    pill: 999,
-};
-
-const fn normal_colors() -> ColorTokens {
-    ColorTokens {
-        bg_deep: rgb(6, 9, 19),
-        bg_base: rgb(8, 13, 24),
-        surface_1: rgb(15, 23, 41),
-        surface_2: rgb(19, 29, 51),
-        surface_3: rgb(26, 39, 66),
-        sidebar_bg: rgb(12, 20, 36),
-        editor_bg: rgb(10, 16, 32),
-        terminal_bg: rgb(7, 11, 20),
-        input_bg: rgb(10, 17, 32),
-        border: rgb(36, 50, 79),
-        border_soft: rgb(27, 39, 64),
-        border_strong: rgb(62, 82, 122),
-        border_focus: rgb(199, 208, 255),
-        text_primary: rgb(242, 246, 255),
-        text_secondary: rgb(183, 196, 221),
-        text_muted: rgb(140, 155, 184),
-        indigo: rgb(91, 104, 232),
-        indigo_bright: rgb(163, 173, 255),
-        indigo_deep: rgb(59, 70, 201),
-        on_accent: rgb(255, 255, 255),
-        teal: rgb(94, 234, 212),
-        teal_bright: rgb(123, 242, 227),
-        amber: rgb(244, 184, 96),
-        amber_bright: rgb(255, 208, 138),
-        amber_ink: rgb(26, 18, 5),
-        rose: rgb(242, 124, 142),
-        green: rgb(88, 214, 141),
-        selection: rgb(24, 38, 72),
-        accent_soft: rgb(30, 42, 82),
-        teal_soft: rgb(18, 48, 54),
-        amber_soft: rgb(54, 42, 24),
-        white: rgb(255, 255, 255),
-        black: rgb(0, 0, 0),
+fn pair(label: &'static str, foreground: Rgb, background: Rgb) -> ContrastPair {
+    ContrastPair {
+        label,
+        foreground,
+        background,
     }
 }
 
-const fn increased_colors() -> ColorTokens {
-    ColorTokens {
-        bg_deep: rgb(4, 6, 12),
-        bg_base: rgb(6, 9, 16),
-        surface_1: rgb(11, 18, 32),
-        surface_2: rgb(16, 26, 46),
-        surface_3: rgb(22, 36, 66),
-        sidebar_bg: rgb(9, 15, 28),
-        editor_bg: rgb(8, 13, 26),
-        terminal_bg: rgb(5, 8, 16),
-        input_bg: rgb(9, 15, 30),
-        border: rgb(104, 126, 168),
-        border_soft: rgb(68, 88, 128),
-        border_strong: rgb(158, 176, 214),
-        border_focus: rgb(255, 224, 176),
-        text_primary: rgb(255, 255, 255),
-        text_secondary: rgb(220, 230, 247),
-        text_muted: rgb(184, 197, 220),
-        indigo: rgb(124, 138, 255),
-        indigo_bright: rgb(185, 193, 255),
-        indigo_deep: rgb(185, 193, 255),
-        on_accent: rgb(0, 0, 0),
-        teal: rgb(143, 245, 232),
-        teal_bright: rgb(170, 250, 240),
-        amber: rgb(255, 224, 176),
-        amber_bright: rgb(255, 232, 196),
-        amber_ink: rgb(0, 0, 0),
-        rose: rgb(255, 170, 182),
-        green: rgb(139, 240, 174),
-        selection: rgb(34, 52, 92),
-        accent_soft: rgb(38, 52, 96),
-        teal_soft: rgb(20, 62, 68),
-        amber_soft: rgb(64, 50, 28),
-        white: rgb(255, 255, 255),
-        black: rgb(0, 0, 0),
+fn percent_q16(percent: u32) -> u32 {
+    percent.min(100) * 65_536 / 100
+}
+
+fn font_tokens(ink: &InkTheme) -> FontTokens {
+    let display = ink.typography(TextRole::Heading);
+    let heading = ink.typography(TextRole::Subheading);
+    let title = ink.typography(TextRole::BodyStrong);
+    let body = ink.typography(TextRole::Body);
+    let small = ink.typography(TextRole::Label);
+    let caption = ink.typography(TextRole::Caption);
+    let overline = ink.typography(TextRole::Overline);
+    let mono = ink.typography(TextRole::Code);
+    FontTokens {
+        sans: FontFamily::Sans.stack(),
+        mono: FontFamily::Mono.stack(),
+        display: i32::from(display.size_px),
+        heading: i32::from(heading.size_px),
+        title: i32::from(title.size_px),
+        body: i32::from(body.size_px),
+        small: i32::from(small.size_px),
+        caption: i32::from(caption.size_px),
+        micro: i32::from(overline.size_px),
+        mono_size: i32::from(mono.size_px),
+        mono_small: i32::from(caption.size_px),
+        weight_regular: body.weight,
+        weight_medium: caption.weight,
+        weight_semibold: small.weight,
+        weight_bold: overline.weight,
     }
 }
 
-const fn high_colors() -> ColorTokens {
-    ColorTokens {
-        bg_deep: rgb(0, 0, 0),
-        bg_base: rgb(0, 0, 0),
-        surface_1: rgb(0, 0, 0),
-        surface_2: rgb(0, 0, 0),
-        surface_3: rgb(10, 10, 10),
-        sidebar_bg: rgb(0, 0, 0),
-        editor_bg: rgb(0, 0, 0),
-        terminal_bg: rgb(0, 0, 0),
-        input_bg: rgb(0, 0, 0),
-        border: rgb(255, 255, 255),
-        border_soft: rgb(255, 255, 255),
-        border_strong: rgb(255, 255, 255),
-        border_focus: rgb(0, 255, 255),
-        text_primary: rgb(255, 255, 255),
-        text_secondary: rgb(255, 255, 255),
-        text_muted: rgb(242, 242, 242),
-        indigo: rgb(255, 255, 0),
-        indigo_bright: rgb(255, 255, 0),
-        indigo_deep: rgb(255, 255, 0),
-        on_accent: rgb(0, 0, 0),
-        teal: rgb(0, 255, 255),
-        teal_bright: rgb(0, 255, 255),
-        amber: rgb(255, 255, 0),
-        amber_bright: rgb(255, 255, 0),
-        amber_ink: rgb(0, 0, 0),
-        rose: rgb(255, 255, 255),
-        green: rgb(0, 255, 255),
-        selection: rgb(26, 26, 26),
-        accent_soft: rgb(26, 26, 0),
-        teal_soft: rgb(0, 26, 26),
-        amber_soft: rgb(26, 26, 0),
-        white: rgb(255, 255, 255),
-        black: rgb(0, 0, 0),
+fn space_tokens(ink: &InkTheme) -> SpaceTokens {
+    SpaceTokens {
+        xs: ink.space(Spacing::Xs),
+        sm: ink.space(Spacing::Sm),
+        md: ink.space(Spacing::Md),
+        lg: ink.space(Spacing::Lg),
+        xl: ink.space(Spacing::Xl),
+        xxl: ink.space(Spacing::X2l),
+        section: ink.space(Spacing::X3l),
+    }
+}
+
+fn radius_tokens(ink: &InkTheme) -> RadiusTokens {
+    RadiusTokens {
+        xs: i32::from(ink.radius(Radius::Xs)),
+        sm: i32::from(ink.radius(Radius::Sm)),
+        md: i32::from(ink.radius(Radius::Md)),
+        lg: i32::from(ink.radius(Radius::Lg)),
+        xl: i32::from(ink.radius(Radius::Xl)),
+        pill: i32::from(ink.radius(Radius::Full)),
+    }
+}
+
+/// Deterministic increased-contrast palette derived only from Ink & Lumen tokens: surfaces move
+/// toward the canvas extreme and foreground/semantic roles move toward the text extreme.
+fn boosted_palette(base: Palette, appearance: Appearance) -> Palette {
+    if appearance.is_high_contrast() {
+        return base;
+    }
+    let dark = appearance == Appearance::Dark;
+    let text_extreme = if dark {
+        HIGH_CONTRAST.text_primary
+    } else {
+        HIGH_CONTRAST.canvas
+    };
+    let surface_extreme = if dark {
+        HIGH_CONTRAST.canvas
+    } else {
+        HIGH_CONTRAST.text_primary
+    };
+    let white = HIGH_CONTRAST.text_primary;
+    let black = HIGH_CONTRAST.canvas;
+    let toward_text = |color: Color, percent: u32| color.mix(text_extreme, percent_q16(percent));
+    let toward_surface =
+        |color: Color, percent: u32| color.mix(surface_extreme, percent_q16(percent));
+    Palette {
+        canvas: toward_surface(base.canvas, 20),
+        surface: toward_surface(base.surface, 15),
+        surface_raised: toward_surface(base.surface_raised, 12),
+        surface_overlay: toward_surface(base.surface_overlay, 12),
+        surface_sunken: toward_surface(base.surface_sunken, 22),
+        surface_hover: toward_surface(base.surface_hover, 35),
+        surface_active: toward_surface(base.surface_active, 35),
+        surface_selected: toward_surface(base.surface_selected, 30),
+        selection: toward_surface(base.selection, 25),
+        border_subtle: toward_text(base.border_subtle, 30),
+        border: toward_text(base.border, 40),
+        border_strong: toward_text(base.border_strong, 35),
+        text_primary: toward_text(base.text_primary, 55),
+        text_secondary: toward_text(base.text_secondary, 35),
+        text_muted: toward_text(base.text_muted, 42),
+        text_disabled: toward_text(base.text_disabled, 25),
+        accent: toward_text(base.accent, 12),
+        accent_hover: toward_text(base.accent_hover, 15),
+        accent_pressed: toward_text(base.accent_pressed, 15),
+        accent_subtle: toward_surface(base.accent_subtle, 20),
+        on_accent: base.on_accent,
+        teal: toward_text(base.teal, 25),
+        teal_subtle: toward_surface(base.teal_subtle, 20),
+        on_teal: base.on_teal,
+        highlight: base.highlight.mix(white, percent_q16(10)),
+        highlight_subtle: toward_surface(base.highlight_subtle, 20),
+        on_highlight: base.on_highlight.mix(black, percent_q16(20)),
+        success: toward_text(base.success, 22),
+        success_subtle: toward_surface(base.success_subtle, 20),
+        warning: toward_text(base.warning, 22),
+        warning_subtle: toward_surface(base.warning_subtle, 20),
+        danger: toward_text(base.danger, 22),
+        danger_subtle: toward_surface(base.danger_subtle, 20),
+        info: toward_text(base.info, 22),
+        info_subtle: toward_surface(base.info_subtle, 20),
+        editor_background: toward_surface(base.editor_background, 15),
+        editor_foreground: toward_text(base.editor_foreground, 40),
+        terminal_background: base.terminal_background.mix(black, percent_q16(10)),
+        terminal_foreground: base.terminal_foreground.mix(white, percent_q16(35)),
+        syntax_keyword: toward_text(base.syntax_keyword, 15),
+        syntax_string: toward_text(base.syntax_string, 15),
+        syntax_number: toward_text(base.syntax_number, 15),
+        syntax_comment: toward_text(base.syntax_comment, 15),
+        syntax_function: toward_text(base.syntax_function, 15),
+        focus_ring: toward_text(base.focus_ring, 15),
+        protected_background: toward_surface(base.protected_background, 20),
+        protected_foreground: toward_text(base.protected_foreground, 40),
+        protected_border: toward_text(base.protected_border, 20),
+        scrim: base.scrim,
     }
 }

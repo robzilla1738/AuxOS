@@ -16,6 +16,7 @@ auxos-generated-ui = { path = "../generated" }
 auxos-graphics = { path = "../graphics" }
 auxos-shell = { path = "../shell" }
 auxos-surface-platform = { path = "../platform" }
+auxos-theme = { path = "../theme" }
 
 [lints]
 workspace = true
