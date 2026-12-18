@@ -1,0 +1,31 @@
+$ cargo +stable test --manifest-path /private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-store-clean/Cargo.toml -p auxos-storage-service --offline --locked --target-dir /var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-store-verify-afe69ydg/target -- --nocapture
+exit_code=0
+--- stdout ---
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 3 tests
+test branches_clone_atomic_rename_snapshot_restore_and_domain_visibility ... ok
+STORE_DRILL status=pass crash_plans=4 crash_cases=4 export_restore=1 stable_ids=1 atomic_rename=1 branch_clone=1 snapshot_restore=1 domain_isolation=1 schema_validation=1 encrypted_chunks=1
+test export_restore_clean_target_and_schema_corruption_checks ... ok
+test interrupted_merge_every_flush_boundary_mounts_complete_root ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+--- stderr ---
+   Compiling auxos-boot-handoff v0.1.0 (/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-store-clean/boot/handoff)
+   Compiling auxos-identity-service v0.1.0 (/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-store-clean/services/identity)
+   Compiling auxos-block-service v0.1.0 (/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-store-clean/services/block)
+   Compiling auxos-storage-service v0.1.0 (/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-store-clean/services/storage)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.59s
+     Running unittests src/lib.rs (/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-store-verify-afe69ydg/target/debug/deps/auxos_storage_service-803e428f43468ef2)
+     Running tests/storage_recovery.rs (/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-store-verify-afe69ydg/target/debug/deps/storage_recovery-220169986934463d)
+   Doc-tests auxos_storage_service

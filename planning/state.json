@@ -81,6 +81,14 @@
       "revision": "6cd168a19f48116178818d5ca1f8bfc30b049562",
       "sha256": "187a879610d0c3f7224b9809722cc1431a64c4b48ac42ad281fe8d10edf87379"
     },
+    "STORE": {
+      "artifact": "evidence/STORE/report.json",
+      "command": "python3 -B build/verify.py verify-store --out-dir <clean-clone>/out-store (recorded command in evidence/STORE/report.json)",
+      "environment": "macOS aarch64-apple-darwin; rustc stable 1.99.1 (58cf8f9c3, LLVM 23.1.1); Python 3.14.6; offline --locked; 0 external crates",
+      "review": "Independent clean-clone verification on 5b518d5be56739aa04d59ed5adbd18a04ca5d19c (fresh git clone, clean_inputs=true): protected build/verify.py verify-store passed fmt, clippy -D warnings, and 3 storage integration tests (storage_recovery) including 4 interrupted-merge flush-boundary recovery cases (3 previous root, 1 next complete root) with post-recovery commits; branch/clone/atomic rename/snapshot/restore/stable IDs/domain mismatch/reopen/wrong-key rejection; clean export/restore to second target with non-empty target rejection, unsupported schema/checksum/truncation/tampered ciphertext rejection, state schema compatibility and structure/checksum validation, absence of plaintext chunk bytes on disk; asserted marker STORE_DRILL status=pass crash_plans=4 crash_cases=4 export_restore=1 stable_ids=1 atomic_rename=1 branch_clone=1 snapshot_restore=1 domain_isolation=1 schema_validation=1 encrypted_chunks=1.",
+      "revision": "5b518d5be56739aa04d59ed5adbd18a04ca5d19c",
+      "sha256": "28cea398c3cc2970f40ea765d7a6145fc888bb567b0243bbca94b658e1e4b58a"
+    },
     "TASK": {
       "artifact": "evidence/TASK/report.json",
       "command": "python3 -B build/verify.py verify-task --out-dir /tmp/final-vspec-out/TASK",
