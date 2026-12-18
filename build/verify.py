@@ -31,6 +31,7 @@ BASE_BUILD_INPUTS = (
     "Cargo.lock",
     "rust-toolchain.toml",
     "boot/handoff",
+    "kernel/memory",
     "spec/authority",
     "spec/tasks",
     "build/pins.lock.json",
@@ -48,6 +49,7 @@ TASK_INPUTS = {
     "SPEC": BASE_BUILD_INPUTS + ("spec/authority",),
     "TASK": BASE_BUILD_INPUTS + ("spec/tasks",),
     "RUNE": BASE_BUILD_INPUTS + ("ui/host",),
+    "VM": BASE_BUILD_INPUTS + ("boot",),
 }
 
 
@@ -600,6 +602,7 @@ def check_graph(repo_root: Path, state_path: Path, out_dir: Path) -> dict:
 ROOT_WORKSPACE_MEMBER_DIRS = (
     "build/fixture",
     "boot/handoff",
+    "kernel/memory",
     "spec/authority",
     "spec/tasks",
 )
@@ -1686,6 +1689,182 @@ def execute_verify_rune(
     return report
 
 
+def execute_verify_vm(
+    pins: dict,
+    pin_report: dict,
+    repo_root: Path,
+    out_dir: Path,
+    invoked_command: list[str],
+) -> dict:
+    boot_dir = repo_root / "boot"
+    boot_manifest = boot_dir / "Cargo.toml"
+    kernel_manifest = boot_dir / "kernel" / "Cargo.toml"
+    memory_manifest = repo_root / "kernel" / "memory" / "Cargo.toml"
+    root_manifest = repo_root / "Cargo.toml"
+    vm_harness = boot_dir / "qemu" / "run_vm_test.py"
+    require_task_path(boot_manifest, "VM")
+    require_task_path(kernel_manifest, "VM")
+    require_task_path(memory_manifest, "VM")
+    require_task_path(vm_harness, "VM")
+
+    source_state = git_source_state(repo_root, TASK_INPUTS["VM"])
+    logs_dir = out_dir / "logs"
+    env = task_env(pins)
+    stable = pins["rust_host"]["toolchain"]
+    nightly = pins["rust_kernel_nightly"]["toolchain"]
+
+    with tempfile.TemporaryDirectory(prefix="auxos-vm-verify-") as tmp:
+        tmp_root = Path(tmp)
+        clippy_dir = tmp_root / "clippy"
+        host_dir = tmp_root / "host"
+        qemu_dir = tmp_root / "qemu"
+        vm_report_path = out_dir / "vm-report.json"
+
+        fmt_boot = run_checked(
+            [
+                "cargo",
+                f"+{stable}",
+                "fmt",
+                "--manifest-path",
+                str(boot_manifest),
+                "--all",
+                "--",
+                "--check",
+            ],
+            cwd=boot_dir,
+            env=env,
+            log_path=logs_dir / "vm-fmt-boot.log",
+            label="VM boot cargo fmt",
+        )
+        fmt_memory = run_checked(
+            [
+                "cargo",
+                f"+{stable}",
+                "fmt",
+                "--manifest-path",
+                str(root_manifest),
+                "-p",
+                "auxos-kernel-memory",
+                "--",
+                "--check",
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "vm-fmt-memory.log",
+            label="VM kernel/memory cargo fmt",
+        )
+        clippy_memory = run_checked(
+            [
+                "cargo",
+                f"+{stable}",
+                "clippy",
+                "--manifest-path",
+                str(root_manifest),
+                "-p",
+                "auxos-kernel-memory",
+                "--all-targets",
+                "--offline",
+                "--locked",
+                "--target-dir",
+                str(clippy_dir),
+                "--",
+                "-D",
+                "warnings",
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "vm-clippy-memory.log",
+            label="VM kernel/memory clippy",
+        )
+        test_memory = run_checked(
+            [
+                "cargo",
+                f"+{stable}",
+                "test",
+                "--manifest-path",
+                str(root_manifest),
+                "-p",
+                "auxos-kernel-memory",
+                "--offline",
+                "--locked",
+                "--target-dir",
+                str(host_dir),
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "vm-test-memory.log",
+            label="VM kernel/memory unit tests",
+        )
+        clippy_kernel = run_checked(
+            [
+                "cargo",
+                f"+{nightly}",
+                "clippy",
+                "--manifest-path",
+                str(boot_manifest),
+                "-p",
+                "auxos-boot-kernel",
+                "-Z",
+                "build-std=core,compiler_builtins",
+                "-Z",
+                "build-std-features=compiler-builtins-mem",
+                "--target",
+                "x86_64-unknown-none",
+                "--offline",
+                "--locked",
+                "--target-dir",
+                str(clippy_dir),
+                "--",
+                "-D",
+                "warnings",
+            ],
+            cwd=boot_dir,
+            env=env,
+            log_path=logs_dir / "vm-clippy-kernel.log",
+            label="VM kernel clippy",
+        )
+        qemu_res = run_checked(
+            [
+                sys.executable,
+                "-B",
+                "-O",
+                str(vm_harness),
+                "--target-dir",
+                str(qemu_dir),
+                "--report",
+                str(vm_report_path),
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "vm-qemu.log",
+            label="VM QEMU harness",
+        )
+
+    if not vm_report_path.is_file():
+        raise VerificationError(f"VM QEMU harness did not produce report: {vm_report_path}")
+    vm_payload = json.loads(vm_report_path.read_text(encoding="utf-8"))
+    if vm_payload.get("status") != "PASS":
+        raise VerificationError(f"VM QEMU report did not pass: {vm_payload!r}")
+
+    report = task_report_header("VM", source_state, invoked_command, pin_report)
+    report["environment"] = vm_payload.get("environment")
+    report["artifacts"] = {
+        "vm_report": vm_report_path.name,
+        "vm_report_sha256": sha256_file(vm_report_path),
+        "vm_lines": vm_payload.get("vm_lines", []),
+    }
+    report["steps"] = [
+        step_record("vm_fmt_boot", fmt_boot),
+        step_record("vm_fmt_memory", fmt_memory),
+        step_record("vm_clippy_memory", clippy_memory),
+        step_record("vm_test_memory", test_memory),
+        step_record("vm_clippy_kernel", clippy_kernel),
+        step_record("vm_qemu", qemu_res),
+    ]
+    write_json(out_dir / "report.json", report)
+    return report
+
+
 TASK_EXECUTORS = {
     "BASE": execute_verify_base,
     "BOARD": execute_verify_board,
@@ -1693,9 +1872,10 @@ TASK_EXECUTORS = {
     "SPEC": execute_verify_spec,
     "TASK": execute_verify_task,
     "RUNE": execute_verify_rune,
+    "VM": execute_verify_vm,
 }
 
-R0_TASK_ORDER = ("BASE", "BOARD", "BOOT", "SPEC", "TASK", "RUNE")
+R0_TASK_ORDER = ("BASE", "BOARD", "BOOT", "VM", "SPEC", "TASK", "RUNE")
 
 
 def run_verify_task_by_id(
@@ -1754,6 +1934,7 @@ def build_parser() -> argparse.ArgumentParser:
         ("verify-spec", "Run the pin-gated SPEC verification suite and write isolated report", "SPEC"),
         ("verify-task", "Run the pin-gated TASK verification suite and write isolated report", "TASK"),
         ("verify-rune", "Run the pin-gated RUNE verification suite and write isolated report", "RUNE"),
+        ("verify-vm", "Run the pin-gated VM verification suite and write isolated report", "VM"),
         ("verify-r0", "Run all Release 0 task verifiers in dependency order", "R0"),
     )
     for name, help_text, default_task_dir in pin_subcommands:
@@ -1789,6 +1970,7 @@ VERIFY_SUBCOMMAND_TO_TASK = {
     "verify-spec": "SPEC",
     "verify-task": "TASK",
     "verify-rune": "RUNE",
+    "verify-vm": "VM",
 }
 
 

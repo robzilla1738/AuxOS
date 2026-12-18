@@ -15,5 +15,9 @@ name = "auxos-boot-handoff"
 version = "0.1.0"
 
 [[package]]
+name = "auxos-kernel-memory"
+version = "0.1.0"
+
+[[package]]
 name = "auxos-tasks"
 version = "0.1.0"

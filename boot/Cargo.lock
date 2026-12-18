@@ -11,7 +11,12 @@ name = "auxos-boot-kernel"
 version = "0.1.0"
 dependencies = [
  "auxos-boot-handoff",
+ "auxos-kernel-memory",
 ]
+
+[[package]]
+name = "auxos-kernel-memory"
+version = "0.1.0"
 
 [[package]]
 name = "auxos-uefi-loader"

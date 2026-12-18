@@ -10,9 +10,18 @@ use crate::serial_println;
 const KERNEL_CS: u16 = 0x08;
 const KERNEL_DS: u16 = 0x10;
 const TSS_SELECTOR: u16 = 0x18;
+/// Ring-3 64-bit user code selector (GDT index 5, RPL=3).
+pub(crate) const USER_CS: u16 = 0x28 | 3;
+/// Ring-3 user data/stack selector (GDT index 6, RPL=3).
+pub(crate) const USER_DS: u16 = 0x30 | 3;
 const DOUBLE_FAULT_IST_INDEX: u8 = 1;
 const VECTOR_BREAKPOINT: u64 = 3;
 const VECTOR_DOUBLE_FAULT: usize = 8;
+/// Local APIC periodic timer interrupt vector.
+pub(crate) const VECTOR_TIMER: u64 = 32;
+/// Software syscall interrupt vector (`int 0x80`), DPL=3.
+pub(crate) const VECTOR_SYSCALL: u64 = 128;
+const VECTOR_SPURIOUS: usize = 255;
 
 /// Static 16 KiB stack in `.bss` bound to TSS IST1 so `#DF` (vector 8) switches onto a
 /// clean stack independent of the interrupted RSP. (Hardware stack-guard page unmapping
@@ -46,7 +55,7 @@ static mut TSS: Tss = Tss {
 };
 
 #[repr(C, align(16))]
-struct Gdt([u64; 5]);
+struct Gdt([u64; 7]);
 
 static mut GDT: Gdt = Gdt([
     0x0000_0000_0000_0000, // 0x00: null descriptor
@@ -54,6 +63,8 @@ static mut GDT: Gdt = Gdt([
     0x00CF_9200_0000_FFFF, // 0x10: kernel data (DPL 0, P=1)
     0x0000_0000_0000_0000, // 0x18: 64-bit TSS low qword (populated at init)
     0x0000_0000_0000_0000, // 0x20: 64-bit TSS high qword (populated at init)
+    0x00AF_FA00_0000_FFFF, // 0x28: 64-bit user code (DPL 3, L=1, P=1)
+    0x00CF_F200_0000_FFFF, // 0x30: user data (DPL 3, P=1)
 ]);
 
 #[repr(C, packed)]
@@ -95,6 +106,18 @@ impl IdtEntry {
             selector: KERNEL_CS,
             ist,
             type_attr: 0x8E, // Present, DPL=0, 64-bit interrupt gate
+            offset_mid: ((handler_addr >> 16) & 0xFFFF) as u16,
+            offset_high: ((handler_addr >> 32) & 0xFFFF_FFFF) as u32,
+            reserved: 0,
+        }
+    }
+
+    const fn user_interrupt_gate(handler_addr: u64) -> Self {
+        Self {
+            offset_low: (handler_addr & 0xFFFF) as u16,
+            selector: KERNEL_CS,
+            ist: 0,
+            type_attr: 0xEE, // Present, DPL=3, 64-bit interrupt gate (syscall)
             offset_mid: ((handler_addr >> 16) & 0xFFFF) as u16,
             offset_high: ((handler_addr >> 32) & 0xFFFF_FFFF) as u32,
             reserved: 0,
@@ -193,6 +216,12 @@ AUXOS_EXC_NOERR 28
 AUXOS_EXC_ERR   29
 AUXOS_EXC_ERR   30
 AUXOS_EXC_NOERR 31
+AUXOS_EXC_NOERR 32
+AUXOS_EXC_NOERR 128
+
+.global auxos_spurious_irq
+auxos_spurious_irq:
+    iretq
 
 auxos_exception_common:
     push rax
@@ -245,14 +274,23 @@ AUXOS_EXC_STUBS:
     .quad auxos_exc_20, auxos_exc_21, auxos_exc_22, auxos_exc_23
     .quad auxos_exc_24, auxos_exc_25, auxos_exc_26, auxos_exc_27
     .quad auxos_exc_28, auxos_exc_29, auxos_exc_30, auxos_exc_31
+    .popsection
+
+.pushsection .rodata
+.align 8
+.global AUXOS_EXTRA_STUBS
+AUXOS_EXTRA_STUBS:
+    .quad auxos_exc_32, auxos_exc_128, auxos_spurious_irq
 .popsection
 "#
 );
 
 // SAFETY: `AUXOS_EXC_STUBS` is defined in `.rodata` by the `global_asm!` block above as an
 // 8-byte-aligned static array of 32 non-null code addresses (`auxos_exc_0..auxos_exc_31`).
+// `AUXOS_EXTRA_STUBS` holds three non-null code addresses for vectors 32, 128, and 255.
 unsafe extern "C" {
     static AUXOS_EXC_STUBS: [u64; 32];
+    static AUXOS_EXTRA_STUBS: [u64; 3];
 }
 
 fn read_cr2() -> u64 {
@@ -291,13 +329,26 @@ fn exception_name(vector: u64) -> &'static str {
 }
 
 #[unsafe(no_mangle)]
-extern "C" fn auxos_exception_dispatch(frame: &ExceptionFrame) {
+extern "C" fn auxos_exception_dispatch(frame: &mut ExceptionFrame) {
+    if frame.vector == VECTOR_TIMER {
+        let from_user = (frame.cs & 3) == 3;
+        crate::sched::on_timer(from_user);
+        return;
+    }
+    if frame.vector == VECTOR_SYSCALL {
+        crate::syscall::dispatch(frame);
+        return;
+    }
     if frame.vector == VECTOR_BREAKPOINT {
         let _ = BREAKPOINT_HITS.fetch_add(1, Ordering::SeqCst);
         return;
     }
 
     let cr2 = read_cr2();
+    if (frame.cs & 3) == 3 {
+        crate::sched::handle_user_fault(frame.vector, frame.error_code, cr2);
+    }
+
     serial_println!(
         "AUXOS_PANIC reason={} vec={} rip={:#018x} cs={:#06x} rflags={:#018x} rsp={:#018x} err={:#x} cr2={:#018x}",
         exception_name(frame.vector),
@@ -370,6 +421,11 @@ pub(crate) unsafe fn init_gdt_and_idt() {
             IDT.0[vec] = IdtEntry::interrupt_gate(stub, ist);
         }
 
+        let extra = core::ptr::read_volatile(&raw const AUXOS_EXTRA_STUBS);
+        IDT.0[VECTOR_TIMER as usize] = IdtEntry::interrupt_gate(extra[0], 0);
+        IDT.0[VECTOR_SYSCALL as usize] = IdtEntry::user_interrupt_gate(extra[1]);
+        IDT.0[VECTOR_SPURIOUS] = IdtEntry::interrupt_gate(extra[2], 0);
+
         let idtr = DescriptorTablePointer {
             limit: (size_of::<Idt>() - 1) as u16,
             base: &raw const IDT as u64,
@@ -379,6 +435,78 @@ pub(crate) unsafe fn init_gdt_and_idt() {
             idtr = in(reg) &idtr,
             options(readonly, nostack, preserves_flags)
         );
+    }
+}
+
+/// Update the TSS Ring-0 stack pointer used when the CPU enters the kernel from Ring 3.
+///
+/// # Safety
+/// Must be called on a single core with interrupts disabled while TSS memory is static.
+pub(crate) unsafe fn set_kernel_stack(top: u64) {
+    // SAFETY: Caller guarantees single-core interrupts-disabled execution; TSS lives
+    // statically and is only updated at thread-switch boundaries.
+    unsafe {
+        TSS.rsp[0] = top;
+    }
+}
+
+/// Enable EFER.NXE so page-table NX bits are architecturally valid.
+pub(crate) fn enable_nxe() {
+    const MSR_EFER: u32 = 0xC000_0080;
+    let mut low: u32;
+    let mut high: u32;
+    // SAFETY: RDMSR of IA32_EFER in Ring 0 is side-effect free for this read.
+    unsafe {
+        asm!(
+            "rdmsr",
+            in("ecx") MSR_EFER,
+            out("eax") low,
+            out("edx") high,
+            options(nomem, nostack, preserves_flags)
+        );
+    }
+    low |= 1 << 11;
+    // SAFETY: WRMSR writes the valid EFER value preserving the upper dword read above.
+    unsafe {
+        asm!(
+            "wrmsr",
+            in("ecx") MSR_EFER,
+            in("eax") low,
+            in("edx") high,
+            options(nomem, nostack, preserves_flags)
+        );
+    }
+}
+
+/// Enable CR0.WP plus SMEP/SMAP when supported by the CPU.
+pub(crate) fn enable_write_protect_and_user_protections(smep: bool, smap: bool) {
+    let mut cr0: u64;
+    // SAFETY: Reading CR0 in Ring 0 has no side effects.
+    unsafe {
+        asm!("mov {}, cr0", out(reg) cr0, options(nomem, nostack, preserves_flags));
+    }
+    cr0 |= 1 << 16;
+    // SAFETY: Writing CR0 with WP set preserves all other bits just read.
+    unsafe {
+        asm!("mov cr0, {}", in(reg) cr0, options(nostack, preserves_flags));
+    }
+    if !smep && !smap {
+        return;
+    }
+    let mut cr4: u64;
+    // SAFETY: Reading CR4 in Ring 0 has no side effects.
+    unsafe {
+        asm!("mov {}, cr4", out(reg) cr4, options(nomem, nostack, preserves_flags));
+    }
+    if smep {
+        cr4 |= 1 << 20;
+    }
+    if smap {
+        cr4 |= 1 << 21;
+    }
+    // SAFETY: Writing CR4 with only SMEP/SMAP features reported by CPUID preserves others.
+    unsafe {
+        asm!("mov cr4, {}", in(reg) cr4, options(nostack, preserves_flags));
     }
 }
 

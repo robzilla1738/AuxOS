@@ -9,9 +9,9 @@ Zero third-party crates are required; every artifact builds 100% offline with `-
 | Path | Target | Role |
 | --- | --- | --- |
 | `boot/handoff/` | `no_std` (host-testable) | Versioned `#[repr(C)]` `BootHandoff` ABI, pure `#![no_std]` SHA-256, and strict pre-dereference & placement validation (`validate`, `validate_kernel_placement`, `validate_raw`). |
-| `boot/kernel/` | `x86_64-unknown-none` | Freestanding ELF64 kernel (`linker.ld`), COM1 16550 serial driver, GDT + TSS (IST1 double-fault stack) + 32-vector IDT, handoff & placement validation, live `.text`+`.rodata` SHA-256 self-check, `#BP` self-test, structured panic output, and Release 0 QEMU `isa-debug-exit` shutdown. |
+| `boot/kernel/` | `x86_64-unknown-none` | Freestanding ELF64 kernel (`linker.ld`), COM1 16550 serial driver, GDT + TSS (IST1 double-fault stack) + 256-vector IDT with Ring-3 code/data selectors, handoff & placement validation, live `.text`+`.rodata` SHA-256 self-check, `#BP` self-test, physical-frame allocator, W^X 4-level paging + direct map, per-process user address spaces, LAPIC timer preemption, thread state, Ring-3 syscall/supervisor workflow, fault containment, and QEMU shutdown. |
 | `boot/uefi-loader/` | `x86_64-unknown-uefi` | Minimal zero-dependency UEFI PE/COFF loader (`BOOTX64.EFI`): loads `\EFI\AUXOS\KERNEL.ELF`, validates & maps `PT_LOAD` segments, computes raw-ELF and loaded `.text`+`.rodata` SHA-256 measurements, discovers ACPI RSDP + GOP framebuffer + dynamically sized coalesced UEFI memory map, calls `ExitBootServices`, and jumps to `_start` with `rdi = &handoff`. |
-| `boot/qemu/` | Python 3.10+ stdlib | Pinned QEMU machine profile (`machine.json`) and end-to-end live verification harness (`run_boot_test.py`). |
+| `boot/qemu/` | Python 3.10+ stdlib | Pinned QEMU machine profile (`machine.json`) and end-to-end live verification harnesses: `run_boot_test.py` (`BOOT`) and `run_vm_test.py` (`VM`). |
 
 ## `BootHandoff` ABI v1 Contract
 
@@ -54,6 +54,13 @@ Every line emitted by the kernel or loader uses space-delimited `TAG key=value .
   - `AUXOS_MEMORY_SUMMARY regions=<n> usable_regions=<n> total_bytes=<u64> usable_bytes=<u64> acpi_bytes=<u64> reserved_bytes=<u64> kernel_bytes=<u64> fb_bytes=<u64> boot_reclaim_bytes=<u64>`
   - `AUXOS_MEMORY_REGION index=<n> base=<hex> len=<hex> kind=<kind>` (one per region)
   - `AUXOS_IDT_SELFTEST status=pass bp_hits=1`
+  - VM sequence (production kernel, deterministic across cold boots):
+    - `AUXOS_VM_PAGING status=pass kernel_wx=1 stack_guard_unmapped=1 user_isolation=1 nx=1 smep=1 smap=1`
+    - `AUXOS_VM_FRAMES status=pass zeroed_reuse=pass double_free=rejected unusable_free=rejected leak=0`
+    - Per-process events emitted in stable pid order (program order within each pid): `AUXOS_VM_USER pid=1 msg=supervisor_start`, `AUXOS_VM_USER pid=1 msg=supervisor_verified`, `AUXOS_VM_FAULT pid=2 vec=14 err=0x5 cr2=0x2000000 action=terminated`, `AUXOS_VM_USER pid=3 msg=worker_b_spawn_denied`, `AUXOS_VM_USER pid=3 msg=worker_b_done`
+    - `AUXOS_VM_RECLAIM status=pass process_zero_checks=3 leak=0`
+    - `AUXOS_VM_SCHED status=pass timer_preemption=observed thread_states=pass`
+    - `AUXOS_VM_SUMMARY status=pass supervisor=user_mode processes=3 fault_contained=1 spawn_denied=1 reclamation=complete`
   - `AUXOS_BOOT_READY status=ok`
 - Malformed handoff rejection:
   - `AUXOS_HANDOFF_REJECTED reason=<HandoffError::as_code()> handoff_ptr=<hex>`
@@ -98,6 +105,15 @@ cargo +nightly build -p auxos-boot-kernel \
 python3 -B -O /Users/robert/Desktop/AuxOS/boot/qemu/run_boot_test.py \
   --target-dir /tmp/auxos-boot-target \
   --report /tmp/auxos-boot-target/report.json
+
+# 6. VM verification suite (2 cold boots, exact deterministic VM evidence, frame/paging/fault checks)
+python3 -B -O /Users/robert/Desktop/AuxOS/boot/qemu/run_vm_test.py \
+  --target-dir /tmp/auxos-vm-target \
+  --report /tmp/auxos-vm-target/report.json
+
+# 7. Unified pin-gated VM verifier (also includes auxos-kernel-memory tests/clippy/fmt)
+/Users/robert/Desktop/AuxOS/build/verify.py verify-vm \
+  --out-dir /tmp/auxos-vm-verify
 ```
 
 ### QEMU Exit Codes (`isa-debug-exit`, `iobase=0xf4`, `iosize=0x04`)
@@ -111,6 +127,7 @@ QEMU computes the host process exit code as `(value << 1) | 1`:
 | `0x12` | `37` | CPU exception panic reported (`AUXOS_PANIC reason=<vec_name> ...`) |
 | `0x13` | `39` | Rust panic / stack guard corruption (`AUXOS_PANIC reason=...`) |
 | `0x14` | `41` | UEFI loader error (`AUXOS_LOADER_ERROR reason=...`) |
+| `0x15` | `43` | VM bring-up/verification failed (`AUXOS_VM_FAIL reason=...`) |
 
 ## Architecture Decision Records (ADRs)
 
@@ -146,7 +163,16 @@ Every `unsafe` block, `unsafe fn`, `unsafe extern "C"` declaration, and `global_
 | `kernel/src/arch.rs` (`global_asm!`, `unsafe extern "C"`, `init_gdt_and_idt`, `read_cr2`, `run_breakpoint_selftest`, `cpuid`) | Exception stubs + `AUXOS_EXC_STUBS`, `lgdt`/`ltr`/`lidt`, `cr2`, `int3`, `cpuid`, static table init | Single-core Ring 0 init with interrupts masked; `int3` uses default `asm!` options (neither `nomem` nor `nostack`) so stack frame push and `BREAKPOINT_HITS` write are visible to LLVM; `rbx` preserved across `cpuid`. |
 | `kernel/src/serial.rs` (`unsafe fn outb`/`inb`, `exit_machine`, `halt_forever`) | Ring 0 x86-64 I/O port instructions (`0x3F8..=0x3FD`, `0xF4`), `cli; hlt` | `outb`/`inb` are `unsafe fn` called only for COM1 with single-core Ring 0 exclusivity; `0xF4` targets Release 0 QEMU `isa-debug-exit` followed by `cli; hlt`. |
 | `uefi-loader/src/uefi.rs` & `main.rs` | `unsafe extern "efiapi" fn` UEFI FFI calls, zeroed `AllocatePages`, `copy_nonoverlapping`, loaded `.text`+`.rodata` read, `jmp` to kernel | All protocol fn pointers are `unsafe extern "efiapi" fn`; every page allocation is zero-initialized via `ptr::write_bytes` before constructing `&mut` references/slices; source (`AllocateAnyPages`) and destination (`AllocateAddress`) are disjoint; no `BootServices` call occurs after `ExitBootServices`. |
-| `handoff/src/sha256.rs`, `uefi-loader/src/elf.rs` | None | **Zero `unsafe` blocks.** |
+| `kernel/src/layout.rs` | `unsafe extern "C"` linker symbols | Only address-of reads of page-aligned linker section boundaries; never dereferenced as mutable data. |
+| `kernel/src/memory.rs` | `FrameBitmap` access, direct-map frame zero/fill/read | Single-core with interrupts disabled; `phys` is a validated managed frame; boot identity map is active before direct-map activation and the 4 GiB supervisor direct map after. |
+| `kernel/src/paging.rs` | page-table read/write, CR3 load, frame teardown | Page-table frames are exclusively owned allocated 4 KiB frames accessed through the active physical mapping; `index < 512`; teardown frees only private user tables/leaves and keeps the active kernel CR3 while running. |
+| `kernel/src/arch.rs` | `set_kernel_stack`, EFER/CR0/CR4, IDT/GDT asm, exception stubs | Single-core interrupts-disabled TSS update; CPUID-reported SMEP/SMAP only; every gate offset points to the non-null stubs table; exception frame matches 15-GPR + vector/error + iret layout. |
+| `kernel/src/timer.rs` | LAPIC MMIO writes, MSR read/write, legacy PIC mask data ports | LAPIC is mapped uncached writable supervisor `0xFEE0_0000` in the direct map; single-core Ring 0 owns APIC/PIC after paging install; only mask data ports are written. |
+| `kernel/src/sched.rs` | context switch asm, raw task/event stacks, `iretq` user entry, user pointer status write via uaccess | Single-core interrupts-disabled task/event access via raw pointers; stack tops are 16-byte aligned inside static 16 KiB kernel stacks mapped RW-NX; `iretq` clears all GPRs and uses validated user CS/DS/RSP in the process PML4; TSS RSP0 matches the scheduled task. |
+| `kernel/src/uaccess.rs` | STAC/CLAC, user copy/write | Caller proves `[addr, addr+len)` has present user leaves with required permissions via the current PML4 before any copy; AC window is bounded and closed immediately. |
+| `kernel/src/user_blob.rs` | `global_asm!` embedded Ring-3 blobs | Position-independent instructions plus RIP-relative messages in `.rodata.user`, copied to RX user pages; only Ring-3 instructions, `int 0x80`, and user stack. |
+| `kernel/src/syscall.rs`, `process.rs`, `vm.rs`, `main.rs` | Exception vector dispatch, handoff/measurement reads, `_start` boot asm | Existing boot-boundary checks unchanged; syscall vector frame pointer is the live kernel-stack interrupt frame; VM orchestration uses single-core interrupts-disabled kernel state. |
+| `kernel/memory/src/lib.rs`, `handoff/src/sha256.rs`, `uefi-loader/src/elf.rs` | None | **Zero `unsafe` blocks.** (`kernel/memory` is `#![forbid(unsafe_code)]`.) |
 
 ## Isolation of Test-Only Fault Scaffolding
 
@@ -154,4 +180,5 @@ Per `START-HERE.md`, production builds contain **zero** fault injection or test 
 
 - `auxos-uefi-loader` feature `test-malformed-handoff` is disabled by default; `run_boot_test.py` compiles it exclusively into `<target-dir>/test-fault`, scans production `BOOTX64.EFI` bytes to confirm absence of `FAULT.TXT`/`BADMAGIC`, and runs all 7 negative boots against the **unmodified production `KERNEL.ELF`**.
 - `auxos-boot-kernel` feature `test-fatal-exception` is disabled by default; `run_boot_test.py` compiles it exclusively into `<target-dir>/test-fault` and verifies `#UD` exception reporting against the **unmodified production `BOOTX64.EFI`** and `fault_kernel`'s own ELF `.text` span.
-- Removal plan: Once `VM`/`CAPS` add full userspace fault-containment tests, `test-fatal-exception` can be retired or moved into a dedicated kernel integration test image while retaining `test-malformed-handoff` as a permanent negative boot-loader fixture.
+- `boot/qemu/run_vm_test.py` reuses the production artifacts, rechecks production isolation (no `FAULT.TXT`/`BADMAGIC` markers in `BOOTX64.EFI` and differing fault variants), and runs two deterministic cold boots asserting the exact `AUXOS_VM_*` evidence suite; `kernel/memory` host tests cover allocator/page-entry negative cases, and `test-only` VM failure injection features are not present.
+- Removal plan: Once `CAPS`/`IPC` provide capability-backed process control and fault reporting, the embedded VM supervisor blob and `SYS_SPAWN` path are retired in favor of the user-space supervisor service; `test-fatal-exception` can be retired or moved into a dedicated kernel integration test image while retaining `test-malformed-handoff` as a permanent negative boot-loader fixture.

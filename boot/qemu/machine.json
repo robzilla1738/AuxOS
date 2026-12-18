@@ -25,7 +25,8 @@
       "handoff_rejected": 35,
       "exception_panic": 37,
       "rust_panic": 39,
-      "loader_error": 41
+      "loader_error": 41,
+      "vm_failed": 43
     }
   },
   "extra_flags": [

@@ -1,10 +1,20 @@
-//! AuxOS Release 0 freestanding x86-64 boot kernel.
+//! AuxOS Release 0 freestanding x86-64 boot kernel with VM bring-up.
 
 #![no_std]
 #![no_main]
 
 mod arch;
+mod layout;
+mod memory;
+mod paging;
+mod process;
+mod sched;
 mod serial;
+mod syscall;
+mod timer;
+mod uaccess;
+mod user_blob;
+mod vm;
 
 use core::arch::global_asm;
 use core::fmt;
@@ -12,7 +22,10 @@ use core::panic::PanicInfo;
 
 use auxos_boot_handoff::sha256::Sha256;
 use auxos_boot_handoff::{BootHandoff, HandoffError};
-use serial::{EXIT_EXCEPTION_PANIC, EXIT_HANDOFF_REJECTED, EXIT_OK, EXIT_RUST_PANIC};
+use layout::kernel_layout;
+use serial::{
+    EXIT_EXCEPTION_PANIC, EXIT_HANDOFF_REJECTED, EXIT_OK, EXIT_RUST_PANIC, EXIT_VM_FAILED,
+};
 
 // SAFETY: Entry point `_start` runs in 64-bit Ring 0 after UEFI `ExitBootServices` with
 // `rdi = handoff_ptr`. It masks interrupts, clears DF, establishes the 16-byte-aligned
@@ -42,26 +55,6 @@ _start:
 .popsection
 "#
 );
-
-// SAFETY: Linker-exported section boundary symbols from `boot/kernel/linker.ld`.
-// Only their addresses are taken (`&raw const`), except `[__text_start..__rodata_end)`
-// and `[__stack_guard_start..__stack_guard_end)` which are read as immutable byte slices.
-unsafe extern "C" {
-    static __kernel_start: u8;
-    static __text_start: u8;
-    static __text_end: u8;
-    static __rodata_start: u8;
-    static __rodata_end: u8;
-    static __data_start: u8;
-    static __data_end: u8;
-    static __bss_start: u8;
-    static __bss_end: u8;
-    static __stack_guard_start: u8;
-    static __stack_guard_end: u8;
-    static __stack_bottom: u8;
-    static __stack_top: u8;
-    static __kernel_end: u8;
-}
 
 struct HexDigest<'a>(&'a [u8; 32]);
 
@@ -94,23 +87,22 @@ extern "C" fn kernel_main(handoff_ptr: *const BootHandoff) -> ! {
         arch::init_gdt_and_idt();
     }
 
-    let kernel_start = &raw const __kernel_start as u64;
-    let kernel_end = &raw const __kernel_end as u64;
+    let layout = kernel_layout();
 
     // Validate the UEFI handoff header, placement disjointness from `[kernel_start, kernel_end)`,
     // checksums, memory map, and `KernelAndModules` coverage strictly before trusting map entries.
     // SAFETY: UEFI identity-maps low physical memory; `validate_raw` checks null, alignment,
     // kernel-span disjointness, and SHA-256 header checksum before dereferencing `memory_map_ptr`.
     let (handoff, regions, summary) =
-        match unsafe { auxos_boot_handoff::validate_raw(handoff_ptr, kernel_start, kernel_end) } {
+        match unsafe { auxos_boot_handoff::validate_raw(handoff_ptr, layout.start, layout.end) } {
             Ok(validated) => validated,
             Err(err) => reject_handoff(err, handoff_ptr),
         };
 
     // Independently hash live in-memory immutable kernel segments (`.text` + `.rodata`) and
     // verify against the loader's `kernel_loaded_sha256` measurement.
-    let rx_ro_start = &raw const __text_start as usize;
-    let rx_ro_end = &raw const __rodata_end as usize;
+    let rx_ro_start = layout.text_start as usize;
+    let rx_ro_end = layout.rodata_end as usize;
     // SAFETY: `linker.ld` places `.text` and `.rodata` contiguously as immutable loaded
     // segments (`rx_ro_start <= rx_ro_end`), mapped readable for `'static` kernel lifetime.
     let loaded_rx_ro =
@@ -120,8 +112,8 @@ extern "C" fn kernel_main(handoff_ptr: *const BootHandoff) -> ! {
     }
 
     // Verify the 4 KiB stack guard page remained untouched during early boot.
-    let guard_start = &raw const __stack_guard_start as usize;
-    let guard_end = &raw const __stack_guard_end as usize;
+    let guard_start = layout.stack_guard_start as usize;
+    let guard_end = layout.stack_guard_end as usize;
     // SAFETY: `linker.ld` reserves a zero-initialized 4 KiB `.stack` guard page at
     // `[__stack_guard_start, __stack_guard_end)`, readable in Ring 0 identity mapping.
     let guard_bytes =
@@ -168,20 +160,20 @@ extern "C" fn kernel_main(handoff_ptr: *const BootHandoff) -> ! {
     );
     serial_println!(
         "AUXOS_KERNEL_LAYOUT start={:#018x} text={:#018x}..{:#018x} rodata={:#018x}..{:#018x} data={:#018x}..{:#018x} bss={:#018x}..{:#018x} stack_guard={:#018x}..{:#018x} stack={:#018x}..{:#018x} end={:#018x}",
-        kernel_start,
-        &raw const __text_start as u64,
-        &raw const __text_end as u64,
-        &raw const __rodata_start as u64,
-        &raw const __rodata_end as u64,
-        &raw const __data_start as u64,
-        &raw const __data_end as u64,
-        &raw const __bss_start as u64,
-        &raw const __bss_end as u64,
-        &raw const __stack_guard_start as u64,
-        &raw const __stack_guard_end as u64,
-        &raw const __stack_bottom as u64,
-        &raw const __stack_top as u64,
-        kernel_end,
+        layout.start,
+        layout.text_start,
+        layout.text_end,
+        layout.rodata_start,
+        layout.rodata_end,
+        layout.data_start,
+        layout.data_end,
+        layout.bss_start,
+        layout.bss_end,
+        layout.stack_guard_start,
+        layout.stack_guard_end,
+        layout.stack_bottom,
+        layout.stack_top,
+        layout.end,
     );
     serial_println!(
         "AUXOS_HANDOFF abi={} flags={:#010x} rsdp={:#018x} kernel_phys={:#018x}..{:#018x} fb_base={:#018x} fb_size={:#x} fb_w={} fb_h={} fb_stride={} fb_fmt={}",
@@ -232,6 +224,12 @@ extern "C" fn kernel_main(handoff_ptr: *const BootHandoff) -> ! {
     }
 
     serial_println!("AUXOS_IDT_SELFTEST status=pass bp_hits={bp_hits}");
+
+    if let Err(reason) = vm::run(&layout, &cpu, regions) {
+        serial_println!("AUXOS_VM_FAIL reason={reason}");
+        serial::exit_machine(EXIT_VM_FAILED);
+    }
+
     serial_println!("AUXOS_BOOT_READY status=ok");
     serial::exit_machine(EXIT_OK);
 }

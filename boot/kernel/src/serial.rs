@@ -11,6 +11,7 @@ pub(crate) const EXIT_OK: u32 = 0x10; // host exit 33
 pub(crate) const EXIT_HANDOFF_REJECTED: u32 = 0x11; // host exit 35
 pub(crate) const EXIT_EXCEPTION_PANIC: u32 = 0x12; // host exit 37
 pub(crate) const EXIT_RUST_PANIC: u32 = 0x13; // host exit 39
+pub(crate) const EXIT_VM_FAILED: u32 = 0x15; // host exit 43
 
 /// Write a single byte to an x86-64 I/O port.
 ///
