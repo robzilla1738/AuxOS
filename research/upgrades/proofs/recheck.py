@@ -191,7 +191,9 @@ def check_pinned_definitions(root: Path, manifest: dict) -> dict:
     }
 
 
-def load_model(root: Path, manifest: dict, extracted: dict) -> tuple[dict, dict]:
+def load_model(
+    root: Path, manifest: dict, extracted: dict, smt_constants: dict
+) -> tuple[dict, dict]:
     model_rel = manifest["model_check"]["model_file"]
     model_path = root / model_rel
     if not model_path.is_file():
@@ -235,6 +237,47 @@ def load_model(root: Path, manifest: dict, extracted: dict) -> tuple[dict, dict]
     }
     if set(phase_names) != set(expected_phase_shape):
         fail(f"model phases diverge: {phase_names}")
+    if phase_names != list(expected_phase_shape):
+        fail(f"model phase order mismatch: {phase_names}")
+    if actions != ["Export", "Restore", "CommitCheckpoint", "ConfirmComplete"]:
+        fail(f"model action order mismatch: {actions}")
+    if fault_names != ["None", "BeforeFlush1", "AfterFlush1", "BeforeFlush2", "AfterFlush2"]:
+        fail(f"model fault order mismatch: {fault_names}")
+    for kind, expected_names in (
+        (
+            "phase",
+            [
+                "P_SOURCE_READY",
+                "P_EXPORTED",
+                "P_RESTORE_INTERRUPTED",
+                "P_RESTORED",
+                "P_CHECKPOINT_INTERRUPTED",
+                "P_MIGRATED",
+            ],
+        ),
+        (
+            "action",
+            ["ACT_EXPORT", "ACT_RESTORE", "ACT_COMMIT", "ACT_CONFIRM"],
+        ),
+        (
+            "fault",
+            [
+                "FAULT_NONE",
+                "FAULT_BEFORE_FLUSH_1",
+                "FAULT_AFTER_FLUSH_1",
+                "FAULT_BEFORE_FLUSH_2",
+                "FAULT_AFTER_FLUSH_2",
+            ],
+        ),
+    ):
+        for value, smt_name in enumerate(expected_names):
+            if smt_name not in smt_constants:
+                fail(f"SMT {kind} encoding constant missing: {smt_name}")
+            if int(smt_constants[smt_name]) != value:
+                fail(
+                    f"SMT {kind} encoding diverges for {smt_name}: "
+                    f"{smt_constants[smt_name]} != {value}"
+                )
     for name, (target, checkpoint) in expected_phase_shape.items():
         if phase_map[name]["target_presence"] != target or phase_map[name]["checkpoint_schema"] != checkpoint:
             fail(f"phase shape mismatch for {name}: {phase_map[name]}")
@@ -261,6 +304,19 @@ def load_model(root: Path, manifest: dict, extracted: dict) -> tuple[dict, dict]
         <= extracted["update_max_supported_schema"]
     ):
         fail("v2 release range outside update supported schema")
+    for smt_name, expected_value in (
+        ("V1_MIN_SCHEMA", v1["min_schema"]),
+        ("V1_MAX_SCHEMA", v1["max_schema"]),
+        ("V2_MIN_SCHEMA", v2["min_schema"]),
+        ("V2_MAX_SCHEMA", v2["max_schema"]),
+    ):
+        if smt_name not in smt_constants:
+            fail(f"SMT release constant missing: {smt_name}")
+        if int(smt_constants[smt_name]) != int(expected_value):
+            fail(
+                f"SMT release constant diverges for {smt_name}: "
+                f"{smt_constants[smt_name]} != {expected_value}"
+            )
 
     def v1_supports(schema: int) -> bool:
         return v1["min_schema"] <= schema <= v1["max_schema"]
@@ -525,7 +581,9 @@ def main() -> int:
         fail("unsupported proof manifest schema/task")
 
     checked = check_pinned_definitions(root, manifest)
-    model_report, _model = load_model(root, manifest, checked["extracted"])
+    model_report, _model = load_model(
+        root, manifest, checked["extracted"], checked["smt_constants"]
+    )
     z3_path, z3_reason = find_z3(manifest)
     if z3_path is not None:
         z3_report = run_z3(z3_path, manifest, root)

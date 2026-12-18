@@ -1531,6 +1531,123 @@ fn disconnect_mid_handoff_transitions_preserve_state_and_idempotency() {
 }
 
 #[test]
+fn grant_attenuation_bounds_expiry_and_revocation_cascades() {
+    let (mut origin, root) = create_origin_workspace(WS);
+    assert_eq!(
+        must_err(origin.attenuate_grant(
+            OWNER,
+            &root.token,
+            WS,
+            GrantRequest::new(BOB, Rights::READ, NOW + 1, EXPIRES + 1),
+        )),
+        ContinuityError::InvalidExpiry
+    );
+    let child = must_ok(origin.attenuate_grant(
+        OWNER,
+        &root.token,
+        WS,
+        GrantRequest::new(BOB, Rights::READ | Rights::EDIT, NOW + 1, EXPIRES),
+    ));
+    let grandchild = must_ok(origin.attenuate_grant(
+        BOB,
+        &child.token,
+        WS,
+        GrantRequest::new(CAROL, Rights::READ, NOW + 2, EXPIRES),
+    ));
+    let sibling = must_ok(origin.attenuate_grant(
+        OWNER,
+        &root.token,
+        WS,
+        GrantRequest::new(CAROL, Rights::READ, NOW + 2, EXPIRES),
+    ));
+    let independent = must_ok(origin.issue_fresh_grant(
+        OWNER,
+        WS,
+        GrantRequest::new(CAROL, Rights::READ, NOW + 2, EXPIRES),
+    ));
+    assert!(
+        origin
+            .authorize_grant(&child.token, WS, Rights::READ, NOW + 3)
+            .is_ok()
+    );
+    let fresh_package =
+        must_ok(origin.export_handoff(&root.token, WS, MACHINE_ARM, full_offered(), NOW + 3));
+    assert!(fresh_package.verify().is_ok());
+
+    must_ok(origin.revoke_grant(OWNER, &child.token));
+    assert_eq!(
+        must_err(origin.authorize_grant(&child.token, WS, Rights::READ, NOW + 4)),
+        ContinuityError::GrantRevoked
+    );
+    assert_eq!(
+        must_err(origin.authorize_grant(&grandchild.token, WS, Rights::READ, NOW + 4)),
+        ContinuityError::GrantRevoked
+    );
+    assert!(
+        origin
+            .authorize_grant(&root.token, WS, Rights::READ, NOW + 4)
+            .is_ok()
+    );
+    assert!(
+        origin
+            .authorize_grant(&sibling.token, WS, Rights::READ, NOW + 4)
+            .is_ok()
+    );
+    assert!(
+        origin
+            .authorize_grant(&independent.token, WS, Rights::READ, NOW + 4)
+            .is_ok()
+    );
+
+    must_ok(origin.revoke_grant(OWNER, &root.token));
+    assert_eq!(
+        must_err(origin.authorize_grant(&root.token, WS, Rights::READ, NOW + 5)),
+        ContinuityError::GrantRevoked
+    );
+    assert_eq!(
+        must_err(origin.authorize_grant(&sibling.token, WS, Rights::READ, NOW + 5)),
+        ContinuityError::GrantRevoked
+    );
+    assert_eq!(
+        must_err(origin.authorize_grant(&grandchild.token, WS, Rights::READ, NOW + 5)),
+        ContinuityError::GrantRevoked
+    );
+    assert!(
+        origin
+            .authorize_grant(&independent.token, WS, Rights::READ, NOW + 5)
+            .is_ok()
+    );
+
+    let invalid_schema = EndpointCapabilities {
+        architecture: Architecture::Aarch64,
+        schema_version: 0,
+        components: Vec::new(),
+    };
+    assert_eq!(
+        must_err(Endpoint::new(MACHINE_ARM, OWNER, invalid_schema)),
+        ContinuityError::InvalidArgument
+    );
+    let duplicate_components = EndpointCapabilities {
+        architecture: Architecture::Aarch64,
+        schema_version: 2,
+        components: vec![
+            must_ok(ComponentVersion::new(
+                "aurora.canvas",
+                Version::new(3, 4, 0),
+            )),
+            must_ok(ComponentVersion::new(
+                "aurora.canvas",
+                Version::new(3, 5, 0),
+            )),
+        ],
+    };
+    assert_eq!(
+        must_err(Endpoint::new(MACHINE_ARM, OWNER, duplicate_components)),
+        ContinuityError::DuplicateComponent
+    );
+}
+
+#[test]
 fn grant_staged_handoff_and_capability_bounds_fail_closed() {
     let mut endpoint = must_ok(Endpoint::new(
         MACHINE_ARM,

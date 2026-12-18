@@ -478,6 +478,14 @@ impl ComputePool {
         validate_workload(workload)?;
         let scope = validated_scope(workload, scope)?;
         let local = local_energy(&self.config.local, workload.spec.work_units)?;
+        if scope.total_bytes() > self.config.max_input_bytes
+            || workload.spec.output_bytes > self.config.max_output_bytes
+        {
+            return Ok(DelegationDecision::LocalOnly {
+                local_energy: local,
+                reason: LocalReason::WorkTooLarge,
+            });
+        }
         let mut best: Option<(u64, WorkerId, GrantId, u64, EnergyBreakdown)> = None;
         let mut saw_trusted = false;
         let mut saw_permitted = false;

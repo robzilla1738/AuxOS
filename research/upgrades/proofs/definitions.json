@@ -174,7 +174,7 @@
   "pinned_definitions": {
     "research/upgrades/proofs/model.json": "e1f4b3891415c1c38ba6613de1a76641f7b838231bcb5a381a2b3a2dd1cd68b0",
     "research/upgrades/src/model.rs": "899ce97c01b71137da895f13a2000fb5fd35662486d8b37bc6d7bb72058fe518",
-    "research/upgrades/src/native.rs": "bb50137d749a369d179a71b8e8b7f9683191a5721a30393cb8991b373c4dc7e2",
+    "research/upgrades/src/native.rs": "55d252b5eec3a61eba6d82257b541721f297e1873c751fb14c10ad1d20ce0ece",
     "services/block/src/lib.rs": "3e0bb405e31bceab60ed91f81ca7853a2abdf7bb3b24ea6e166d8d2be39d4e29",
     "services/storage/src/lib.rs": "df2c70271516b13f0e7966d3a9b64ecb2375c5daab6fb46332f89e6f3d14cc41",
     "services/update/src/lib.rs": "78717783afbef3d70bc6c87e4d1030b0bcf090f7e0e5e0ff0b08b910fd1e38c0"

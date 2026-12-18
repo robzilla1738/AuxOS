@@ -269,12 +269,30 @@ impl GrantTable {
     }
 
     pub(crate) fn revoke_token(&mut self, token: &GrantToken) -> Result<(), ContinuityError> {
-        let record = self
+        let target_id = self
             .records
-            .iter_mut()
+            .iter()
             .find(|record| record.grant.token == *token)
+            .map(|record| record.grant.id)
             .ok_or(ContinuityError::UnknownToken)?;
-        record.revoked = true;
+        let mut revoked_ids = Vec::new();
+        revoked_ids.push(target_id);
+        let mut index = 0usize;
+        while index < revoked_ids.len() {
+            let parent_id = revoked_ids[index];
+            for record in &self.records {
+                if record.grant.parent == Some(parent_id) && !revoked_ids.contains(&record.grant.id)
+                {
+                    revoked_ids.push(record.grant.id);
+                }
+            }
+            index += 1;
+        }
+        for record in &mut self.records {
+            if revoked_ids.contains(&record.grant.id) {
+                record.revoked = true;
+            }
+        }
         Ok(())
     }
 

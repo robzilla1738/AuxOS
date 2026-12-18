@@ -100,7 +100,10 @@ pending-effect reconciliation/fencing with zero duplicate external executions.
   consults or revives source tokens.
 - `Endpoint::attenuate_grant(actor, parent_token, workspace_id, GrantRequest)` requires a current
   valid parent grant and `actor == parent.grantee || actor == owner`; child rights must be a subset
-  of parent rights and delegation depth is bounded.
+  of parent rights, child expiry cannot exceed parent expiry, and delegation depth is bounded.
+  Revoking a grant token also revokes every grant derived from it transitively.
+- `Endpoint::new` revalidates the endpoint capability descriptor (non-zero schema, bounded sorted
+  unique component versions) even when constructed through public fields.
 - `authorize_grant` rejects wrong-machine tokens (`WrongMachine`), unknown tokens, wrong-workspace
   scope, stale epochs, expired grants, insufficient rights, revoked grants, and moved-out
   workspaces. A source token presented to the destination is rejected as `WrongMachine` before and
@@ -237,10 +240,11 @@ cargo clippy --manifest-path research/continuity/Cargo.toml --offline --all-targ
 cargo run --manifest-path research/continuity/Cargo.toml --offline --bin move_drill
 ```
 
-The 9 contract tests cover the deterministic drill, typed bounds/versions/edit invariants,
+The 10 contract tests cover the deterministic drill, typed bounds/versions/edit invariants,
 component/schema/snapshot/package integrity, fresh attenuated grants and old-token revocation,
-three-way clean/conflict/explicit resolution, pending effect idempotency/fencing/ack-loss, effect
-authorization/limits, disconnect transitions, and grant/staged/capability bounds.
+grant expiry bounds and transitive revocation cascade, three-way clean/conflict/explicit
+resolution, pending effect idempotency/fencing/ack-loss, effect authorization/limits, disconnect
+transitions, and grant/staged/capability bounds.
 
 The drill runs both `x86_64 -> aarch64` and `aarch64 -> x86_64` simulated directions, disconnecting
 the origin after package acceptance and before destination resume. Counts in the report are

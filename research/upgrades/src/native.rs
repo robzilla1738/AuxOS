@@ -729,6 +729,29 @@ impl<'a> RunContext<'a> {
     }
 }
 
+/// Choose the next native recovery action from durable target/checkpoint observations only.
+pub fn recovery_action_for_observation(observed: &ObservedState) -> MigResult<Action> {
+    if !observed.source_ack_intact {
+        return error("durable source acknowledged objects are not intact");
+    }
+    if !observed.target_exact {
+        return error(format!(
+            "durable target is partial or inexact: {}",
+            observed.target_presence.as_str()
+        ));
+    }
+    match (observed.target_presence, observed.checkpoint_schema) {
+        (TargetObservation::Clean, MIGRATION_SCHEMA_V1) => Ok(Action::Restore),
+        (TargetObservation::Restored, MIGRATION_SCHEMA_V1) => Ok(Action::CommitCheckpoint),
+        (TargetObservation::Restored, MIGRATION_SCHEMA_V2) => Ok(Action::ConfirmComplete),
+        _ => error(format!(
+            "no recovery action for durable target={} checkpoint={}",
+            observed.target_presence.as_str(),
+            observed.checkpoint_schema
+        )),
+    }
+}
+
 fn compare_observation(predicted: ModelObservation, observed: &ObservedState) -> Vec<String> {
     let mut mismatches = Vec::new();
     let observed_target = match observed.target_presence {
@@ -945,10 +968,8 @@ fn run_scenario(fixture: &Fixture, spec: &ScenarioSpec, name: String) -> MigResu
     }
     let mut confirmed = false;
     for _ in 0..8 {
-        let action = match recovery_action(runner.model.phase) {
-            Ok(value) => value,
-            Err(e) => return error(format!("recovery planner failed: {e}")),
-        };
+        let observed = runner.context.observe()?;
+        let action = recovery_action_for_observation(&observed)?;
         runner.run_action(action, Fault::None)?;
         if action == Action::ConfirmComplete {
             confirmed = true;
@@ -1164,7 +1185,9 @@ pub fn run_all_scenarios() -> MigResult<DrillReport> {
 #[derive(Debug, Clone)]
 pub struct GapProbe {
     pub restore_nonempty_rejected: bool,
+    pub restore_retry_preserved_target: bool,
     pub checkpoint_commit_idempotent: bool,
+    pub checkpoint_commit_persisted: bool,
     pub restore_rejection_error: String,
 }
 
@@ -1195,7 +1218,7 @@ pub fn probe_implementation_gaps() -> MigResult<GapProbe> {
     let restored_durable = target_probe.durable();
     drop(restored);
 
-    let (retry_disk, _) = SimDisk::from_durable(&restored_durable, None);
+    let (retry_disk, retry_probe) = SimDisk::from_durable(&restored_durable, None);
     let restore_rejection_error = match StorageService::restore_into_clean(
         retry_disk,
         &TEST_MASTER_KEY,
@@ -1209,8 +1232,19 @@ pub fn probe_implementation_gaps() -> MigResult<GapProbe> {
         Err(e) => e.to_string(),
     };
     let restore_nonempty_rejected = restore_rejection_error == "target_not_empty";
+    let retry_durable = retry_probe.durable();
+    let (audit_disk, _) = SimDisk::from_durable(&retry_durable, None);
+    let restored_target_preserved = match StorageService::open(audit_disk, &TEST_MASTER_KEY) {
+        Ok(audit) => fixture
+            .acknowledged
+            .iter()
+            .all(|object| object_matches(&audit, object)),
+        Err(_) => false,
+    };
+    let restore_retry_preserved_target =
+        restore_nonempty_rejected && retry_durable == restored_durable && restored_target_preserved;
 
-    let (update_disk, _) = SimDisk::from_durable(&fixture.update_durable, None);
+    let (update_disk, update_probe) = SimDisk::from_durable(&fixture.update_durable, None);
     let mut update = match UpdateService::open(update_disk) {
         Ok(value) => value,
         Err(e) => return error(format!("gap probe update open failed: {e}")),
@@ -1227,10 +1261,19 @@ pub fn probe_implementation_gaps() -> MigResult<GapProbe> {
     let checkpoint_commit_idempotent = checkpoint_before.schema_version == MIGRATION_SCHEMA_V1
         && first.schema_version == MIGRATION_SCHEMA_V2
         && second == first;
+    let durable_after_second = update_probe.durable();
+    let (reopen_disk, _) = SimDisk::from_durable(&durable_after_second, None);
+    let reopened_checkpoint_matches = match UpdateService::open(reopen_disk) {
+        Ok(reopened) => reopened.checkpoint() == second,
+        Err(_) => false,
+    };
+    let checkpoint_commit_persisted = checkpoint_commit_idempotent && reopened_checkpoint_matches;
 
     Ok(GapProbe {
         restore_nonempty_rejected,
+        restore_retry_preserved_target,
         checkpoint_commit_idempotent,
+        checkpoint_commit_persisted,
         restore_rejection_error,
     })
 }

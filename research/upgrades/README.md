@@ -43,7 +43,8 @@ AfterFlush1, BeforeFlush2, AfterFlush2}` at either publish:
   Uncommitted checkpoint faults leave checkpoint 1 with the restored target intact.
 - **Recovery:** the deterministic recovery planner (inspect durable target branch presence
   and UPDATE checkpoint, then skip/retry `Restore` / `CommitCheckpoint` / `ConfirmComplete`)
-  reaches `Migrated` (target fully restored, schema 2, v2 boot active, v1 rollback denied,
+  drives the native recovery loop from reopened durable observations after every scenario
+  and reaches `Migrated` (target fully restored, schema 2, v2 boot active, v1 rollback denied,
   0 acknowledged objects lost) in at most two recovery actions from every non-initial model
   phase, and within eight bounded loop iterations in the native driver.
 
@@ -59,7 +60,7 @@ AfterFlush1, BeforeFlush2, AfterFlush2}` at either publish:
 | `proofs/migration.smt2` | 8 SMT-LIB2 obligations (all `unsat`), pinned Z3 5.5.0. |
 | `proofs/model.json` | Canonical machine-readable transition table, phases, faults, release schema ranges, recovery actions, invariants, expected counts. |
 | `proofs/definitions.json` | Pinned hashes and anchors for service/model files, extracted native definitions, proof artifact hash/obligations, pinned Z3, assumptions, unsupported cases, gaps, open claims. |
-| `proofs/recheck.py` | Verifies pins/anchors/extractions/proof hashes, runs an independent Python model/property check (120 transition combinations, 22 valid transitions, invariants, reachability, recovery paths), and runs all SMT obligations through pinned Z3 when available. |
+| `proofs/recheck.py` | Verifies pins/anchors/extractions/proof hashes, cross-checks pinned SMT schema/enum encodings against the model, runs an independent Python model/property check (120 transition combinations, 22 valid transitions, invariants, reachability, recovery paths), and runs all SMT obligations through pinned Z3 when available. |
 | `run_drill.py` | Builds/runs `migrate-drill`, runs `recheck.py`, writes the coverage report, and prints the `MIGRATE_DRILL` line. |
 
 The crate is a standalone workspace (`[workspace]` in `Cargo.toml`) with path dependencies
@@ -144,10 +145,11 @@ SMT recheck; `--require-z3` makes Z3 mandatory.
    the checkpoint/schema safety contract but does not implement a v2 storage format.
 2. **`migration_coordinator_and_idempotent_resume_missing`** — No production coordinator or
    journal binds STORE restore to UPDATE checkpoint commit. `restore_into_clean` rejects a
-   non-empty target (`TargetNotEmpty` on retry, confirmed by `probe_implementation_gaps`),
-   while `commit_schema_checkpoint` is idempotent for an unchanged schema. The research
-   harness recovery planner must inspect target branch presence and checkpoint state to
-   skip/retry; only one branch is exported/restored per migration.
+   non-empty target (`TargetNotEmpty` on retry, confirmed by `probe_implementation_gaps`, which
+   also confirms the rejected retry leaves the restored durable target byte-for-byte intact),
+   while `commit_schema_checkpoint` is idempotent for an unchanged schema (reopened durable
+   checkpoint verified). The research harness recovery planner must inspect target branch
+   presence and checkpoint state to skip/retry; only one branch is exported/restored per migration.
 
 ## Assumptions
 

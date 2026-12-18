@@ -91,6 +91,21 @@ class SnapshotImmutabilityTests(unittest.TestCase):
         with self.assertRaises(SnapshotIntegrityError):
             other_store.get(snapshot.snapshot_id)
 
+    def test_tampered_snapshot_payload_with_original_bytes_is_rejected(self) -> None:
+        store = SnapshotStore()
+        snapshot = store.seal(sample_snapshot_payload())
+        tampered_payload = snapshot.to_dict()
+        tampered_payload["workload"]["tasks"] = 999
+        tampered = Snapshot(
+            snapshot_id=snapshot.snapshot_id,
+            canonical_bytes=snapshot.canonical_bytes,
+            payload=tampered_payload,
+        )
+        with self.assertRaises(SnapshotIntegrityError):
+            store.verify(tampered)
+        with self.assertRaises(SnapshotIntegrityError):
+            ForkManager(store).fork(tampered, sample_revision(), label="tampered-payload")
+
 
 class ForkIsolationTests(unittest.TestCase):
     def test_forks_have_distinct_ids_and_isolated_external_logs(self) -> None:

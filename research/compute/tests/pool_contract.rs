@@ -2024,6 +2024,26 @@ fn direct_worker_protocol_rejects_tamper_replay_and_forged_cancel() -> TestResul
         worker.receive(&short_signed, 1_005),
         PoolError::DeadlineMissed,
     )?;
+    let mut tampered_digest_request = manual_request(&worker, &workload, &scope, 86, 97, 1_000)?;
+    tampered_digest_request.workload_digest[0] ^= 0x01;
+    let tampered_digest_signed = SignedRequest {
+        mac: request_mac(&fixture.primary_key, &tampered_digest_request),
+        request: tampered_digest_request,
+    };
+    expect_err(
+        worker.receive(&tampered_digest_signed, 1_000),
+        PoolError::RequestMismatch,
+    )?;
+    let mut deadline_extended_request = manual_request(&worker, &workload, &scope, 87, 98, 1_000)?;
+    deadline_extended_request.deadline_tick = 1_010;
+    let deadline_extended_signed = SignedRequest {
+        mac: request_mac(&fixture.primary_key, &deadline_extended_request),
+        request: deadline_extended_request,
+    };
+    expect_err(
+        worker.receive(&deadline_extended_signed, 1_000),
+        PoolError::RequestMismatch,
+    )?;
 
     let valid_result = worker.finish(88, 1_028)?;
     assert!(constant_time_eq(
@@ -2204,6 +2224,57 @@ fn config_validation_and_capacity_limits() -> TestResult {
     assert_eq!(TICK_MS, 1);
     assert_eq!(sha256_digest(b"x").len(), 32);
     assert_eq!(compute_scope_digest(1, &[]).len(), 32);
+    Ok(())
+}
+
+#[test]
+fn planner_respects_pool_config_input_and_output_limits() -> TestResult {
+    let workers = frozen_suite_workers();
+    let Some((primary_descriptor, primary_key)) = workers.first().cloned() else {
+        return Err("missing primary worker".into());
+    };
+    let workload = standard_workload(680, 1_000);
+    let scope = scope_inputs(&workload, &[1])?;
+
+    let mut input_limited_config = PoolConfig::fixture_default();
+    input_limited_config.max_input_bytes = 1_024;
+    let mut input_pool = ComputePool::new(input_limited_config)?;
+    input_pool.trust_worker(primary_descriptor.clone(), primary_key)?;
+    register_grant(
+        &mut input_pool,
+        1_400,
+        &workload,
+        &scope,
+        PRIMARY_WORKER_ID,
+        1_000,
+    )?;
+    match input_pool.plan_delegation(&workload, &scope, 1_000)? {
+        DelegationDecision::LocalOnly { reason, .. } => {
+            assert_eq!(reason, LocalReason::WorkTooLarge);
+        }
+        other => return Err(format!("expected local input limit, got {other:?}").into()),
+    }
+    input_pool.verify_invariants()?;
+
+    let mut output_limited_config = PoolConfig::fixture_default();
+    output_limited_config.max_output_bytes = 512;
+    let mut output_pool = ComputePool::new(output_limited_config)?;
+    output_pool.trust_worker(primary_descriptor, primary_key)?;
+    register_grant(
+        &mut output_pool,
+        1_401,
+        &workload,
+        &scope,
+        PRIMARY_WORKER_ID,
+        1_000,
+    )?;
+    match output_pool.plan_delegation(&workload, &scope, 1_000)? {
+        DelegationDecision::LocalOnly { reason, .. } => {
+            assert_eq!(reason, LocalReason::WorkTooLarge);
+        }
+        other => return Err(format!("expected local output limit, got {other:?}").into()),
+    }
+    output_pool.verify_invariants()?;
     Ok(())
 }
 

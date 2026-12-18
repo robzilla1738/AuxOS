@@ -9,8 +9,8 @@ use crate::auth::{AuthKey, constant_time_eq, hmac_sha256};
 use crate::error::PoolError;
 use crate::model::{
     CancelReason, DataClass, JobId, LeaseId, MAX_INPUT_ITEMS, MAX_PROTOCOL_LEASE_TICKS, Purpose,
-    ScopedInputItem, WorkerDescriptor, WorkerId, WorkloadKind, compute_output_digest,
-    compute_scope_digest, validate_auth_key,
+    ScopedInputItem, WorkerDescriptor, WorkerId, WorkloadKind, WorkloadSpec, compute_output_digest,
+    compute_scope_digest, compute_workload_digest, validate_auth_key,
 };
 
 pub const PROTOCOL_VERSION: u16 = 1;
@@ -302,6 +302,12 @@ impl SimulatedWorker {
         }
         if request.protocol_version != PROTOCOL_VERSION
             || request.worker_id != self.descriptor.worker_id
+            || request.request_id == 0
+            || request.lease_id == 0
+            || request.job_id == 0
+            || request.model_version == 0
+            || request.work_units == 0
+            || request.output_bytes == 0
         {
             return Err(PoolError::RequestMismatch);
         }
@@ -322,6 +328,9 @@ impl SimulatedWorker {
         if now_tick >= request.deadline_tick {
             return Err(PoolError::DeadlineMissed);
         }
+        if request.expires_at_tick > request.deadline_tick {
+            return Err(PoolError::RequestMismatch);
+        }
         if request.scoped_items.is_empty() {
             return Err(PoolError::InvalidScope);
         }
@@ -338,6 +347,20 @@ impl SimulatedWorker {
         }
         let recomputed_digest = compute_scope_digest(request.job_id, &request.scoped_items);
         if !constant_time_eq(&recomputed_digest, &request.input_scope_digest) {
+            return Err(PoolError::RequestMismatch);
+        }
+        let declared_spec = WorkloadSpec {
+            kind: request.kind,
+            model_version: request.model_version,
+            work_units: request.work_units,
+            output_bytes: request.output_bytes,
+            quality_floor_bps: request.quality_floor_bps,
+            deadline_tick: request.deadline_tick,
+            data_class: request.data_class,
+            purpose: request.purpose,
+        };
+        let expected_workload_digest = compute_workload_digest(request.job_id, &declared_spec);
+        if !constant_time_eq(&expected_workload_digest, &request.workload_digest) {
             return Err(PoolError::RequestMismatch);
         }
         let mut input_bytes: u64 = 0;

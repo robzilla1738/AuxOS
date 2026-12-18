@@ -111,6 +111,10 @@ class SnapshotStore:
         recomputed = _canonical_json(snapshot.to_dict())
         if recomputed != snapshot.canonical_bytes:
             raise SnapshotIntegrityError("snapshot payload is not canonical")
+        if not isinstance(snapshot.payload, Mapping):
+            raise SnapshotIntegrityError("snapshot payload must be an object")
+        if _canonical_json(_deep_thaw(snapshot.payload)) != snapshot.canonical_bytes:
+            raise SnapshotIntegrityError("snapshot payload does not match canonical bytes")
 
     def get(self, snapshot_id: str) -> Snapshot:
         try:

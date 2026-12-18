@@ -65,7 +65,7 @@ computed from the measured correct count, not hardcoded (a test verifies the
 | `evaluate.py` | Fits on training only, predicts all 20 held-out inputs **before** running the held-out oracle, runs the oracle through fresh isolated forks, compares directions, reports uncertainty/errors/interval misses, and prints the `FORK_DRILL` line. |
 | `datasets/` | Fixed `train_comparisons.json`, `heldout_comparisons.json`, `manifest.json` (seed, counts, threshold, SHA-256 digests, split contract). |
 | `evidence/` | Raw deterministic report JSON and summary/error log from the checked-in evaluation. |
-| `tests/` | 21 unittest cases covering immutability, fork isolation, effect blocking, deterministic simulation, fixed dataset/manifest integrity, generator reproducibility, prediction determinism, holdout separation, uncertainty/reporting, and honest fail status. |
+| `tests/` | 22 unittest cases covering immutability, payload/canonical-byte tamper rejection, fork isolation, effect blocking, deterministic simulation, fixed dataset/manifest integrity, generator reproducibility, prediction determinism, holdout separation, uncertainty/reporting, and honest fail status. |
 
 No third-party packages are used; Python 3.10+ standard library only. Run tests
 with `python3 -B` to avoid bytecode files.

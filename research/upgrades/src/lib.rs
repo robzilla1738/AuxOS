@@ -17,7 +17,7 @@ pub use model::{
     MODEL_PHASE_COUNT, ModelObservation, ModelState, Phase, StepResult, TargetPresence,
 };
 pub use native::{
-    DrillReport, GAP_IDS, GapProbe, ObservedState, ScenarioReport, TraceStep, build_fixture,
-    probe_implementation_gaps, run_all_scenarios,
+    DrillReport, GAP_IDS, GapProbe, ObservedState, ScenarioReport, TargetObservation, TraceStep,
+    build_fixture, probe_implementation_gaps, recovery_action_for_observation, run_all_scenarios,
 };
 pub use report::drill_report_json;

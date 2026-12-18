@@ -379,10 +379,11 @@ cargo +stable clippy --manifest-path research/compute/Cargo.toml --all-targets -
 cargo +stable test --manifest-path research/compute/Cargo.toml --offline --locked -- --nocapture
 ```
 
-The deterministic contract test suite (`tests/pool_contract.rs`, 20 tests) covers:
+The deterministic contract test suite (`tests/pool_contract.rs`, 21 tests) covers:
 
 - frozen suite determinism, pinned SHA-256, exact medians/totals/transfers/qualities/reasons,
   simulated/blocked labels, physical `None`, and exact drill line;
+- planner config input/output limits returning explicit `WorkTooLarge` before offering delegation;
 - SHA-256/HMAC known vectors (RFC 4231 case 1), constant-time comparison, redacted keys;
 - scoped input selection/releasable enforcement, order-independent digest, secret exclusion,
   cross-workload scope rejection, workload validation;
@@ -404,7 +405,8 @@ The deterministic contract test suite (`tests/pool_contract.rs`, 20 tests) cover
   lease mutation, mismatch without mutation, low/overstated quality rejection, early timing
   rejection, unknown worker, duplicate completion, late result expiry and failed accounting;
 - direct worker protocol replay/tamper/wrong-scope/wrong-key/wrong-worker/expired/early/deadline
-  requests, forged cancel MAC, cancel idempotence and unknown job cancellation;
+  requests, recomputed workload-digest and lease/deadline binding rejection, forged cancel MAC,
+  cancel idempotence and unknown job cancellation;
 - worker active job capacity (`WorkerBusy`) leaving grant unconsumed;
 - mixed completed/cancelled/expired/rejected ledger reconciliation and `verify_invariants()`.
 

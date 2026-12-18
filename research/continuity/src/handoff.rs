@@ -269,6 +269,11 @@ impl Endpoint {
         if owner == 0 {
             return Err(ContinuityError::InvalidPrincipal);
         }
+        let capabilities = EndpointCapabilities::new(
+            capabilities.architecture,
+            capabilities.schema_version,
+            capabilities.components,
+        )?;
         let architecture = capabilities.architecture;
         Ok(Self {
             machine,
@@ -463,6 +468,9 @@ impl Endpoint {
         let parent = self.authorize_grant(parent_token, workspace_id, Rights::NONE, request.now)?;
         if actor != parent.grantee && actor != self.owner {
             return Err(ContinuityError::Unauthorized);
+        }
+        if request.expires_at > parent.expires_at {
+            return Err(ContinuityError::InvalidExpiry);
         }
         let depth = self.grants.depth_of(parent.id)?;
         let spec = GrantSpec {
