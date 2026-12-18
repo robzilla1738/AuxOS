@@ -77,6 +77,13 @@ leaking frames or prior user bytes into reallocated frames.
    - The production kernel still emits every existing `AUXOS_*` BOOT record and exits
      `0x10` (host exit 33) after the VM sequence passes; the existing malformed-handoff
      and fatal `#UD` negative boots continue to work unchanged.
+7. **PORT extension (opt-in feature, see ADR-0013)**:
+   - `SYS_CLOCK_NS(6)` exposes monotonic nanoseconds derived from the periodic timer, and
+     `SYS_MAP_ANON(7)` maps zeroed anonymous pages for the dedicated unprivileged PORT task kind.
+     `SYS_MAP_ANON` rejects zero/oversized requests and non-PORT callers; `USER_READ` joins the
+     kernel-memory leaf permissions so ELF read-only segments map `R--` instead of executable or
+     writable. The existing five-syscall VM supervisor contract is unchanged; default kernel
+     builds omit the `port-runtime` feature and embedded PORT ELF.
 
 ## Rejected Alternatives
 

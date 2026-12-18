@@ -23,6 +23,13 @@ pub(crate) const SYS_WAIT: u64 = 3;
 pub(crate) const SYS_EXIT: u64 = 4;
 /// Syscall number: return monotonic timer tick count.
 pub(crate) const SYS_CLOCK: u64 = 5;
+/// Syscall number: return monotonic nanoseconds derived from the kernel timer.
+pub(crate) const SYS_CLOCK_NS: u64 = 6;
+/// Syscall number: map zeroed anonymous writable user pages for the PORT heap.
+pub(crate) const SYS_MAP_ANON: u64 = 7;
+
+/// Largest UTF-8 message accepted from a Ring-3 `SYS_LOG` call.
+pub(crate) const MAX_USER_MESSAGE: usize = 240;
 
 /// Child status recorded when a process is terminated for a Ring-3 fault.
 pub(crate) const STATUS_FAULT: u64 = 0x8000_0001;
@@ -31,6 +38,8 @@ pub(crate) const STATUS_FAULT: u64 = 0x8000_0001;
 pub(crate) const WORKER_FAULT_KIND: u64 = 1;
 /// Child process image selection passed to `SYS_SPAWN`.
 pub(crate) const WORKER_OK_KIND: u64 = 2;
+/// Dedicated process image kind for the unprivileged native PORT runtime.
+pub(crate) const PORT_KIND: u64 = 3;
 
 /// Syscall errors encoded as negative return values (two's complement in `u64`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

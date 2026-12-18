@@ -57,6 +57,7 @@ TASK_INPUTS = {
     "TASK": BASE_BUILD_INPUTS + ("spec/tasks",),
     "RUNE": BASE_BUILD_INPUTS + ("ui/host",),
     "VM": BASE_BUILD_INPUTS + ("boot",),
+    "PORT": BASE_BUILD_INPUTS + ("boot", "runtime/auxos"),
     "IPC": BASE_BUILD_INPUTS + ("boot", "kernel/ipc"),
     "CAPS": BASE_BUILD_INPUTS + ("boot", "kernel/caps", "kernel/ipc"),
     "BLOCK": BASE_BUILD_INPUTS + ("services/block",),
@@ -2792,6 +2793,297 @@ def execute_verify_mem(
     return report
 
 
+def execute_verify_port(
+    pins: dict,
+    pin_report: dict,
+    repo_root: Path,
+    out_dir: Path,
+    invoked_command: list[str],
+) -> dict:
+    boot_dir = repo_root / "boot"
+    boot_manifest = boot_dir / "Cargo.toml"
+    kernel_manifest = boot_dir / "kernel" / "Cargo.toml"
+    memory_manifest = repo_root / "kernel" / "memory" / "Cargo.toml"
+    root_manifest = repo_root / "Cargo.toml"
+    runtime_dir = repo_root / "runtime" / "auxos"
+    build_port = runtime_dir / "tools" / "build_port.py"
+    port_harness = boot_dir / "qemu" / "run_port_test.py"
+    for path in (boot_manifest, kernel_manifest, memory_manifest, root_manifest, build_port, port_harness, runtime_dir):
+        require_task_path(path, "PORT")
+
+    source_state = git_source_state(repo_root, TASK_INPUTS["PORT"])
+    logs_dir = out_dir / "logs"
+    env = task_env(pins)
+    stable = pins["rust_host"]["toolchain"]
+    nightly = pins["rust_kernel_nightly"]["toolchain"]
+
+    runtime_sources = sorted(
+        str(path)
+        for subdir in ("src", "std-shim/src", "procwatch/src")
+        for path in (runtime_dir / subdir).rglob("*.rs")
+    )
+    if not runtime_sources:
+        raise VerificationError("PORT runtime sources not found")
+
+    with tempfile.TemporaryDirectory(prefix="auxos-port-verify-") as tmp:
+        tmp_root = Path(tmp)
+        clippy_dir = tmp_root / "clippy"
+        host_dir = tmp_root / "host"
+        qemu_dir = tmp_root / "qemu"
+        runtime_clippy_dir = tmp_root / "runtime-clippy"
+        port_report_path = out_dir / "port-report.json"
+
+        fmt_boot = run_checked(
+            [
+                "cargo",
+                f"+{stable}",
+                "fmt",
+                "--manifest-path",
+                str(boot_manifest),
+                "--all",
+                "--",
+                "--check",
+            ],
+            cwd=boot_dir,
+            env=env,
+            log_path=logs_dir / "port-fmt-boot.log",
+            label="PORT boot cargo fmt",
+        )
+        fmt_memory = run_checked(
+            [
+                "cargo",
+                f"+{stable}",
+                "fmt",
+                "--manifest-path",
+                str(root_manifest),
+                "-p",
+                "auxos-kernel-memory",
+                "--",
+                "--check",
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "port-fmt-memory.log",
+            label="PORT kernel/memory cargo fmt",
+        )
+        fmt_runtime = run_checked(
+            [
+                "rustfmt",
+                f"+{stable}",
+                "--edition",
+                "2024",
+                "--check",
+                *runtime_sources,
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "port-fmt-runtime.log",
+            label="PORT runtime rustfmt",
+        )
+        clippy_memory = run_checked(
+            [
+                "cargo",
+                f"+{stable}",
+                "clippy",
+                "--manifest-path",
+                str(root_manifest),
+                "-p",
+                "auxos-kernel-memory",
+                "--all-targets",
+                "--offline",
+                "--locked",
+                "--target-dir",
+                str(clippy_dir),
+                "--",
+                "-D",
+                "warnings",
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "port-clippy-memory.log",
+            label="PORT kernel/memory clippy",
+        )
+        test_memory = run_checked(
+            [
+                "cargo",
+                f"+{stable}",
+                "test",
+                "--manifest-path",
+                str(root_manifest),
+                "-p",
+                "auxos-kernel-memory",
+                "--offline",
+                "--locked",
+                "--target-dir",
+                str(host_dir),
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "port-test-memory.log",
+            label="PORT kernel/memory unit tests",
+        )
+        clippy_kernel = run_checked(
+            [
+                "cargo",
+                f"+{nightly}",
+                "clippy",
+                "--manifest-path",
+                str(boot_manifest),
+                "-p",
+                "auxos-boot-kernel",
+                "-Z",
+                "build-std=core,compiler_builtins",
+                "-Z",
+                "build-std-features=compiler-builtins-mem",
+                "--target",
+                "x86_64-unknown-none",
+                "--offline",
+                "--locked",
+                "--target-dir",
+                str(clippy_dir),
+                "--",
+                "-D",
+                "warnings",
+            ],
+            cwd=boot_dir,
+            env=env,
+            log_path=logs_dir / "port-clippy-kernel.log",
+            label="PORT boot kernel clippy",
+        )
+        qemu_res = run_checked(
+            [
+                sys.executable,
+                "-B",
+                "-O",
+                str(port_harness),
+                "--target-dir",
+                str(qemu_dir),
+                "--report",
+                str(port_report_path),
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "port-qemu.log",
+            label="PORT QEMU harness",
+        )
+
+        user_elf = qemu_dir / "auxos-port-runtime"
+        stage_root = qemu_dir / "stage" / "auxos"
+        require_task_path(user_elf, "PORT")
+        require_task_path(stage_root / "Cargo.toml", "PORT")
+
+        port_env = dict(env)
+        port_env["AUXOS_PORT_USER_ELF"] = str(user_elf)
+        clippy_kernel_port = run_checked(
+            [
+                "cargo",
+                f"+{nightly}",
+                "clippy",
+                "--manifest-path",
+                str(boot_manifest),
+                "-p",
+                "auxos-boot-kernel",
+                "--features",
+                "port-runtime",
+                "-Z",
+                "build-std=core,compiler_builtins",
+                "-Z",
+                "build-std-features=compiler-builtins-mem",
+                "--target",
+                "x86_64-unknown-none",
+                "--offline",
+                "--locked",
+                "--target-dir",
+                str(clippy_dir),
+                "--",
+                "-D",
+                "warnings",
+            ],
+            cwd=boot_dir,
+            env=port_env,
+            log_path=logs_dir / "port-clippy-kernel-port.log",
+            label="PORT boot kernel (port-runtime) clippy",
+        )
+
+        runtime_env = dict(env)
+        runtime_env["RUST_TARGET_PATH"] = str(runtime_dir)
+        runtime_env["RUSTFLAGS"] = (
+            "-Zunstable-options "
+            f"-Clink-arg=-T{runtime_dir / 'user.ld'} "
+            "-Clink-arg=--build-id=none"
+        )
+        clippy_runtime = run_checked(
+            [
+                "cargo",
+                f"+{nightly}",
+                "clippy",
+                "--no-deps",
+                "-Z",
+                "build-std=core,alloc",
+                "-Z",
+                "build-std-features=compiler-builtins-mem",
+                "--target",
+                "x86_64-auxos-user",
+                "--offline",
+                "--target-dir",
+                str(runtime_clippy_dir),
+                "-p",
+                "auxos-port-runtime",
+                "-p",
+                "auxos-user-std",
+                "-p",
+                "procwatch",
+                "--",
+                "-D",
+                "warnings",
+            ],
+            cwd=stage_root,
+            env=runtime_env,
+            log_path=logs_dir / "port-clippy-runtime.log",
+            label="PORT runtime clippy",
+        )
+
+    if not port_report_path.is_file():
+        raise VerificationError(f"PORT QEMU harness did not produce report: {port_report_path}")
+    port_payload = json.loads(port_report_path.read_text(encoding="utf-8"))
+    if port_payload.get("status") != "PASS":
+        raise VerificationError(f"PORT QEMU report did not pass: {port_payload!r}")
+    symbol_audit = port_payload.get("symbol_audit", {})
+
+    report = task_report_header("PORT", source_state, invoked_command, pin_report)
+    report["environment"] = port_payload.get("environment")
+    report["artifacts"] = {
+        "port_report": port_report_path.name,
+        "port_report_sha256": sha256_file(port_report_path),
+        "port_lines": port_payload.get("port_lines", []),
+        "vm_lines": port_payload.get("vm_lines", []),
+        "frame_sha256": port_payload.get("frame_sha256"),
+        "host_drawing_service_required": port_payload.get("host_drawing_service_required"),
+        "symbol_audit": {
+            "defined_symbol_count": symbol_audit.get("defined_symbol_count"),
+            "undefined_symbol_count": symbol_audit.get("undefined_symbol_count"),
+            "forbidden_host_symbol_matches": symbol_audit.get("forbidden_host_symbol_matches"),
+            "linked_symbols_by_crate": symbol_audit.get("linked_symbols_by_crate"),
+            "linked_runtime_symbols_count": len(symbol_audit.get("linked_runtime_symbols", [])),
+            "static_binary": symbol_audit.get("static_binary"),
+            "host_drawing_service_linked": symbol_audit.get("host_drawing_service_linked"),
+        },
+    }
+    report["steps"] = [
+        step_record("port_fmt_boot", fmt_boot),
+        step_record("port_fmt_memory", fmt_memory),
+        step_record("port_fmt_runtime", fmt_runtime),
+        step_record("port_clippy_memory", clippy_memory),
+        step_record("port_test_memory", test_memory),
+        step_record("port_clippy_kernel", clippy_kernel),
+        step_record("port_qemu", qemu_res),
+        step_record("port_clippy_kernel_port", clippy_kernel_port),
+        step_record("port_clippy_runtime", clippy_runtime),
+    ]
+    write_json(out_dir / "report.json", report)
+    return report
+
+
 TASK_EXECUTORS = {
     "BASE": execute_verify_base,
     "BOARD": execute_verify_board,
@@ -2800,6 +3092,7 @@ TASK_EXECUTORS = {
     "TASK": execute_verify_task,
     "RUNE": execute_verify_rune,
     "VM": execute_verify_vm,
+    "PORT": execute_verify_port,
     "IPC": execute_verify_ipc,
     "CAPS": execute_verify_caps,
     "BLOCK": execute_verify_block,
@@ -2824,6 +3117,7 @@ R0_TASK_ORDER = (
     "SPEC",
     "TASK",
     "RUNE",
+    "PORT",
 )
 
 
@@ -2884,6 +3178,7 @@ def build_parser() -> argparse.ArgumentParser:
         ("verify-task", "Run the pin-gated TASK verification suite and write isolated report", "TASK"),
         ("verify-rune", "Run the pin-gated RUNE verification suite and write isolated report", "RUNE"),
         ("verify-vm", "Run the pin-gated VM verification suite and write isolated report", "VM"),
+        ("verify-port", "Run the pin-gated PORT native Rune text/CpuPainter verification suite", "PORT"),
         ("verify-ipc", "Run the pin-gated IPC verification suite and write isolated report", "IPC"),
         ("verify-caps", "Run the pin-gated CAPS verification suite and write isolated report", "CAPS"),
         ("verify-block", "Run the pin-gated BLOCK verification suite and write isolated report", "BLOCK"),
@@ -2927,6 +3222,7 @@ VERIFY_SUBCOMMAND_TO_TASK = {
     "verify-task": "TASK",
     "verify-rune": "RUNE",
     "verify-vm": "VM",
+    "verify-port": "PORT",
     "verify-ipc": "IPC",
     "verify-caps": "CAPS",
     "verify-block": "BLOCK",

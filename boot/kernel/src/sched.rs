@@ -9,8 +9,8 @@ use crate::arch::{self, USER_CS, USER_DS};
 use crate::memory;
 use crate::paging::{self, PagingError};
 use crate::process::{
-    STATUS_FAULT, SysError, USER_CODE_BASE, USER_DATA_BASE, USER_STACK_BASE, USER_STACK_PAGES,
-    USER_STACK_TOP, WORKER_FAULT_KIND, WORKER_OK_KIND,
+    MAX_USER_MESSAGE, PORT_KIND, STATUS_FAULT, SysError, USER_CODE_BASE, USER_DATA_BASE,
+    USER_STACK_BASE, USER_STACK_PAGES, USER_STACK_TOP, WORKER_FAULT_KIND, WORKER_OK_KIND,
 };
 use crate::serial::{self, EXIT_VM_FAILED};
 use crate::serial_println;
@@ -22,8 +22,17 @@ const KERNEL_STACK_SIZE: usize = 16 * 1024;
 const QUANTUM_TICKS: u32 = 2;
 const NO_TASK: u64 = u64::MAX;
 const USER_RFLAGS: u64 = 0x202;
-const MAX_EVENTS: usize = 16;
-const MAX_EVENT_MESSAGE: usize = 48;
+const MAX_EVENTS: usize = 128;
+const MAX_EVENT_MESSAGE: usize = MAX_USER_MESSAGE;
+/// High user stack region reserved for the unprivileged PORT runtime (2 MiB).
+#[cfg(feature = "port-runtime")]
+const PORT_STACK_BASE: u64 = 0x7F00_0000;
+#[cfg(feature = "port-runtime")]
+const PORT_STACK_PAGES: u64 = 512;
+#[cfg(feature = "port-runtime")]
+const PORT_STACK_TOP: u64 = PORT_STACK_BASE + PORT_STACK_PAGES * PAGE_SIZE;
+/// Anonymous heap window for PORT's `SYS_MAP_ANON` allocations.
+const PORT_HEAP_BASE: u64 = 0x5000_0000;
 
 /// Cooperative/preemptive thread lifecycle states.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -49,6 +58,7 @@ struct Task {
     quantum_left: u32,
     can_spawn: bool,
     kind: u64,
+    anon_next: u64,
 }
 
 impl Task {
@@ -66,6 +76,7 @@ impl Task {
             quantum_left: 0,
             can_spawn: false,
             kind: 0,
+            anon_next: 0,
         }
     }
 }
@@ -222,6 +233,13 @@ pub(crate) fn record_user_log(pid: u64, message: &[u8]) -> bool {
     if message.is_empty() || message.len() > MAX_EVENT_MESSAGE {
         return false;
     }
+    if message.starts_with(b"AUXOS_PORT_") {
+        let Ok(text) = core::str::from_utf8(message) else {
+            return false;
+        };
+        serial_println!("{}", text);
+        return true;
+    }
     let mut entry = EventEntry::empty();
     entry.pid = pid;
     entry.kind = 0;
@@ -275,9 +293,14 @@ fn flush_events() {
                 Ok(text) => text,
                 Err(_) => continue,
             };
-            serial_println!("AUXOS_VM_USER pid={} msg={}", entry.pid, message);
+            if message.starts_with("AUXOS_PORT_") {
+                serial_println!("{}", message);
+            } else {
+                serial_println!("AUXOS_VM_USER pid={} msg={}", entry.pid, message);
+            }
         }
     }
+    EVENT_COUNT.store(0, Ordering::SeqCst);
 }
 
 fn read_task(index: usize) -> Task {
@@ -448,6 +471,7 @@ fn create_task(kind: u64, parent: Option<u64>, can_spawn: bool) -> Result<usize,
         quantum_left: QUANTUM_TICKS,
         can_spawn,
         kind,
+        anon_next: 0,
     };
     write_task(index, task);
     Ok(index)
@@ -629,21 +653,27 @@ fn terminate_current(code: u64, fault: Option<FaultRecord>) -> ! {
         vm_fail("exit_without_task");
     };
     let task = read_task(index);
-    let data_frame =
-        paging::lookup_mapping(task.pml4, USER_DATA_BASE).map(|e| e.physical_address());
+    let legacy_zero_check = task.kind != PORT_KIND;
+    let data_frame = if legacy_zero_check {
+        paging::lookup_mapping(task.pml4, USER_DATA_BASE).map(|e| e.physical_address())
+    } else {
+        None
+    };
     paging::write_cr3(paging::kernel_pml4());
     if task.pml4 != 0 {
         if paging::destroy_user_space(task.pml4).is_err() {
             let _ = RECLAIM_ERRORS.fetch_add(1, Ordering::SeqCst);
         }
-        if let Some(frame) = data_frame {
-            if memory::frame_is_zero(frame) {
-                let _ = PROCESS_ZERO_CHECKS.fetch_add(1, Ordering::SeqCst);
+        if legacy_zero_check {
+            if let Some(frame) = data_frame {
+                if memory::frame_is_zero(frame) {
+                    let _ = PROCESS_ZERO_CHECKS.fetch_add(1, Ordering::SeqCst);
+                } else {
+                    let _ = RECLAIM_ERRORS.fetch_add(1, Ordering::SeqCst);
+                }
             } else {
                 let _ = RECLAIM_ERRORS.fetch_add(1, Ordering::SeqCst);
             }
-        } else {
-            let _ = RECLAIM_ERRORS.fetch_add(1, Ordering::SeqCst);
         }
     }
     let status = match fault {
@@ -685,6 +715,62 @@ pub(crate) fn current_identity() -> Option<(u64, u64)> {
 /// Monotonic timer tick count.
 pub(crate) fn tick_count() -> u64 {
     TICKS.load(Ordering::SeqCst)
+}
+
+/// Monotonic nanoseconds derived from the kernel's periodic timer ticks (1 ms nominal).
+pub(crate) fn monotonic_ns() -> u64 {
+    TICKS.load(Ordering::SeqCst).saturating_mul(1_000_000)
+}
+
+/// Map zeroed anonymous writable pages into the current PORT task's heap window.
+pub(crate) fn map_anon_current(pages: u64) -> Result<u64, SysError> {
+    if pages == 0 || pages > 4096 {
+        return Err(SysError::InvalidArgument);
+    }
+    let index = current_index().ok_or(SysError::NotFound)?;
+    let mut task = read_task(index);
+    if task.state != ThreadState::Running || task.kind != PORT_KIND || task.anon_next == 0 {
+        return Err(SysError::NotPermitted);
+    }
+    let bytes = pages.checked_mul(PAGE_SIZE).ok_or(SysError::OutOfMemory)?;
+    let end = task
+        .anon_next
+        .checked_add(bytes)
+        .ok_or(SysError::OutOfMemory)?;
+    if end > PORT_HEAP_BASE + 0x2000_0000 {
+        return Err(SysError::OutOfMemory);
+    }
+    let base = task.anon_next;
+    let mut page = base;
+    let mut remaining = pages;
+    while remaining > 0 {
+        let frame = match memory::alloc_frame() {
+            Ok(frame) => frame,
+            Err(_) => {
+                task.anon_next = page;
+                write_task(index, task);
+                return Err(SysError::OutOfMemory);
+            }
+        };
+        if paging::map_user_page(task.pml4, page, frame, PagePermissions::USER_DATA).is_err() {
+            let _ = memory::free_frame(frame);
+            task.anon_next = page;
+            write_task(index, task);
+            return Err(SysError::OutOfMemory);
+        }
+        page = match page.checked_add(PAGE_SIZE) {
+            Some(next) => next,
+            None => {
+                task.anon_next = page;
+                write_task(index, task);
+                return Err(SysError::OutOfMemory);
+            }
+        };
+        remaining -= 1;
+    }
+    task.anon_next = page;
+    write_task(index, task);
+    Ok(base)
 }
 
 /// Spawn a child process on behalf of the current task if it holds the spawn right.
@@ -811,6 +897,132 @@ fn finalize_inner() -> Result<(), FinalizeError> {
             return Err(FinalizeError::PendingTasks);
         }
     }
+    Ok(())
+}
+
+/// Structured failures from the embedded unprivileged PORT runtime run.
+#[cfg(feature = "port-runtime")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum PortError {
+    Space,
+    Load(crate::port_user::PortLoadError),
+    Stack,
+    Limit,
+    TaskState,
+    Exit,
+    Reclaim,
+    FrameLeak,
+    Probe,
+}
+
+#[cfg(feature = "port-runtime")]
+impl PortError {
+    pub(crate) const fn as_str(self) -> &'static str {
+        match self {
+            Self::Space => "create_space",
+            Self::Load(err) => err.as_str(),
+            Self::Stack => "map_stack",
+            Self::Limit => "task_limit",
+            Self::TaskState => "task_state",
+            Self::Exit => "port_exit_nonzero",
+            Self::Reclaim => "reclaim_error",
+            Self::FrameLeak => "frame_leak",
+            Self::Probe => "frame_probe",
+        }
+    }
+}
+
+/// Load and run the embedded PORT ELF as an unprivileged ring-3 task after the VM supervisor run.
+#[cfg(feature = "port-runtime")]
+pub(crate) fn run_port(elf: &[u8]) -> Result<(), PortError> {
+    let baseline = memory::stats().allocated;
+    let pml4 = paging::create_user_space().map_err(|_| PortError::Space)?;
+    let entry = match crate::port_user::load_into(pml4, elf) {
+        Ok(entry) => entry,
+        Err(err) => {
+            let _ = paging::destroy_user_space(pml4);
+            return Err(PortError::Load(err));
+        }
+    };
+    for page_index in 0..PORT_STACK_PAGES {
+        let vaddr = PORT_STACK_BASE + page_index * PAGE_SIZE;
+        let frame = match memory::alloc_frame() {
+            Ok(frame) => frame,
+            Err(_) => {
+                let _ = paging::destroy_user_space(pml4);
+                return Err(PortError::Stack);
+            }
+        };
+        if paging::map_user_page(pml4, vaddr, frame, PagePermissions::USER_DATA).is_err() {
+            let _ = memory::free_frame(frame);
+            let _ = paging::destroy_user_space(pml4);
+            return Err(PortError::Stack);
+        }
+    }
+    let index = match find_free_task() {
+        Some(index) => index,
+        None => {
+            let _ = paging::destroy_user_space(pml4);
+            return Err(PortError::Limit);
+        }
+    };
+    let pid = NEXT_PID.fetch_add(1, Ordering::SeqCst);
+    let stack_top = kernel_stack_top(index);
+    let saved_rsp = initialize_thread_stack(stack_top);
+    let task = Task {
+        pid,
+        parent: None,
+        state: ThreadState::Runnable,
+        status: 0,
+        pml4,
+        kernel_stack_top: stack_top,
+        saved_rsp,
+        user_entry: entry,
+        user_rsp: PORT_STACK_TOP,
+        quantum_left: QUANTUM_TICKS,
+        can_spawn: false,
+        kind: PORT_KIND,
+        anon_next: PORT_HEAP_BASE,
+    };
+    write_task(index, task);
+    run_until_no_runnable();
+    let finished = read_task(index);
+    flush_events();
+    write_task(index, Task::empty());
+    if finished.state != ThreadState::Zombie {
+        return Err(PortError::TaskState);
+    }
+    if finished.status != 0 {
+        serial_println!(
+            "AUXOS_PORT_EXIT pid={} status={}",
+            finished.pid,
+            finished.status
+        );
+        return Err(PortError::Exit);
+    }
+    if RECLAIM_ERRORS.load(Ordering::SeqCst) != 0 {
+        return Err(PortError::Reclaim);
+    }
+    if memory::stats().allocated != baseline {
+        return Err(PortError::FrameLeak);
+    }
+    let probe = memory::alloc_frame().map_err(|_| PortError::Probe)?;
+    if !memory::frame_is_zero(probe) {
+        let _ = memory::free_frame(probe);
+        return Err(PortError::Probe);
+    }
+    if memory::free_frame(probe).is_err() {
+        return Err(PortError::Reclaim);
+    }
+    if memory::stats().allocated != baseline {
+        return Err(PortError::FrameLeak);
+    }
+    serial_println!(
+        "AUXOS_PORT_KERNEL status=pass pid={} entry={:#x} stack_pages={} frame_leak=0",
+        pid,
+        entry,
+        PORT_STACK_PAGES
+    );
     Ok(())
 }
 

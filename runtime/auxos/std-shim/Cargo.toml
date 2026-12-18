@@ -1,0 +1,27 @@
+[package]
+name = "auxos-user-std"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Minimal no_std compatibility layer implementing the Rust std surface required by the AuxOS Rune CPU/text stack on top of AuxOS userspace syscalls."
+
+[lib]
+name = "std"
+path = "src/lib.rs"
+
+[dependencies]
+rune-libm = { path = "../vendor/rune-libm" }
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+unreachable_pub = "deny"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+undocumented_unsafe_blocks = "deny"
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+dbg_macro = "deny"

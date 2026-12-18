@@ -9,6 +9,8 @@ mod ipc;
 mod layout;
 mod memory;
 mod paging;
+#[cfg(feature = "port-runtime")]
+mod port_user;
 mod process;
 mod sched;
 mod serial;

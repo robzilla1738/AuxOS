@@ -48,5 +48,13 @@ pub(crate) fn run(
     serial_println!(
         "AUXOS_VM_SUMMARY status=pass supervisor=user_mode processes=3 fault_contained=1 spawn_denied=1 reclamation=complete"
     );
+
+    #[cfg(feature = "port-runtime")]
+    {
+        if let Err(err) = sched::run_port(crate::port_user::user_elf()) {
+            serial_println!("AUXOS_PORT_FAIL reason={}", err.as_str());
+            return Err("port_failed");
+        }
+    }
     Ok(())
 }

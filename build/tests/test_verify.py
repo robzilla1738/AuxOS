@@ -105,6 +105,7 @@ class BaseVerificationTests(unittest.TestCase):
             "verify-task",
             "verify-rune",
             "verify-vm",
+            "verify-port",
             "verify-ipc",
             "verify-caps",
             "verify-block",
@@ -219,6 +220,7 @@ class BaseVerificationTests(unittest.TestCase):
             "KEYS",
             "STORE",
             "MEM",
+            "PORT",
         ):
             with self.assertRaises(verify.VerificationError) as ctx:
                 verify.TASK_EXECUTORS[task_id](

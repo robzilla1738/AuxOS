@@ -13,7 +13,8 @@ AuxOS is a standalone operating system built around a Rust capability microkerne
 | `planning/` | Verbatim design handoff (`AuxOS-Roadmap.md`, `auxos.graph.json`, `ready.py`, tests) and working evidence ledger (`state.json`). |
 | `build/` | Offline pin manifest (`pins.lock.json`), deterministic unsigned fixture crate (`build/fixture/`), single verification CLI (`verify.py`), and verifier tests (`build/tests/`). |
 | `platform/boards/` | Reference x86-64 workstation selection, silicon-diverse alternate, QEMU virtual target, and strict honesty validator (`BOARD`). |
-| `boot/` | Versioned UEFI handoff library (`boot/handoff/`, root workspace member), nested target workspace (`boot/Cargo.toml`: `boot/uefi-loader/` for `x86_64-unknown-uefi`, `boot/kernel/` for `x86_64-unknown-none`), and deterministic QEMU UEFI harnesses (`BOOT`, `VM`). Production kernel includes physical frames, W^X 4-level paging, user processes, LAPIC timer preemption, and fault containment. |
+| `boot/` | Versioned UEFI handoff library (`boot/handoff/`, root workspace member), nested target workspace (`boot/Cargo.toml`: `boot/uefi-loader/` for `x86_64-unknown-uefi`, `boot/kernel/` for `x86_64-unknown-none`), and deterministic QEMU UEFI harnesses (`BOOT`, `VM`, `IPC`, `CAPS`, `PORT`). Production kernel includes physical frames, W^X 4-level paging, user processes, LAPIC timer preemption, fault containment, live IPC/CAPS self-tests, and the opt-in `port-runtime` feature embedding/running the native PORT userspace ELF (`SYS_CLOCK_NS`/`SYS_MAP_ANON`). |
+| `runtime/auxos/` | Isolated PORT userspace runtime (`x86_64-auxos-user` target, VM-backed allocator, single-threaded sync, monotonic clock, bundled Inter text/Windfoil, Rune CPU paint path, `procwatch` bridge) plus offline pinned Rune staging tool and cold-QEMU verifier. Root workspace stays zero-dependency. |
 | `kernel/memory/` | `#![forbid(unsafe_code)]` `no_std` page-table encoding and bounded physical-frame bitmap core with host unit tests (`VM`, root workspace member). |
 | `kernel/ipc/` | `#![forbid(unsafe_code)]` `no_std` fixed-capacity kernel IPC/authority state machine: bounded endpoints, notifications, interrupt routes, cancellation, atomic moves, model differential tests, and live kernel self-test (`IPC`, root workspace member). |
 | `kernel/caps/` | `#![forbid(unsafe_code)]` `no_std` kernel capability facade for derivation/attenuation, generation validation, branch revocation, depth limits, deferred reclamation, 10,000-history model differential verification, and live kernel self-test (`CAPS`, root workspace member). |
@@ -32,7 +33,7 @@ AuxOS is a standalone operating system built around a Rust capability microkerne
 Requirements: pinned Rust toolchains (`stable` and `nightly`), Apple linker/SDK, Python 3.10+, and QEMU/EDK2 firmware as specified in [build/pins.lock.json](build/pins.lock.json). All verification commands run 100% offline.
 
 ```sh
-# Run the complete aggregate suite (BASE, BOARD, BOOT, VM, IPC, CAPS, BLOCK, SERV, KEYS, STORE, MEM, SPEC, TASK, RUNE)
+# Run the complete aggregate suite (BASE, BOARD, BOOT, VM, PORT, IPC, CAPS, BLOCK, SERV, KEYS, STORE, MEM, SPEC, TASK, RUNE)
 ./build/verify.py verify-r0
 
 # Run individual Release 0 task verifiers (isolated outputs under target/verify-out/<TASK>/)
@@ -40,6 +41,7 @@ Requirements: pinned Rust toolchains (`stable` and `nightly`), Apple linker/SDK,
 ./build/verify.py verify-board
 ./build/verify.py verify-boot
 ./build/verify.py verify-vm
+./build/verify.py verify-port
 ./build/verify.py verify-ipc
 ./build/verify.py verify-caps
 ./build/verify.py verify-block
@@ -85,3 +87,4 @@ python3 -B planning/ready.py --show BASE
 - [docs/adr/ADR-0010-identity-entropy-keys-and-owner-recovery.md](docs/adr/ADR-0010-identity-entropy-keys-and-owner-recovery.md)
 - [docs/adr/ADR-0011-encrypted-domain-local-storage-and-export.md](docs/adr/ADR-0011-encrypted-domain-local-storage-and-export.md)
 - [docs/adr/ADR-0012-scoped-memory-facts-provenance-deletions-and-restore-filtering.md](docs/adr/ADR-0012-scoped-memory-facts-provenance-deletions-and-restore-filtering.md)
+- [docs/adr/ADR-0013-port-userspace-runtime-and-cpu-paint.md](docs/adr/ADR-0013-port-userspace-runtime-and-cpu-paint.md)

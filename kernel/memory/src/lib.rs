@@ -84,6 +84,14 @@ impl PagePermissions {
         uncached: false,
     };
 
+    /// User read-only non-executable mapping.
+    pub const USER_READ: Self = Self {
+        writable: false,
+        user: true,
+        executable: false,
+        uncached: false,
+    };
+
     /// User read-execute mapping.
     pub const USER_EXECUTE: Self = Self {
         writable: false,
