@@ -7,6 +7,7 @@ members = [
     "kernel/ipc",
     "kernel/memory",
     "services/block",
+    "services/identity",
     "services/supervisor",
     "spec/authority",
     "spec/tasks",

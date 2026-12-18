@@ -8,7 +8,7 @@ AuxOS is a standalone operating system built around a Rust capability microkerne
 
 | Path | Workspace / Role |
 | --- | --- |
-| `Cargo.toml`, `Cargo.lock` | Unified root Rust workspace (`build/fixture`, `boot/handoff`, `kernel/caps`, `kernel/ipc`, `kernel/memory`, `services/block`, `services/supervisor`, `spec/authority`, `spec/tasks`) with zero external crates (`external_crates_allowed = 0`) and strict workspace lints. |
+| `Cargo.toml`, `Cargo.lock` | Unified root Rust workspace (`build/fixture`, `boot/handoff`, `kernel/caps`, `kernel/ipc`, `kernel/memory`, `services/block`, `services/identity`, `services/supervisor`, `spec/authority`, `spec/tasks`) with zero external crates (`external_crates_allowed = 0`) and strict workspace lints. |
 | `rust-toolchain.toml`, `.cargo/config.toml` | Offline toolchain channel selection and deterministic Cargo defaults. |
 | `planning/` | Verbatim design handoff (`AuxOS-Roadmap.md`, `auxos.graph.json`, `ready.py`, tests) and working evidence ledger (`state.json`). |
 | `build/` | Offline pin manifest (`pins.lock.json`), deterministic unsigned fixture crate (`build/fixture/`), single verification CLI (`verify.py`), and verifier tests (`build/tests/`). |
@@ -19,6 +19,7 @@ AuxOS is a standalone operating system built around a Rust capability microkerne
 | `kernel/caps/` | `#![forbid(unsafe_code)]` `no_std` kernel capability facade for derivation/attenuation, generation validation, branch revocation, depth limits, deferred reclamation, 10,000-history model differential verification, and live kernel self-test (`CAPS`, root workspace member). |
 | `services/block/` | `#![forbid(unsafe_code)]` `no_std` virtual block service: read-only boot volume, copy-on-write writable scratch banks, SHA-256 checksummed manifests/entries, A/B root publication, crash-boundary tests, and corrupt-media reporting (`BLOCK`, root workspace member). |
 | `services/supervisor/` | `#![forbid(unsafe_code)]` `no_std` bootstrap service supervisor: attenuated boot capability distribution with authority reduction, isolated generation-tagged restarts, monotonic clocks, bounded queues/operations, restart-storm quarantine, and pending-operation failure semantics (`SERV`, root workspace member). |
+| `services/identity/` | `#![forbid(unsafe_code)]` `no_std` identity/keys service: fail-closed entropy, HMAC/HKDF/PBKDF2/ChaCha20+HMAC AEAD reviewed primitives with KATs, sessions, scoped/expiring credentials, encrypted key storage, master-key rotation, owner recovery, and labeled VM test-key fixtures (`KEYS`, root workspace member). |
 | `spec/authority/` | Executable capability & authority state-machine model, invariant oracle, bounded BFS/10,000-history explorer, and negative fault fixtures (`SPEC`, root workspace member). |
 | `spec/tasks/` | Versioned `auxos.task.v1` JSON Schemas, canonical JSON, FIPS 180-4 stable IDs, and dual Rust/Python round-trip consumers (`TASK`, root workspace member). |
 | `ui/host/` | Excluded host workspace pinning upstream Rune (`rev 4c14c01b…`) for deterministic Grant Inspector CPU rasterization, semantic trees, and target binding audit (`RUNE`). Supports clean-machine offline builds via `AUXOS_VENDOR_DIR` (ADR-0004 Option B). |
@@ -29,7 +30,7 @@ AuxOS is a standalone operating system built around a Rust capability microkerne
 Requirements: pinned Rust toolchains (`stable` and `nightly`), Apple linker/SDK, Python 3.10+, and QEMU/EDK2 firmware as specified in [build/pins.lock.json](build/pins.lock.json). All verification commands run 100% offline.
 
 ```sh
-# Run the complete Release 0 aggregate suite (BASE, BOARD, BOOT, VM, IPC, CAPS, BLOCK, SERV, SPEC, TASK, RUNE)
+# Run the complete Release 0 aggregate suite (BASE, BOARD, BOOT, VM, IPC, CAPS, BLOCK, SERV, KEYS, SPEC, TASK, RUNE)
 ./build/verify.py verify-r0
 
 # Run individual Release 0 task verifiers (isolated outputs under target/verify-out/<TASK>/)
@@ -41,6 +42,7 @@ Requirements: pinned Rust toolchains (`stable` and `nightly`), Apple linker/SDK,
 ./build/verify.py verify-caps
 ./build/verify.py verify-block
 ./build/verify.py verify-serv
+./build/verify.py verify-keys
 ./build/verify.py verify-spec
 ./build/verify.py verify-task
 ./build/verify.py verify-rune
@@ -76,3 +78,4 @@ python3 -B planning/ready.py --show BASE
 - [docs/adr/ADR-0007-kernel-capability-derivation-generation-revocation.md](docs/adr/ADR-0007-kernel-capability-derivation-generation-revocation.md)
 - [docs/adr/ADR-0008-block-copy-on-write-root-publication.md](docs/adr/ADR-0008-block-copy-on-write-root-publication.md)
 - [docs/adr/ADR-0009-bootstrap-supervisor-restarts-and-queues.md](docs/adr/ADR-0009-bootstrap-supervisor-restarts-and-queues.md)
+- [docs/adr/ADR-0010-identity-entropy-keys-and-owner-recovery.md](docs/adr/ADR-0010-identity-entropy-keys-and-owner-recovery.md)

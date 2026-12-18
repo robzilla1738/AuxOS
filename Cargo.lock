@@ -22,6 +22,13 @@ name = "auxos-boot-handoff"
 version = "0.1.0"
 
 [[package]]
+name = "auxos-identity-service"
+version = "0.1.0"
+dependencies = [
+ "auxos-boot-handoff",
+]
+
+[[package]]
 name = "auxos-kernel-caps"
 version = "0.1.0"
 dependencies = [

@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "fixture": "auxos_keys_vm_test_fixture_v1",
+  "classification": "TEST_KEYS_ONLY_NOT_FOR_PRODUCTION",
+  "warning": "TEST KEYS ONLY: deterministic entropy, passwords, recovery keys and stored secrets for VM/host fixtures. Never deploy or reuse.",
+  "entropy_seed_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f",
+  "users": [
+    {
+      "principal": 1,
+      "password": "alice-test-password",
+      "recovery_key_hex": "1111111111111111111111111111111111111111111111111111111111111111",
+      "stored_key_id": 101,
+      "stored_secret_hex": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "principal": 2,
+      "password": "bob-test-password",
+      "recovery_key_hex": "2222222222222222222222222222222222222222222222222222222222222222",
+      "stored_key_id": 202,
+      "stored_secret_hex": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    }
+  ],
+  "rotated_password": "alice-rotated-password",
+  "rotated_recovery_key_hex": "3333333333333333333333333333333333333333333333333333333333333333",
+  "recovered_password": "bob-recovered-password"
+}

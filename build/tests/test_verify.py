@@ -109,6 +109,7 @@ class BaseVerificationTests(unittest.TestCase):
             "verify-caps",
             "verify-block",
             "verify-serv",
+            "verify-keys",
             "verify-r0",
         ):
             self.assert_fails_before_cargo(bad_path, "pins.rust_host.commit_hash", subcommand)
@@ -213,6 +214,7 @@ class BaseVerificationTests(unittest.TestCase):
             "CAPS",
             "BLOCK",
             "SERV",
+            "KEYS",
         ):
             with self.assertRaises(verify.VerificationError) as ctx:
                 verify.TASK_EXECUTORS[task_id](

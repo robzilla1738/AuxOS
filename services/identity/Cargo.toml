@@ -1,0 +1,12 @@
+[package]
+name = "auxos-identity-service"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0 OR MIT"
+publish = false
+
+[dependencies]
+auxos-boot-handoff = { path = "../../boot/handoff" }
+
+[lints]
+workspace = true

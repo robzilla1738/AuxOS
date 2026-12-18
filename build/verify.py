@@ -35,6 +35,7 @@ BASE_BUILD_INPUTS = (
     "kernel/ipc",
     "kernel/memory",
     "services/block",
+    "services/identity",
     "services/supervisor",
     "spec/authority",
     "spec/tasks",
@@ -58,6 +59,7 @@ TASK_INPUTS = {
     "CAPS": BASE_BUILD_INPUTS + ("boot", "kernel/caps", "kernel/ipc"),
     "BLOCK": BASE_BUILD_INPUTS + ("services/block",),
     "SERV": BASE_BUILD_INPUTS + ("services/supervisor", "kernel/caps"),
+    "KEYS": BASE_BUILD_INPUTS + ("services/identity",),
 }
 
 
@@ -614,6 +616,7 @@ ROOT_WORKSPACE_MEMBER_DIRS = (
     "kernel/ipc",
     "kernel/memory",
     "services/block",
+    "services/identity",
     "services/supervisor",
     "spec/authority",
     "spec/tasks",
@@ -2447,6 +2450,128 @@ def execute_verify_serv(
     return report
 
 
+def execute_verify_keys(
+    pins: dict,
+    pin_report: dict,
+    repo_root: Path,
+    out_dir: Path,
+    invoked_command: list[str],
+) -> dict:
+    keys_dir = repo_root / "services" / "identity"
+    keys_manifest = keys_dir / "Cargo.toml"
+    keys_test = keys_dir / "tests" / "identity_contract.rs"
+    keys_fixture = keys_dir / "fixtures" / "test_keys.json"
+    keys_fixture_check = keys_dir / "verify_fixtures.py"
+    root_manifest = repo_root / "Cargo.toml"
+    require_task_path(keys_manifest, "KEYS")
+    require_task_path(keys_test, "KEYS")
+    require_task_path(keys_fixture, "KEYS")
+    require_task_path(keys_fixture_check, "KEYS")
+
+    source_state = git_source_state(repo_root, TASK_INPUTS["KEYS"])
+    logs_dir = out_dir / "logs"
+    env = task_env(pins)
+    stable = pins["rust_host"]["toolchain"]
+    drill_marker = "KEYS_DRILL status=pass"
+    fixture_marker = "KEYS_FIXTURE_CHECK status=pass"
+
+    with tempfile.TemporaryDirectory(prefix="auxos-keys-verify-") as tmp:
+        tmp_root = Path(tmp)
+        target_dir = tmp_root / "target"
+        clippy_dir = tmp_root / "clippy"
+
+        fixture_res = run_checked(
+            [sys.executable, "-B", str(keys_fixture_check)],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "keys-fixture.log",
+            label="KEYS test-key fixture check",
+        )
+        fixture_log = (logs_dir / "keys-fixture.log").read_text(encoding="utf-8")
+        if fixture_marker not in fixture_log:
+            raise VerificationError("KEYS fixture check marker missing from log")
+        fmt_keys = run_checked(
+            [
+                "cargo",
+                f"+{stable}",
+                "fmt",
+                "--manifest-path",
+                str(root_manifest),
+                "-p",
+                "auxos-identity-service",
+                "--",
+                "--check",
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "keys-fmt.log",
+            label="KEYS cargo fmt",
+        )
+        clippy_keys = run_checked(
+            [
+                "cargo",
+                f"+{stable}",
+                "clippy",
+                "--manifest-path",
+                str(root_manifest),
+                "-p",
+                "auxos-identity-service",
+                "--all-targets",
+                "--offline",
+                "--locked",
+                "--target-dir",
+                str(clippy_dir),
+                "--",
+                "-D",
+                "warnings",
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "keys-clippy.log",
+            label="KEYS cargo clippy",
+        )
+        test_keys = run_checked(
+            [
+                "cargo",
+                f"+{stable}",
+                "test",
+                "--manifest-path",
+                str(root_manifest),
+                "-p",
+                "auxos-identity-service",
+                "--offline",
+                "--locked",
+                "--target-dir",
+                str(target_dir),
+                "--",
+                "--nocapture",
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "keys-test.log",
+            label="KEYS cargo test",
+        )
+        log_text = (logs_dir / "keys-test.log").read_text(encoding="utf-8")
+        if drill_marker not in log_text:
+            raise VerificationError("KEYS drill summary marker missing from test log")
+
+    report = task_report_header("KEYS", source_state, invoked_command, pin_report)
+    report["artifacts"] = {
+        "drill_marker": drill_marker,
+        "fixture_marker": fixture_marker,
+        "test_log": "logs/keys-test.log",
+        "test_log_sha256": sha256_file(logs_dir / "keys-test.log"),
+    }
+    report["steps"] = [
+        step_record("keys_fixture_check", fixture_res),
+        step_record("keys_fmt", fmt_keys),
+        step_record("keys_clippy", clippy_keys),
+        step_record("keys_test", test_keys),
+    ]
+    write_json(out_dir / "report.json", report)
+    return report
+
+
 TASK_EXECUTORS = {
     "BASE": execute_verify_base,
     "BOARD": execute_verify_board,
@@ -2459,6 +2584,7 @@ TASK_EXECUTORS = {
     "CAPS": execute_verify_caps,
     "BLOCK": execute_verify_block,
     "SERV": execute_verify_serv,
+    "KEYS": execute_verify_keys,
 }
 
 R0_TASK_ORDER = (
@@ -2470,6 +2596,7 @@ R0_TASK_ORDER = (
     "CAPS",
     "BLOCK",
     "SERV",
+    "KEYS",
     "SPEC",
     "TASK",
     "RUNE",
@@ -2537,6 +2664,7 @@ def build_parser() -> argparse.ArgumentParser:
         ("verify-caps", "Run the pin-gated CAPS verification suite and write isolated report", "CAPS"),
         ("verify-block", "Run the pin-gated BLOCK verification suite and write isolated report", "BLOCK"),
         ("verify-serv", "Run the pin-gated SERV verification suite and write isolated report", "SERV"),
+        ("verify-keys", "Run the pin-gated KEYS verification suite and write isolated report", "KEYS"),
         ("verify-r0", "Run all Release 0 task verifiers in dependency order", "R0"),
     )
     for name, help_text, default_task_dir in pin_subcommands:
@@ -2577,6 +2705,7 @@ VERIFY_SUBCOMMAND_TO_TASK = {
     "verify-caps": "CAPS",
     "verify-block": "BLOCK",
     "verify-serv": "SERV",
+    "verify-keys": "KEYS",
 }
 
 
