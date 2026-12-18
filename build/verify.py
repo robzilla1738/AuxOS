@@ -13,6 +13,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import xml.etree.ElementTree as ET
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_PINS = REPO_ROOT / "build" / "pins.lock.json"
@@ -32,8 +33,10 @@ BASE_BUILD_INPUTS = (
     "rust-toolchain.toml",
     "boot/handoff",
     "drivers/gpu",
+    "drivers/native",
     "drivers/npu",
     "kernel/caps",
+    "kernel/devices",
     "kernel/ipc",
     "kernel/memory",
     "kernel/smp",
@@ -64,10 +67,12 @@ BASE_BUILD_INPUTS = (
     "toolchain/host",
     "ui/accessibility",
     "ui/compositor",
+    "ui/desktop",
     "ui/generated",
     "ui/graphics",
     "ui/platform",
     "ui/shell",
+    "ui/theme",
     "build/pins.lock.json",
     "build/verify.py",
     "build/fixture",
@@ -124,6 +129,22 @@ TASK_INPUTS = {
     "REGISTRY": BASE_BUILD_INPUTS + ("sdk/registry",),
     "PATCH": BASE_BUILD_INPUTS + ("services/evolution",),
     "LIFE": BASE_BUILD_INPUTS + ("verify/workflows",),
+    "METAL": BASE_BUILD_INPUTS + ("platform/bringup",),
+    "DMA": BASE_BUILD_INPUTS + ("kernel/devices",),
+    "IO": BASE_BUILD_INPUTS + ("drivers/native",),
+    "MOVE": BASE_BUILD_INPUTS + ("research/continuity",),
+    "POOL": BASE_BUILD_INPUTS + ("research/compute",),
+    "FORK": BASE_BUILD_INPUTS + ("research/prediction",),
+    "MIGRATE": BASE_BUILD_INPUTS + ("research/upgrades",),
+    "COMPILER": BASE_BUILD_INPUTS + ("toolchain/bootstrap",),
+    "FLEET": BASE_BUILD_INPUTS + ("platform/qualification", "platform/boards"),
+    "DESK": BASE_BUILD_INPUTS + ("verify/desktop",),
+    "G0": BASE_BUILD_INPUTS + ("verify/g0",),
+    "G1": BASE_BUILD_INPUTS + ("verify/g1",),
+    "G2": BASE_BUILD_INPUTS + ("verify/g2",),
+    "G3": BASE_BUILD_INPUTS + ("verify/g3",),
+    "G4": BASE_BUILD_INPUTS + ("verify/g4",),
+    "G5": BASE_BUILD_INPUTS + ("verify/g5",),
 }
 
 
@@ -677,8 +698,10 @@ ROOT_WORKSPACE_MEMBER_DIRS = (
     "build/fixture",
     "boot/handoff",
     "drivers/gpu",
+    "drivers/native",
     "drivers/npu",
     "kernel/caps",
+    "kernel/devices",
     "kernel/ipc",
     "kernel/memory",
     "kernel/smp",
@@ -709,10 +732,12 @@ ROOT_WORKSPACE_MEMBER_DIRS = (
     "toolchain/host",
     "ui/accessibility",
     "ui/compositor",
+    "ui/desktop",
     "ui/generated",
     "ui/graphics",
     "ui/platform",
     "ui/shell",
+    "ui/theme",
 )
 
 
@@ -5532,6 +5557,1681 @@ def execute_verify_life(
     return report
 
 
+METAL_DRILL_MARKER = (
+    "METAL_DRILL status=pass_fixture valid_fixtures=2 boot_measurement_verified=2 "
+    "memory_map_reconciled=2 firmware_identity_verified=2 physical_evidence=missing "
+    "physical_qualification=blocked"
+)
+DMA_DRILL_MARKER = (
+    "DMA_DRILL status=pass_simulated qualification=simulated_fixture "
+    "physical_isolation=blocked pci_bound=7 bridges_skipped=1 groups=5 "
+    "pci_discovery=1 pci_bind=1 iommu_domains=1 dma_buffers=1 buffer_lifetimes=1 "
+    "permission_enforcement=1 irq_isolation=1 irq_ack=1 exclusive_assignment=1 "
+    "reset_quarantine=1 insufficient_isolation_denied=3 cleanup_leaks=0 "
+    "physical_hardware=absent"
+)
+IO_DRILL_MARKER = (
+    "IO_DRILL status=pass_simulated qualification=simulated_fixture "
+    "physical_devices=blocked nvme_block=1 usb_attach_detach_restart=1 "
+    "wired_net_link_queue=1 display_scanout_fence=1 power_off=1 driver_restart=1 "
+    "bounded_failure=1 resource_reclamation=1 task=IO "
+    "blocker=no_physical_devices_qualified"
+)
+MOVE_DRILL_MARKER = (
+    "MOVE_DRILL status=pass_simulated mode=simulated_dual_architecture "
+    "origin_arch=x86_64 destination_arch=aarch64 reverse_direction=1 "
+    "disconnect_point=after_accept_before_resume disconnect_mid_handoff=2 "
+    "snapshot_integrity=2 edits_preserved=2 fresh_grants=2 fresh_grants_attenuated=2 "
+    "old_tokens_rejected=6 rights_escalation_denied=2 component_compat=2 schema_compat=2 "
+    "conflicts_detected=2 conflicts_reconciled=2 pending_effects_reconciled=4 "
+    "duplicate_effects=0 duplicate_suppressed=2 stale_effects_fenced=2 "
+    "primary_snapshot_sha256=f890bca9bf23b313762712543ecd0ff899d9b1bc6633087f87c504b09d682cd4 "
+    "primary_reconciled_sha256=c16645d8b425ed2a50bf47ae496e61bf05ce2bcdd5f4dccee3ac9a730a6eaf9c "
+    "physical_devices=blocked cross_arch_hardware=blocked "
+    "blocker=no_physical_devices_or_cross_arch_transport"
+)
+POOL_DRILL_MARKER = (
+    "POOL_DRILL status=pass_simulated estimated_energy_reduction_bps=3589 "
+    "required_reduction_bps=2500 median_local_energy_uj=32700 "
+    "median_delegated_energy_uj=20962 quality_maintained=true delegated_tasks=8 "
+    "local_tasks=4 failed_attempts=1 transfer_bytes=58368 physical_energy=blocked "
+    "physical_measurement=blocked qualification=simulated "
+    "suite_sha256=7c76714fd3924aad9e2a75397ddc84a525de6724c9b632eb97fe00863f07151d"
+)
+FORK_DRILL_MARKER = (
+    "FORK_DRILL status=pass_simulated prediction_scope=simulated_benchmark "
+    "heldout=20 correct=18/20 threshold=16 errors=2 interval_coverage=19/20 "
+    "interval_level=0.90"
+)
+COMPILER_DRILL_MARKER = (
+    "COMPILER_DRILL status=partial pinned_host_tools=9 trust_chain=pass "
+    "dependency_cache=pass native_build_commands=pass host_repro_build=pass "
+    "artifact_compare=pass unsigned_artifacts=pass successor_compiler_seed=pass "
+    "successor_self_host=blocked auxos_rebuild_by_successor=blocked "
+    "missing=native_host_toolchain,native_rust_std_sysroot,successor_auxos_backend,"
+    "guest_free_auxos_builder,successor_rebuild_auxos"
+)
+FLEET_DRILL_MARKER = (
+    "FLEET_DRILL status=incomplete first_config=config-1-x86_64-primary "
+    "first_result=blocked second_config=config-2-aarch64-physical "
+    "second_result=blocked second_physical=blocked aarch64_serial=blocked "
+    "emulated_references=1 emulated_paths=labeled emulated_qualifies_physical=0 "
+    "failures=0"
+)
+G2_DRILL_MARKER = (
+    "G2_DRILL status=pass_lifecycle_software "
+    "gate_status=blocked_missing_hardware_evidence g2_passed=0 scenarios=1000 "
+    "seed=20040107791757878 failures=0 p99_stop_to_closed_ms=24.863 "
+    "stop_p99_target_ms=50.0 p99_target_met=1 later_admissions=0 "
+    "post_revocation_admissions=0 duplicate_local_commits=0 "
+    "unexplained_budget_overruns=0 scorecard=pass_software_model_hardware_blocked "
+    "scorecard_met=0 hardware_rows_missing=1 cpu_quiescence=pass_software_model "
+    "device_quiescence=blocked device_quiescence_software=pass_software_model "
+    "real_device_quiescence=unknown physical_gpu=blocked physical_npu=blocked "
+    "transcript_sha256=46e4afcf84beedca2214a471163b158a9a90b59525b9a082172487b4ba3461e2"
+)
+G3_DRILL_MARKER = (
+    "G3_DRILL status=incomplete tasks_verified=100 tasks_required=90 "
+    "baseline_median_interventions=5.0 assisted_median_interventions=1.0 "
+    "median_intervention_reduction=80.0 unauthorized_effects=0 "
+    "manual_completion=pass two_branch=pass stale_approval=rejected "
+    "interrupted_publication=reconciled scorecard_software=pass "
+    "physical_desktop=blocked physical_rows_blocked=14 failures=0"
+)
+DESK_DRILL_MARKER = (
+    "DESK_DRILL status=incomplete physical_daily_driver=blocked "
+    "daily_driver_claim=rejected configuration=auxos-daily-driver-ref-1 "
+    "software_status=pass software_passes=8 software_failures=0 devices_pass=0 "
+    "devices_fail=0 devices_blocked=7 workflows_pass=0 workflows_fail=0 "
+    "workflows_blocked=8 physical_rows_required=7 physical_rows_passed=0 "
+    "physical_rows_blocked=7 physical_rows_missing=0 "
+    "physical_rows_invalid_evidence=0 daily_driver_supported=0 software_SHELL=pass "
+    "software_ACCESS=pass software_VIEWS=pass software_COMPAT=pass software_MEDIA=pass "
+    "software_POWER=pass software_RECOVER=pass software_STORE=pass "
+    "device_wifi=blocked device_audio=blocked device_camera=blocked "
+    "device_resume=blocked device_display_reconnect=blocked "
+    "device_removable_media=blocked device_restored_files=blocked "
+    "workflow_browser=blocked workflow_conferencing=blocked "
+    "workflow_external_display=blocked workflow_removable_media=blocked "
+    "workflow_multi_user_switching=blocked workflow_accessibility=blocked "
+    "workflow_backup=blocked workflow_offline_recovery=blocked "
+    "transcript_sha256=33a8f4ec076f9d6137e2bcc517d94ad10c239ffd0dcff3e300ac1cbcb149a535"
+)
+THEME_DRILL_MARKER = (
+    "THEME_DRILL status=pass appearance=dark,light,high_contrast palettes=3 tokens=49 "
+    "roles=20 interactive=7 states=6 contrast_checks=213 motion_roles=10 spacing=10 "
+    "radius=7 focus_ring=1 rtl=1 scale=1 reduced_motion=1 preview=1"
+)
+DESKTOP_SHOWCASE_DRILL_MARKER = (
+    "DESKTOP_SHOWCASE_DRILL status=pass scene=1 focus_order=1 protected_prompt=1 "
+    "accessibility=1 rtl_scale_motion=1 keyboard=1 deterministic_render=1"
+)
+
+WAVE2_RUST_TASK_SPECS = {
+    "METAL": {
+        "dir": "platform/bringup",
+        "manifest": "platform/bringup/Cargo.toml",
+        "package": "auxos-metal-bringup",
+        "workspace_member": False,
+        "test": "tests/metal_contract.rs",
+        "extra_paths": (
+            "src/main.rs",
+            "fixtures/primary-x86_64/manifest.txt",
+            "fixtures/alternate-x86_64/manifest.txt",
+        ),
+        "marker": METAL_DRILL_MARKER,
+        "physical_status": "blocked",
+        "hardware_status": "absent",
+        "qualification": "pass_fixture",
+        "artifact_fields": {
+            "physical_evidence": "missing",
+            "physical_qualification": "blocked",
+            "software_only": True,
+        },
+        "blockers": ["physical_metal_evidence_missing"],
+    },
+    "DMA": {
+        "dir": "kernel/devices",
+        "manifest": "Cargo.toml",
+        "package": "auxos-kernel-devices",
+        "workspace_member": True,
+        "test": "tests/dma_contract.rs",
+        "marker": DMA_DRILL_MARKER,
+        "physical_status": "blocked",
+        "hardware_status": "absent",
+        "qualification": "simulated_fixture",
+        "artifact_fields": {
+            "physical_isolation": "blocked",
+            "physical_hardware": "absent",
+            "software_only": True,
+        },
+        "blockers": ["physical_isolation_blocked", "physical_hardware_absent"],
+    },
+    "IO": {
+        "dir": "drivers/native",
+        "manifest": "Cargo.toml",
+        "package": "auxos-native-drivers",
+        "workspace_member": True,
+        "test": "tests/io_drill.rs",
+        "marker": IO_DRILL_MARKER,
+        "physical_status": "blocked",
+        "hardware_status": "absent",
+        "qualification": "simulated_fixture",
+        "artifact_fields": {
+            "physical_devices": "blocked",
+            "blocker": "no_physical_devices_qualified",
+            "software_only": True,
+        },
+        "blockers": ["no_physical_devices_qualified"],
+    },
+    "MOVE": {
+        "dir": "research/continuity",
+        "manifest": "research/continuity/Cargo.toml",
+        "package": "auxos-continuity",
+        "workspace_member": False,
+        "test": "tests/move_contract.rs",
+        "marker": MOVE_DRILL_MARKER,
+        "marker_source": "binary",
+        "run_bin": "move_drill",
+        "physical_status": "blocked",
+        "hardware_status": "blocked",
+        "qualification": "pass_simulated",
+        "artifact_fields": {
+            "physical_devices": "blocked",
+            "cross_arch_hardware": "blocked",
+            "blocker": "no_physical_devices_or_cross_arch_transport",
+            "software_only": True,
+        },
+        "blockers": ["no_physical_devices_or_cross_arch_transport"],
+    },
+    "POOL": {
+        "dir": "research/compute",
+        "manifest": "research/compute/Cargo.toml",
+        "package": "auxos-compute-pool",
+        "workspace_member": False,
+        "test": "tests/pool_contract.rs",
+        "marker": POOL_DRILL_MARKER,
+        "physical_status": "blocked",
+        "hardware_status": "blocked",
+        "qualification": "simulated",
+        "artifact_fields": {
+            "physical_energy": "blocked",
+            "physical_measurement": "blocked",
+            "software_only": True,
+        },
+        "blockers": ["physical_energy_blocked", "physical_measurement_blocked"],
+    },
+    "MIGRATE": {
+        "dir": "research/upgrades",
+        "manifest": "research/upgrades/Cargo.toml",
+        "package": "auxos-migrate-research",
+        "workspace_member": False,
+        "test": "tests/migration_drill.rs",
+        "marker": None,
+        "physical_status": "blocked",
+        "hardware_status": "not_tested",
+        "qualification": "pass_model",
+        "artifact_fields": {
+            "hardware": "not_tested",
+            "software_only": True,
+        },
+        "blockers": ["hardware_not_tested"],
+    },
+}
+
+WAVE2_PYTHON_TASK_SPECS = {
+    "FORK": {
+        "paths": (
+            "research/prediction/evaluate.py",
+            "research/prediction/tests",
+            "research/prediction/datasets/manifest.json",
+            "research/prediction/datasets/train_comparisons.json",
+            "research/prediction/datasets/heldout_comparisons.json",
+        ),
+        "tests_dir": "research/prediction/tests",
+        "command": lambda repo_root, out_dir, tmp_root: [
+            sys.executable,
+            "-B",
+            str(repo_root / "research/prediction/evaluate.py"),
+            "--report",
+            str(out_dir / "fork-report.json"),
+        ],
+        "expected_exit_codes": (0,),
+        "marker_name": "FORK_DRILL",
+        "expected_marker": FORK_DRILL_MARKER,
+        "report_path": lambda out_dir: out_dir / "fork-report.json",
+        "physical_status": "blocked",
+        "hardware_status": "blocked",
+        "qualification": "simulated_benchmark",
+        "is_gate": False,
+    },
+    "COMPILER": {
+        "paths": (
+            "toolchain/bootstrap/drill.py",
+            "toolchain/bootstrap/tests",
+            "toolchain/bootstrap/trust_chain.py",
+            "toolchain/bootstrap/artifacts.py",
+            "toolchain/bootstrap/successor.py",
+            "toolchain/bootstrap/bootstrap_policy.json",
+            "toolchain/bootstrap/trusted_host.json",
+            "toolchain/bootstrap/examples/successor_program.succ",
+        ),
+        "tests_dir": "toolchain/bootstrap/tests",
+        "command": lambda repo_root, out_dir, tmp_root: [
+            sys.executable,
+            "-B",
+            str(repo_root / "toolchain/bootstrap/drill.py"),
+            "verify",
+            "--out-dir",
+            str(out_dir / "compiler"),
+        ],
+        "expected_exit_codes": (0,),
+        "marker_name": "COMPILER_DRILL",
+        "expected_marker": COMPILER_DRILL_MARKER,
+        "report_path": lambda out_dir: out_dir / "compiler" / "report.json",
+        "physical_status": "blocked",
+        "hardware_status": "blocked",
+        "qualification": "partial",
+        "is_gate": False,
+    },
+    "FLEET": {
+        "paths": (
+            "platform/qualification/run_fleet_drill.py",
+            "platform/qualification/tests",
+            "platform/qualification/qualification.py",
+            "platform/qualification/portable_board.py",
+            "platform/qualification/matrix.json",
+            "platform/qualification/interfaces/portable_board_interface.json",
+        ),
+        "tests_dir": "platform/qualification/tests",
+        "command": lambda repo_root, out_dir, tmp_root: [
+            sys.executable,
+            "-B",
+            str(repo_root / "platform/qualification/run_fleet_drill.py"),
+            "--output",
+            str(out_dir / "fleet-report.json"),
+        ],
+        "expected_exit_codes": (0,),
+        "marker_name": "FLEET_DRILL",
+        "expected_marker": FLEET_DRILL_MARKER,
+        "report_path": lambda out_dir: out_dir / "fleet-report.json",
+        "physical_status": "blocked",
+        "hardware_status": "blocked",
+        "qualification": "incomplete",
+        "is_gate": False,
+    },
+    "DESK": {
+        "paths": (
+            "verify/desktop/drill.py",
+            "verify/desktop/tests",
+            "verify/desktop/matrix.py",
+        ),
+        "tests_dir": "verify/desktop/tests",
+        "command": lambda repo_root, out_dir, tmp_root: [
+            sys.executable,
+            "-B",
+            str(repo_root / "verify/desktop/drill.py"),
+            "--out-dir",
+            str(out_dir / "desk"),
+            "--cargo-target-dir",
+            str(tmp_root / "cargo-target"),
+        ],
+        "expected_exit_codes": (0,),
+        "marker_name": "DESK_DRILL",
+        "expected_marker": DESK_DRILL_MARKER,
+        "report_path": lambda out_dir: out_dir / "desk" / "report.json",
+        "physical_status": "blocked",
+        "hardware_status": "absent",
+        "qualification": "incomplete",
+        "is_gate": False,
+    },
+    "G0": {
+        "paths": (
+            "verify/g0/run_g0.py",
+            "verify/g0/tests",
+            "verify/g0/gate.py",
+        ),
+        "tests_dir": "verify/g0/tests",
+        "command": lambda repo_root, out_dir, tmp_root: [
+            sys.executable,
+            "-B",
+            str(repo_root / "verify/g0/run_g0.py"),
+            "--cold-boots",
+            "2",
+            "--out-dir",
+            str(out_dir / "g0"),
+        ],
+        "expected_exit_codes": (2,),
+        "marker_name": "G0_DRILL",
+        "marker_fields": {"status": "incomplete", "physical_serial": "blocked"},
+        "report_path": lambda out_dir: out_dir / "g0" / "report.json",
+        "physical_status": "blocked",
+        "hardware_status": "blocked",
+        "qualification": "incomplete",
+        "is_gate": True,
+    },
+    "G1": {
+        "paths": (
+            "verify/g1/drill.py",
+            "verify/g1/tests",
+            "verify/g1/workflow_drill.rs",
+        ),
+        "tests_dir": "verify/g1/tests",
+        "command": lambda repo_root, out_dir, tmp_root: [
+            sys.executable,
+            "-B",
+            str(repo_root / "verify/g1/drill.py"),
+            "--report",
+            str(out_dir / "g1" / "report.json"),
+        ],
+        "expected_exit_codes": (0,),
+        "marker_name": "G1_DRILL",
+        "marker_fields": {
+            "status": "incomplete",
+            "physical_target": "blocked",
+            "failures": "0",
+            "matrix_tasks": "13",
+            "physical_cases_passed": "0",
+            "vm_workflows_missing": "3",
+        },
+        "report_path": lambda out_dir: out_dir / "g1" / "report.json",
+        "physical_status": "blocked",
+        "hardware_status": "blocked",
+        "qualification": "incomplete",
+        "is_gate": True,
+    },
+    "G2": {
+        "paths": (
+            "verify/g2/drill.py",
+            "verify/g2/tests",
+            "verify/g2/model.py",
+        ),
+        "tests_dir": "verify/g2/tests",
+        "command": lambda repo_root, out_dir, tmp_root: [
+            sys.executable,
+            "-B",
+            str(repo_root / "verify/g2/drill.py"),
+            "--out-dir",
+            str(out_dir / "g2"),
+        ],
+        "expected_exit_codes": (0,),
+        "marker_name": "G2_DRILL",
+        "expected_marker": G2_DRILL_MARKER,
+        "report_path": lambda out_dir: out_dir / "g2" / "report.json",
+        "physical_status": "blocked",
+        "hardware_status": "blocked",
+        "qualification": "pass_lifecycle_software",
+        "is_gate": True,
+    },
+    "G3": {
+        "paths": (
+            "verify/g3/run_g3.py",
+            "verify/g3/tests",
+            "verify/g3/corpus_compare.py",
+            "verify/g3/project_scenario.py",
+        ),
+        "tests_dir": "verify/g3/tests",
+        "command": lambda repo_root, out_dir, tmp_root: [
+            sys.executable,
+            "-B",
+            str(repo_root / "verify/g3/run_g3.py"),
+            "--out-dir",
+            str(out_dir / "g3"),
+        ],
+        "expected_exit_codes": (0,),
+        "marker_name": "G3_DRILL",
+        "expected_marker": G3_DRILL_MARKER,
+        "report_path": lambda out_dir: out_dir / "g3" / "report.json",
+        "physical_status": "blocked",
+        "hardware_status": "blocked",
+        "qualification": "incomplete",
+        "is_gate": True,
+    },
+    "G4": {
+        "paths": (
+            "verify/g4/run_g4.py",
+            "verify/g4/tests",
+            "verify/g4/gate.py",
+            "verify/g4/declared_configs.json",
+        ),
+        "tests_dir": "verify/g4/tests",
+        "command": lambda repo_root, out_dir, tmp_root: [
+            sys.executable,
+            "-B",
+            str(repo_root / "verify/g4/run_g4.py"),
+            "--out-dir",
+            str(out_dir / "g4"),
+        ],
+        "expected_exit_codes": (1,),
+        "marker_name": "G4_DRILL",
+        "marker_fields": {
+            "status": "incomplete",
+            "self_host": "blocked",
+            "auxos_native_rebuild": "blocked",
+            "clean_machine": "blocked",
+            "physical_machine": "blocked",
+            "failures": "0",
+            "proof_scope": "published",
+            "acknowledged_data_intact": "1",
+        },
+        "report_path": lambda out_dir: out_dir / "g4" / "report.json",
+        "physical_status": "blocked",
+        "hardware_status": "blocked",
+        "qualification": "incomplete",
+        "is_gate": True,
+    },
+    "G5": {
+        "paths": (
+            "verify/g5/g5_gate.py",
+            "verify/g5/tests",
+            "verify/g5/frozen/protocols.json",
+            "verify/g5/frozen/environment.json",
+        ),
+        "tests_dir": "verify/g5/tests",
+        "command": lambda repo_root, out_dir, tmp_root: [
+            sys.executable,
+            "-B",
+            str(repo_root / "verify/g5/g5_gate.py"),
+            "--out-dir",
+            str(out_dir / "g5"),
+        ],
+        "expected_exit_codes": (1,),
+        "marker_name": "G5_DRILL",
+        "marker_fields": {"status": "incomplete"},
+        "report_path": lambda out_dir: out_dir / "g5" / "report.json",
+        "physical_status": "blocked",
+        "hardware_status": "blocked",
+        "qualification": "incomplete",
+        "is_gate": True,
+    },
+}
+
+
+def parse_marker_fields(line: str) -> dict[str, str]:
+    fields: dict[str, str] = {}
+    for token in line.split()[1:]:
+        if "=" in token:
+            key, value = token.split("=", 1)
+            fields[key] = value
+    return fields
+
+
+def extract_marker_line(output: str, marker_name: str) -> str | None:
+    for line in reversed(output.splitlines()):
+        stripped = line.strip()
+        if stripped.startswith(marker_name + " "):
+            return stripped
+    return None
+
+
+def run_expected_exit(
+    cmd: list[str],
+    cwd: Path,
+    env: dict[str, str],
+    log_path: Path,
+    label: str,
+    expected_codes: tuple[int, ...],
+) -> dict:
+    result = run_logged(cmd, cwd, env, log_path, label)
+    if result["exit_code"] not in expected_codes:
+        detail = (result["stderr"] or result["stdout"]).strip()[:400]
+        raise VerificationError(
+            f"{label} exited {result['exit_code']} (expected one of {expected_codes}; "
+            f"see {log_path}): {detail}"
+        )
+    return result
+
+
+def _cargo_manifest_args(spec: dict, manifest_path: Path) -> list[str]:
+    args = ["--manifest-path", str(manifest_path)]
+    if spec["workspace_member"]:
+        args.extend(["-p", spec["package"]])
+    return args
+
+
+def run_wave2_rust_crate_checks(
+    task_id: str,
+    spec: dict,
+    pins: dict,
+    repo_root: Path,
+    logs_dir: Path,
+    temp_root: Path,
+) -> tuple[list[dict], dict]:
+    stable = pins["rust_host"]["toolchain"]
+    env = task_env(pins)
+    prefix = task_id.lower()
+    manifest_path = repo_root / spec["manifest"]
+    manifest_args = _cargo_manifest_args(spec, manifest_path)
+    target_dir = temp_root / "target"
+    clippy_dir = temp_root / "clippy"
+    marker = spec.get("marker")
+
+    fmt_res = run_checked(
+        ["cargo", f"+{stable}", "fmt", *manifest_args, "--", "--check"],
+        cwd=repo_root,
+        env=env,
+        log_path=logs_dir / f"{prefix}-fmt.log",
+        label=f"{task_id} cargo fmt",
+    )
+    clippy_res = run_checked(
+        [
+            "cargo",
+            f"+{stable}",
+            "clippy",
+            *manifest_args,
+            "--all-targets",
+            "--offline",
+            "--locked",
+            "--target-dir",
+            str(clippy_dir),
+            "--",
+            "-D",
+            "warnings",
+        ],
+        cwd=repo_root,
+        env=env,
+        log_path=logs_dir / f"{prefix}-clippy.log",
+        label=f"{task_id} cargo clippy",
+    )
+    test_res = run_checked(
+        [
+            "cargo",
+            f"+{stable}",
+            "test",
+            *manifest_args,
+            "--offline",
+            "--locked",
+            "--target-dir",
+            str(target_dir),
+            "--",
+            "--nocapture",
+        ],
+        cwd=repo_root,
+        env=env,
+        log_path=logs_dir / f"{prefix}-test.log",
+        label=f"{task_id} cargo test",
+    )
+    test_log_path = logs_dir / f"{prefix}-test.log"
+    test_log_text = test_log_path.read_text(encoding="utf-8")
+    if marker is not None and spec.get("marker_source", "test") == "test":
+        if marker not in test_log_text:
+            raise VerificationError(f"{task_id} drill summary marker missing from test log")
+
+    steps = [
+        step_record(f"{prefix}_fmt", fmt_res),
+        step_record(f"{prefix}_clippy", clippy_res),
+        step_record(f"{prefix}_test", test_res),
+    ]
+    artifacts: dict[str, object] = {
+        "drill_marker": marker or "",
+        "software_only": True,
+        "physical_status": spec["physical_status"],
+        "hardware_status": spec["hardware_status"],
+        "qualification": spec["qualification"],
+        "test_log": f"logs/{prefix}-test.log",
+        "test_log_sha256": sha256_file(test_log_path),
+    }
+    if marker is not None and spec.get("marker_source", "test") == "binary":
+        drill_res = run_checked(
+            [
+                "cargo",
+                f"+{stable}",
+                "run",
+                *manifest_args,
+                "--offline",
+                "--locked",
+                "--target-dir",
+                str(target_dir),
+                "--bin",
+                spec["run_bin"],
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / f"{prefix}-drill.log",
+            label=f"{task_id} cargo run {spec['run_bin']}",
+        )
+        drill_log_path = logs_dir / f"{prefix}-drill.log"
+        if marker not in drill_log_path.read_text(encoding="utf-8"):
+            raise VerificationError(f"{task_id} drill summary marker missing from binary log")
+        steps.append(step_record(f"{prefix}_drill", drill_res))
+        artifacts["drill_log"] = f"logs/{prefix}-drill.log"
+        artifacts["drill_log_sha256"] = sha256_file(drill_log_path)
+    return steps, artifacts
+
+
+def execute_verify_wave2_rust(
+    task_id: str,
+    pins: dict,
+    pin_report: dict,
+    repo_root: Path,
+    out_dir: Path,
+    invoked_command: list[str],
+) -> dict:
+    spec = WAVE2_RUST_TASK_SPECS[task_id]
+    task_dir = repo_root / spec["dir"]
+    require_task_path(repo_root / spec["manifest"], task_id)
+    require_task_path(task_dir / "src" / "lib.rs", task_id)
+    require_task_path(task_dir / spec["test"], task_id)
+    for extra_path in spec.get("extra_paths", ()):
+        require_task_path(task_dir / extra_path, task_id)
+
+    source_state = git_source_state(repo_root, TASK_INPUTS[task_id])
+    logs_dir = out_dir / "logs"
+    with tempfile.TemporaryDirectory(prefix=f"auxos-{task_id.lower()}-verify-") as tmp:
+        steps, artifacts = run_wave2_rust_crate_checks(
+            task_id, spec, pins, repo_root, logs_dir, Path(tmp)
+        )
+    artifacts.update(spec.get("artifact_fields", {}))
+    report = task_report_header(task_id, source_state, invoked_command, pin_report)
+    report["software_only"] = True
+    report["physical_status"] = spec["physical_status"]
+    report["hardware_status"] = spec["hardware_status"]
+    report["qualification"] = spec["qualification"]
+    report["full_task_passed"] = False
+    report["blockers"] = list(spec.get("blockers", ()))
+    report["artifacts"] = artifacts
+    report["steps"] = steps
+    write_json(out_dir / "report.json", report)
+    return report
+
+
+def execute_verify_migrate(
+    pins: dict,
+    pin_report: dict,
+    repo_root: Path,
+    out_dir: Path,
+    invoked_command: list[str],
+) -> dict:
+    task_id = "MIGRATE"
+    spec = WAVE2_RUST_TASK_SPECS[task_id]
+    task_dir = repo_root / spec["dir"]
+    run_drill_path = task_dir / "run_drill.py"
+    for path in (
+        repo_root / spec["manifest"],
+        task_dir / "src" / "lib.rs",
+        task_dir / spec["test"],
+        run_drill_path,
+        task_dir / "proofs" / "recheck.py",
+        task_dir / "proofs" / "definitions.json",
+        task_dir / "proofs" / "model.json",
+        task_dir / "proofs" / "migration.smt2",
+    ):
+        require_task_path(path, task_id)
+
+    source_state = git_source_state(repo_root, TASK_INPUTS[task_id])
+    logs_dir = out_dir / "logs"
+    drill_out = out_dir / "migrate-drill"
+    with tempfile.TemporaryDirectory(prefix="auxos-migrate-verify-") as tmp:
+        tmp_root = Path(tmp)
+        steps, artifacts = run_wave2_rust_crate_checks(
+            task_id, spec, pins, repo_root, logs_dir, tmp_root
+        )
+        env = task_env(pins)
+        env["CARGO_TARGET_DIR"] = str(tmp_root / "target")
+        drill_res = run_checked(
+            [
+                sys.executable,
+                "-B",
+                str(run_drill_path),
+                "--out-dir",
+                str(drill_out),
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "migrate-drill.log",
+            label="MIGRATE run_drill.py",
+        )
+
+    native_path = drill_out / "native-report.json"
+    proof_path = drill_out / "proof-recheck.json"
+    coverage_path = drill_out / "coverage-report.json"
+    for report_file in (native_path, proof_path, coverage_path):
+        if not report_file.is_file():
+            raise VerificationError(f"MIGRATE run_drill.py did not write {report_file.name}")
+    native = json.loads(native_path.read_text(encoding="utf-8"))
+    proof = json.loads(proof_path.read_text(encoding="utf-8"))
+    coverage = json.loads(coverage_path.read_text(encoding="utf-8"))
+    if (
+        native.get("task") != "MIGRATE"
+        or native.get("scope") != "software_model"
+        or native.get("hardware") != "not_tested"
+        or native.get("status") != "pass_model"
+        or native.get("trace_mismatches") != 0
+        or native.get("acknowledged_objects_lost") != 0
+        or native.get("scenarios_total") != 36
+        or native.get("crash_cases") != 32
+        or native.get("clean_cases") != 4
+        or native.get("boundaries_exercised") != 8
+        or native.get("trace_steps") != 168
+    ):
+        raise VerificationError("MIGRATE native report did not match expected software model")
+    if (
+        proof.get("task") != "MIGRATE"
+        or proof.get("status") != "PASS"
+        or proof.get("scope_label") != "software_model"
+        or proof.get("proof_rechecked") is not True
+        or proof.get("proof_obligations") != 8
+    ):
+        raise VerificationError("MIGRATE proof recheck did not pass")
+    model_check = proof.get("model_check", {})
+    if (
+        model_check.get("mechanized") is not True
+        or model_check.get("invariant_violations") != 0
+        or model_check.get("valid_transitions_checked") != 22
+    ):
+        raise VerificationError("MIGRATE proof model check did not pass")
+    gaps = proof.get("gaps", [])
+    gap_ids = [gap.get("id") for gap in gaps if isinstance(gap, dict)]
+    if len(gap_ids) != 2 or any(not gap_id for gap_id in gap_ids):
+        raise VerificationError("MIGRATE implementation gaps missing from proof report")
+    if (
+        coverage.get("task") != "MIGRATE"
+        or coverage.get("status") != "pass_model"
+        or coverage.get("scope") != "software_model"
+        or coverage.get("hardware") != "not_tested"
+    ):
+        raise VerificationError("MIGRATE coverage report scope/status mismatch")
+    z3 = proof.get("z3", {})
+    z3_checked = bool(z3.get("checked"))
+    z3_label = z3.get("version") if z3_checked else "unavailable"
+    expected_marker = (
+        "MIGRATE_DRILL status=pass_model scope=software_model hardware=not_tested "
+        "crash_cases=32 clean_cases=4 boundaries=8 object_configs=4 scenarios=36 "
+        "trace_steps=168 trace_mismatches=0 acknowledged_objects_lost=0 "
+        "model_phases_covered=6/6 model_actions_covered=4/4 model_faults_covered=5/5 "
+        "model_boundaries_covered=8/8 model_transitions_checked=22 "
+        "native_transitions_covered=14/22 proof_obligations=8 proof_rechecked=1 "
+        f"z3={z3_label} z3_checked={int(z3_checked)} gaps=2 gap_ids={','.join(gap_ids)}"
+    )
+    marker_line = extract_marker_line(drill_res["stdout"], "MIGRATE_DRILL")
+    if marker_line != expected_marker:
+        raise VerificationError(
+            f"MIGRATE drill marker mismatch: expected {expected_marker!r}, got {marker_line!r}"
+        )
+    steps.append(step_record("migrate_drill", drill_res))
+    artifacts.update(
+        {
+            "drill_marker": marker_line,
+            "drill_log": "logs/migrate-drill.log",
+            "drill_log_sha256": sha256_file(logs_dir / "migrate-drill.log"),
+            "native_report": "migrate-drill/native-report.json",
+            "native_report_sha256": sha256_file(native_path),
+            "proof_report": "migrate-drill/proof-recheck.json",
+            "proof_report_sha256": sha256_file(proof_path),
+            "coverage_report": "migrate-drill/coverage-report.json",
+            "coverage_report_sha256": sha256_file(coverage_path),
+            "proof_rechecked": True,
+            "z3_version": z3_label,
+            "z3_checked": z3_checked,
+            "gaps": gap_ids,
+            "scenarios": 36,
+            "trace_mismatches": 0,
+            "acknowledged_objects_lost": 0,
+            "hardware": "not_tested",
+        }
+    )
+    artifacts.update(spec.get("artifact_fields", {}))
+    report = task_report_header(task_id, source_state, invoked_command, pin_report)
+    report["software_only"] = True
+    report["physical_status"] = spec["physical_status"]
+    report["hardware_status"] = spec["hardware_status"]
+    report["qualification"] = spec["qualification"]
+    report["full_task_passed"] = False
+    report["blockers"] = ["hardware_not_tested", *gap_ids]
+    report["artifacts"] = artifacts
+    report["steps"] = steps
+    write_json(out_dir / "report.json", report)
+    return report
+
+
+def _validate_fork_report(
+    payload: dict, marker_fields: dict[str, str], marker_line: str, report_path: Path
+) -> dict:
+    if (
+        payload.get("status") != "pass_simulated"
+        or payload.get("prediction_scope") != "simulated_benchmark"
+        or payload.get("heldout") != 20
+        or payload.get("threshold_correct") != 16
+    ):
+        raise VerificationError("FORK report scope or thresholds mismatch")
+    correct = payload.get("correct")
+    if not isinstance(correct, int) or isinstance(correct, bool) or correct < 16:
+        raise VerificationError(f"FORK report correct count below threshold: {correct!r}")
+    errors = payload.get("errors", [])
+    harness = payload.get("harness", {})
+    if len(errors) != 2:
+        raise VerificationError(f"FORK expected 2 direction errors, got {len(errors)}")
+    if (
+        harness.get("distinct_fork_ids") is not True
+        or harness.get("immutable_snapshots_verified") is not True
+        or harness.get("total_blocked_effects") != 40
+        or harness.get("replayed_external_operations") != ["runtime.calibration"]
+    ):
+        raise VerificationError("FORK harness isolation/effect counts mismatch")
+    return {
+        "artifacts": {
+            "prediction_scope": "simulated_benchmark",
+            "heldout": 20,
+            "correct": correct,
+            "threshold": 16,
+            "errors": len(errors),
+            "total_blocked_effects": 40,
+            "snapshot_count": harness.get("snapshot_count"),
+        },
+        "blockers": ["simulated_benchmark_only"],
+    }
+
+
+def _validate_compiler_report(
+    payload: dict, marker_fields: dict[str, str], marker_line: str, report_path: Path
+) -> dict:
+    required_checks = (
+        "trust_chain",
+        "dependency_cache",
+        "native_build_commands",
+        "host_repro_build",
+        "artifact_compare",
+        "unsigned_artifacts",
+        "successor_compiler_seed",
+    )
+    checks = payload.get("checks", {})
+    if (
+        payload.get("task") != "COMPILER"
+        or payload.get("status") != "partial"
+        or payload.get("acceptance_complete") is not False
+        or payload.get("drill_marker") != marker_line
+        or not isinstance(checks, dict)
+        or not all(checks.get(key) is True for key in required_checks)
+    ):
+        raise VerificationError("COMPILER report partial drill checks mismatch")
+    self_host = payload.get("self_host", {})
+    missing = self_host.get("missing", [])
+    missing_ids = [
+        item.get("id") for item in missing if isinstance(item, dict) and item.get("id")
+    ]
+    if (
+        self_host.get("status") != "blocked"
+        or self_host.get("successor_self_host") is not False
+        or self_host.get("auxos_rebuild_by_successor") is not False
+        or len(missing_ids) != 5
+    ):
+        raise VerificationError("COMPILER self-host blockers mismatch")
+    return {
+        "artifacts": {
+            "checks": checks,
+            "self_host_status": "blocked",
+            "missing_blockers": missing_ids,
+            "acceptance_complete": False,
+        },
+        "blockers": [
+            "successor_self_host=blocked",
+            "auxos_rebuild_by_successor=blocked",
+            *missing_ids,
+        ],
+    }
+
+
+def _validate_fleet_report(
+    payload: dict, marker_fields: dict[str, str], marker_line: str, report_path: Path
+) -> dict:
+    pq = payload.get("physical_qualification", {})
+    emulated = payload.get("emulated_references", [])
+    blockers_data = payload.get("blockers", [])
+    if (
+        payload.get("task_id") != "FLEET"
+        or payload.get("status") != "incomplete"
+        or payload.get("failures") != 0
+        or payload.get("status_line") != marker_line
+        or payload.get("emulated_paths_labeled") is not True
+        or pq.get("qualified") is not False
+        or pq.get("second_physical") != "blocked"
+        or pq.get("aarch64_serial") != "blocked"
+        or not emulated
+        or any(
+            ref.get("qualifies_physical") is not False
+            or ref.get("eligible_for_fleet_physical_qualification") is not False
+            for ref in emulated
+        )
+    ):
+        raise VerificationError("FLEET report incomplete/emulated labels mismatch")
+    if not blockers_data:
+        raise VerificationError("FLEET report missing physical blockers")
+    blockers = sorted(
+        {
+            f"{blocker.get('config_id')}:{blocker.get('code')}"
+            for blocker in blockers_data
+            if isinstance(blocker, dict)
+        }
+    )
+    return {
+        "artifacts": {
+            "second_physical": "blocked",
+            "aarch64_serial": "blocked",
+            "emulated_references": len(emulated),
+            "emulated_paths_labeled": True,
+            "emulated_qualifies_physical": 0,
+            "physical_blocker_count": len(blockers_data),
+        },
+        "blockers": blockers,
+    }
+
+
+def _validate_desk_report(
+    payload: dict, marker_fields: dict[str, str], marker_line: str, report_path: Path
+) -> dict:
+    daily = payload.get("daily_driver", {})
+    devices = payload.get("devices", {})
+    workflows = payload.get("workflows", {})
+    software = payload.get("software", {})
+    if (
+        payload.get("task") != "DESK"
+        or payload.get("status") != "incomplete"
+        or payload.get("physical_daily_driver") != "blocked"
+        or payload.get("status_line") != marker_line
+        or payload.get("transcript_sha256") != marker_fields.get("transcript_sha256")
+        or daily.get("claimable") is not False
+        or daily.get("decision") != "rejected"
+        or daily.get("physical_rows_required") != 7
+        or daily.get("physical_rows_passed") != 0
+        or daily.get("physical_rows_blocked") != 7
+        or daily.get("physical_rows_invalid_evidence") != 0
+        or devices.get("blocked") != 7
+        or workflows.get("blocked") != 8
+        or software.get("pass") != 8
+        or software.get("fail") != 0
+    ):
+        raise VerificationError("DESK report incomplete physical/honesty fields mismatch")
+    blockers = [
+        f"device:{row.get('id')}:{row.get('status')}"
+        for row in devices.get("rows", [])
+        if row.get("status") != "pass"
+    ] + [
+        f"workflow:{row.get('id')}:{row.get('status')}"
+        for row in workflows.get("rows", [])
+        if row.get("status") != "pass"
+    ]
+    return {
+        "artifacts": {
+            "daily_driver_claim": "rejected",
+            "physical_daily_driver": "blocked",
+            "software_passes": software.get("pass"),
+            "software_failures": software.get("fail"),
+            "devices_blocked": devices.get("blocked"),
+            "workflows_blocked": workflows.get("blocked"),
+            "physical_rows_blocked": daily.get("physical_rows_blocked"),
+            "daily_driver_supported": 0,
+        },
+        "blockers": blockers,
+    }
+
+
+def _validate_g0_report(
+    payload: dict, marker_fields: dict[str, str], marker_line: str, report_path: Path
+) -> dict:
+    if (
+        payload.get("task") != "G0"
+        or payload.get("status") != "incomplete"
+        or payload.get("physical_serial") != "blocked"
+        or payload.get("marker") != marker_line
+        or payload.get("exit_code") != 2
+        or payload.get("failures")
+    ):
+        raise VerificationError("G0 report incomplete/physical_serial honesty mismatch")
+    blockers_data = payload.get("blockers", [])
+    matrix = payload.get("matrix", [])
+    cold = payload.get("cold_boots", {})
+    if not blockers_data or not matrix or any(row.get("status") == "fail" for row in matrix):
+        raise VerificationError("G0 report missing blockers or has failing matrix rows")
+    if cold.get("tested") != 2 or cold.get("passed") != 2 or cold.get("required") != 100:
+        raise VerificationError(f"G0 cold boot counts mismatch: {cold!r}")
+    blockers = [
+        f"{blocker.get('id')}:{blocker.get('status')}" for blocker in blockers_data
+    ]
+    return {
+        "artifacts": {
+            "physical_serial": "blocked",
+            "matrix_statuses": {row.get("id"): row.get("status") for row in matrix},
+            "cold_boots": cold,
+            "release0_full_suite": next(
+                (
+                    row.get("status")
+                    for row in matrix
+                    if row.get("id") == "release0_full_suite"
+                ),
+                None,
+            ),
+        },
+        "blockers": blockers,
+    }
+
+
+def _validate_g1_report(
+    payload: dict, marker_fields: dict[str, str], marker_line: str, report_path: Path
+) -> dict:
+    matrix = payload.get("release1_matrix", [])
+    physical = payload.get("physical_matrix", [])
+    vm = payload.get("vm_matrix", [])
+    workflows = payload.get("workflows", {})
+    counts = payload.get("counts", {})
+    if (
+        payload.get("gate") != "G1"
+        or payload.get("status") != "incomplete"
+        or payload.get("physical_target") != "blocked"
+        or payload.get("failures")
+        or marker_fields.get("transcript_sha256") != payload.get("transcript_sha256")
+        or len(matrix) != 13
+        or len(physical) != 8
+        or any(case.get("status") != "blocked" or case.get("passed") for case in physical)
+        or len(vm) != 3
+        or any(case.get("status") != "missing" for case in vm)
+        or counts.get("matrix_tasks") != len(matrix)
+        or counts.get("physical_cases_passed") != 0
+        or counts.get("vm_workflows_missing") != 3
+    ):
+        raise VerificationError("G1 report matrix/physical/vm blocked fields mismatch")
+    for name in ("clean", "upgraded", "recovered"):
+        workflow = workflows.get(name, {})
+        if (
+            workflow.get("software_status") != "pass"
+            or workflow.get("physical_status") != "blocked"
+            or workflow.get("vm_status") != "missing"
+        ):
+            raise VerificationError(f"G1 workflow {name} status mismatch: {workflow!r}")
+    blockers = [
+        f"physical:{case.get('id')}:blocked" for case in physical
+    ] + [f"vm:{case.get('id')}:missing" for case in vm]
+    return {
+        "artifacts": {
+            "physical_target": "blocked",
+            "matrix_tasks": len(matrix),
+            "matrix_software_passed": counts.get("matrix_software_passed"),
+            "matrix_software_missing": counts.get("matrix_software_missing"),
+            "physical_cases_blocked": counts.get("physical_cases_blocked"),
+            "vm_workflows_missing": counts.get("vm_workflows_missing"),
+            "workflows": {
+                name: {
+                    "software": workflows[name]["software_status"],
+                    "physical": workflows[name]["physical_status"],
+                    "vm": workflows[name]["vm_status"],
+                }
+                for name in ("clean", "upgraded", "recovered")
+            },
+        },
+        "blockers": blockers,
+    }
+
+
+def _validate_g2_report(
+    payload: dict, marker_fields: dict[str, str], marker_line: str, report_path: Path
+) -> dict:
+    scorecard = payload.get("scorecard", {})
+    device = payload.get("device_quiescence", {})
+    missing_rows = scorecard.get("missing_hardware_rows", [])
+    if (
+        payload.get("task") != "G2"
+        or payload.get("status") != "pass_lifecycle_software"
+        or payload.get("gate_status") != "blocked_missing_hardware_evidence"
+        or payload.get("g2_passed") is not False
+        or payload.get("transcript_sha256") != marker_fields.get("transcript_sha256")
+        or scorecard.get("met") is not False
+        or not missing_rows
+        or device.get("status") != "blocked"
+    ):
+        raise VerificationError("G2 software/hardware gate honesty fields mismatch")
+    lifecycle = payload.get("lifecycle", {})
+    stop_test = payload.get("stop_test", {})
+    if lifecycle.get("failures") != 0 or stop_test.get("status") != "pass_software_model":
+        raise VerificationError("G2 lifecycle or stop-test did not pass software model")
+    blockers = [
+        "gate_status:blocked_missing_hardware_evidence",
+        "g2_passed:false",
+        "device_quiescence:blocked",
+        "real_device_quiescence:unknown",
+        *[f"hardware_row_missing:{row}" for row in missing_rows],
+    ]
+    return {
+        "artifacts": {
+            "gate_status": "blocked_missing_hardware_evidence",
+            "g2_passed": 0,
+            "scorecard_status": scorecard.get("status"),
+            "scorecard_met": 0,
+            "missing_hardware_rows": missing_rows,
+            "device_quiescence": "blocked",
+            "real_device_quiescence": "unknown",
+            "physical_gpu": "blocked",
+            "physical_npu": "blocked",
+        },
+        "blockers": blockers,
+    }
+
+
+def _validate_g3_report(
+    payload: dict, marker_fields: dict[str, str], marker_line: str, report_path: Path
+) -> dict:
+    physical = payload.get("physical", {})
+    rows = payload.get("physical_rows", [])
+    counts = payload.get("counts", {})
+    if (
+        payload.get("task") != "G3"
+        or payload.get("status") != "incomplete"
+        or payload.get("full_g3_claimed") is not False
+        or payload.get("software_status") != "pass"
+        or payload.get("failures")
+        or physical.get("physical_desktop") != "blocked"
+        or len(rows) != 14
+        or any(row.get("status") != "blocked" for row in rows)
+        or counts.get("physical_desktop") != "blocked"
+        or counts.get("physical_rows_blocked") != 14
+        or not isinstance(counts.get("tasks_independently_verified"), int)
+        or counts.get("tasks_independently_verified") < counts.get("tasks_required", 90)
+    ):
+        raise VerificationError("G3 report incomplete/physical blocked fields mismatch")
+    blockers = [
+        f"{row.get('id')}:{row.get('status')}"
+        for row in rows
+        if row.get("status") != "pass"
+    ]
+    return {
+        "artifacts": {
+            "full_g3_claimed": False,
+            "tasks_independently_verified": counts.get("tasks_independently_verified"),
+            "tasks_required": counts.get("tasks_required"),
+            "physical_desktop": "blocked",
+            "physical_rows_blocked": counts.get("physical_rows_blocked"),
+            "unauthorized_effects": counts.get("unauthorized_effects"),
+            "manual_completion": counts.get("manual_completion"),
+            "two_branch_project": counts.get("two_branch_project"),
+        },
+        "blockers": blockers,
+    }
+
+
+def _validate_g4_report(
+    payload: dict, marker_fields: dict[str, str], marker_line: str, report_path: Path
+) -> dict:
+    blockers_data = payload.get("blockers", [])
+    blocker_ids = {
+        blocker.get("id") for blocker in blockers_data if isinstance(blocker, dict)
+    }
+    proof = payload.get("proof_scope", {})
+    prior = payload.get("prior_gates", {})
+    activation = payload.get("activation_rehearsal", {})
+    proof_markdown = report_path.parent / "proof-scope.md"
+    if (
+        payload.get("task") != "G4"
+        or payload.get("status") != "incomplete"
+        or payload.get("complete") is not False
+        or payload.get("failures")
+        or marker_fields.get("transcript_sha256") != payload.get("transcript_sha256")
+        or marker_fields.get("failures") != "0"
+        or not blockers_data
+        or not {"SELF_HOST", "AUXOS_NATIVE_REBUILD", "CLEAN_MACHINE", "PHYSICAL_MACHINE"}.issubset(blocker_ids)
+        or proof.get("published") is not True
+        or proof.get("open_claims", 0) < 1
+        or not proof_markdown.is_file()
+    ):
+        raise VerificationError("G4 report incomplete/blocker/proof scope mismatch")
+    proof_text = proof_markdown.read_text(encoding="utf-8")
+    if (
+        "# AuxOS G4 — Published Proof Scope" not in proof_text
+        or "concurrent_transfer_weak_memory_refinement" not in proof_text
+    ):
+        raise VerificationError("G4 proof-scope.md missing required scope publication content")
+    rejections = activation.get("rejections", {})
+    blockers = [
+        f"{blocker.get('id')}:{blocker.get('status')}" for blocker in blockers_data
+    ]
+    return {
+        "artifacts": {
+            "proof_scope": "published",
+            "proof_scope_markdown": "g4/proof-scope.md",
+            "proof_scope_markdown_sha256": sha256_file(proof_markdown),
+            "proof_artifacts": proof.get("proof_artifacts"),
+            "obligations_checked": proof.get("obligations_checked"),
+            "open_claims": proof.get("open_claims"),
+            "prior_reports": prior.get("verified_report_count"),
+            "prior_missing": len(prior.get("missing_prerequisites", [])),
+            "activation_scenarios": activation.get("scenarios"),
+            "rejections": rejections.get("rejected"),
+            "acknowledged_data_intact": bool(activation.get("acknowledged_data_intact")),
+        },
+        "blockers": blockers,
+    }
+
+
+def _validate_g5_report(
+    payload: dict, marker_fields: dict[str, str], marker_line: str, report_path: Path
+) -> dict:
+    blockers = payload.get("blockers", [])
+    honesty = payload.get("honesty", {})
+    if (
+        payload.get("gate") != "G5"
+        or payload.get("status") != "incomplete"
+        or payload.get("status_line") != marker_line
+        or not blockers
+        or honesty.get("all_prerequisites_available") is not False
+        or honesty.get("complete_requires_all_checks") is not True
+        or not payload.get("blocked_prerequisites")
+    ):
+        raise VerificationError("G5 report incomplete/prerequisite blockers mismatch")
+    evaluations = payload.get("evaluations", {})
+    regressions = payload.get("prior_regressions", {})
+    return {
+        "artifacts": {
+            "evaluations": {
+                task: row.get("status") for task, row in sorted(evaluations.items())
+            },
+            "prior_regressions": {
+                task: row.get("status") for task, row in sorted(regressions.items())
+            },
+            "blocked_prerequisites": payload.get("blocked_prerequisites"),
+            "blockers_count": len(blockers),
+        },
+        "blockers": list(blockers),
+    }
+
+
+WAVE2_PYTHON_VALIDATORS = {
+    "FORK": _validate_fork_report,
+    "COMPILER": _validate_compiler_report,
+    "FLEET": _validate_fleet_report,
+    "DESK": _validate_desk_report,
+    "G0": _validate_g0_report,
+    "G1": _validate_g1_report,
+    "G2": _validate_g2_report,
+    "G3": _validate_g3_report,
+    "G4": _validate_g4_report,
+    "G5": _validate_g5_report,
+}
+
+
+def execute_verify_wave2_python(
+    task_id: str,
+    pins: dict,
+    pin_report: dict,
+    repo_root: Path,
+    out_dir: Path,
+    invoked_command: list[str],
+) -> dict:
+    spec = WAVE2_PYTHON_TASK_SPECS[task_id]
+    for rel_path in spec["paths"]:
+        require_task_path(repo_root / rel_path, task_id)
+
+    source_state = git_source_state(repo_root, TASK_INPUTS[task_id])
+    logs_dir = out_dir / "logs"
+    env = task_env(pins)
+    prefix = task_id.lower()
+    unittest_res = run_checked(
+        [
+            sys.executable,
+            "-B",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            str(repo_root / spec["tests_dir"]),
+            "-v",
+        ],
+        cwd=repo_root,
+        env=env,
+        log_path=logs_dir / f"{prefix}-unittest.log",
+        label=f"{task_id} unittest suite",
+    )
+    with tempfile.TemporaryDirectory(prefix=f"auxos-{prefix}-verify-") as tmp:
+        command = spec["command"](repo_root, out_dir, Path(tmp))
+        drill_res = run_expected_exit(
+            command,
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / f"{prefix}-drill.log",
+            label=f"{task_id} drill",
+            expected_codes=spec["expected_exit_codes"],
+        )
+    marker_line = extract_marker_line(drill_res["stdout"], spec["marker_name"])
+    if marker_line is None:
+        raise VerificationError(
+            f"{task_id} drill marker {spec['marker_name']} missing from stdout"
+        )
+    expected_marker = spec.get("expected_marker")
+    if expected_marker is not None and marker_line != expected_marker:
+        raise VerificationError(
+            f"{task_id} drill marker mismatch: expected {expected_marker!r}, got {marker_line!r}"
+        )
+    marker_fields = parse_marker_fields(marker_line)
+    for key, expected_value in spec.get("marker_fields", {}).items():
+        if marker_fields.get(key) != expected_value:
+            raise VerificationError(
+                f"{task_id} drill marker field {key} mismatch: expected "
+                f"{expected_value!r}, got {marker_fields.get(key)!r}"
+            )
+    report_path = spec["report_path"](out_dir)
+    if not report_path.is_file():
+        raise VerificationError(f"{task_id} drill did not write {report_path}")
+    try:
+        payload = json.loads(report_path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise VerificationError(f"{task_id} report JSON invalid: {exc}") from exc
+    validation = WAVE2_PYTHON_VALIDATORS[task_id](
+        payload, marker_fields, marker_line, report_path
+    )
+    artifacts: dict[str, object] = {
+        "drill_marker": marker_line,
+        "software_only": True,
+        "physical_status": spec["physical_status"],
+        "hardware_status": spec["hardware_status"],
+        "qualification": spec["qualification"],
+        "report_file": report_path.relative_to(out_dir).as_posix(),
+        "report_sha256": sha256_file(report_path),
+        "unittest_log": f"logs/{prefix}-unittest.log",
+        "unittest_log_sha256": sha256_file(logs_dir / f"{prefix}-unittest.log"),
+        "drill_log": f"logs/{prefix}-drill.log",
+        "drill_log_sha256": sha256_file(logs_dir / f"{prefix}-drill.log"),
+    }
+    if expected_marker is not None:
+        artifacts["expected_marker"] = expected_marker
+    artifacts.update(validation.get("artifacts", {}))
+
+    report = task_report_header(task_id, source_state, invoked_command, pin_report)
+    report["software_only"] = True
+    report["physical_status"] = spec["physical_status"]
+    report["hardware_status"] = spec["hardware_status"]
+    report["qualification"] = spec["qualification"]
+    report["full_task_passed"] = False
+    if spec.get("is_gate"):
+        report["full_gate_passed"] = False
+        report["gate_status"] = marker_fields.get(
+            "gate_status", marker_fields.get("status", "")
+        )
+    report["blockers"] = list(validation.get("blockers", []))
+    report["artifacts"] = artifacts
+    report["steps"] = [
+        step_record(f"{prefix}_unittest", unittest_res),
+        step_record(f"{prefix}_drill", drill_res),
+    ]
+    write_json(out_dir / "report.json", report)
+    return report
+
+
+def _wave2_rust_executor(task_id: str):
+    def executor(
+        pins: dict,
+        pin_report: dict,
+        repo_root: Path,
+        out_dir: Path,
+        invoked_command: list[str],
+    ) -> dict:
+        return execute_verify_wave2_rust(
+            task_id, pins, pin_report, repo_root, out_dir, invoked_command
+        )
+
+    executor.__name__ = f"execute_verify_{task_id.lower()}"
+    return executor
+
+
+def _wave2_python_executor(task_id: str):
+    def executor(
+        pins: dict,
+        pin_report: dict,
+        repo_root: Path,
+        out_dir: Path,
+        invoked_command: list[str],
+    ) -> dict:
+        return execute_verify_wave2_python(
+            task_id, pins, pin_report, repo_root, out_dir, invoked_command
+        )
+
+    executor.__name__ = f"execute_verify_{task_id.lower()}"
+    return executor
+
+
+def visual_preview_commands(
+    pins: dict, repo_root: Path, target_dir: Path
+) -> dict[str, list[str]]:
+    stable = pins["rust_host"]["toolchain"]
+    root_manifest = repo_root / "Cargo.toml"
+    return {
+        "theme_preview": [
+            sys.executable,
+            "-B",
+            str(repo_root / "ui" / "theme" / "tools" / "render_preview.py"),
+            "--check",
+        ],
+        "desktop_preview": [
+            "cargo",
+            f"+{stable}",
+            "run",
+            "--manifest-path",
+            str(root_manifest),
+            "-p",
+            "auxos-desktop-showcase",
+            "--bin",
+            "auxos-desktop-render",
+            "--offline",
+            "--locked",
+            "--target-dir",
+            str(target_dir),
+            "--",
+            "--check",
+        ],
+    }
+
+
+def validate_visual_fixtures(repo_root: Path) -> dict[str, object]:
+    paths = {
+        "theme_svg": repo_root / "ui/theme/fixtures/style_guide.svg",
+        "desktop_svg": repo_root / "ui/desktop/fixtures/auxos_desktop.svg",
+    }
+    result: dict[str, object] = {}
+    for label, path in paths.items():
+        require_task_path(path, "VISUAL")
+        try:
+            root = ET.parse(path).getroot()
+        except ET.ParseError as exc:
+            raise VerificationError(f"VISUAL {label} XML parse failed: {exc}") from exc
+        result[f"{label}_root"] = root.tag
+        result[f"{label}_sha256"] = sha256_file(path)
+    return result
+
+
+def execute_verify_visual(
+    pins: dict,
+    pin_report: dict,
+    repo_root: Path,
+    out_dir: Path,
+    invoked_command: list[str],
+) -> dict:
+    task_id = "VISUAL"
+    root_manifest = repo_root / "Cargo.toml"
+    required_paths = (
+        root_manifest,
+        repo_root / "ui/theme/Cargo.toml",
+        repo_root / "ui/theme/src/lib.rs",
+        repo_root / "ui/theme/tests/theme_contract.rs",
+        repo_root / "ui/theme/tests/token_manifest.rs",
+        repo_root / "ui/theme/fixtures/tokens.json",
+        repo_root / "ui/theme/fixtures/style_guide.svg",
+        repo_root / "ui/theme/tools/render_preview.py",
+        repo_root / "ui/desktop/Cargo.toml",
+        repo_root / "ui/desktop/src/lib.rs",
+        repo_root / "ui/desktop/src/bin/auxos_desktop_render.rs",
+        repo_root / "ui/desktop/tests/desktop_contract.rs",
+        repo_root / "ui/desktop/fixtures/auxos_desktop.svg",
+    )
+    for path in required_paths:
+        require_task_path(path, task_id)
+
+    source_state = git_source_state(repo_root, BASE_BUILD_INPUTS)
+    logs_dir = out_dir / "logs"
+    env = task_env(pins)
+    stable = pins["rust_host"]["toolchain"]
+    steps: list[dict] = []
+
+    with tempfile.TemporaryDirectory(prefix="auxos-visual-verify-") as tmp:
+        tmp_root = Path(tmp)
+        target_dir = tmp_root / "target"
+        clippy_dir = tmp_root / "clippy"
+        theme_desktop_specs = (
+            ("theme", "auxos-theme", "THEME_DRILL", THEME_DRILL_MARKER),
+            (
+                "desktop",
+                "auxos-desktop-showcase",
+                "DESKTOP_SHOWCASE_DRILL",
+                DESKTOP_SHOWCASE_DRILL_MARKER,
+            ),
+        )
+        for prefix, package, marker_name, expected_marker in theme_desktop_specs:
+            fmt_res = run_checked(
+                [
+                    "cargo",
+                    f"+{stable}",
+                    "fmt",
+                    "--manifest-path",
+                    str(root_manifest),
+                    "-p",
+                    package,
+                    "--",
+                    "--check",
+                ],
+                cwd=repo_root,
+                env=env,
+                log_path=logs_dir / f"visual-{prefix}-fmt.log",
+                label=f"VISUAL {package} cargo fmt",
+            )
+            clippy_res = run_checked(
+                [
+                    "cargo",
+                    f"+{stable}",
+                    "clippy",
+                    "--manifest-path",
+                    str(root_manifest),
+                    "-p",
+                    package,
+                    "--all-targets",
+                    "--offline",
+                    "--locked",
+                    "--target-dir",
+                    str(clippy_dir),
+                    "--",
+                    "-D",
+                    "warnings",
+                ],
+                cwd=repo_root,
+                env=env,
+                log_path=logs_dir / f"visual-{prefix}-clippy.log",
+                label=f"VISUAL {package} cargo clippy",
+            )
+            test_res = run_checked(
+                [
+                    "cargo",
+                    f"+{stable}",
+                    "test",
+                    "--manifest-path",
+                    str(root_manifest),
+                    "-p",
+                    package,
+                    "--offline",
+                    "--locked",
+                    "--target-dir",
+                    str(target_dir),
+                    "--",
+                    "--nocapture",
+                ],
+                cwd=repo_root,
+                env=env,
+                log_path=logs_dir / f"visual-{prefix}-test.log",
+                label=f"VISUAL {package} cargo test",
+            )
+            test_log = (logs_dir / f"visual-{prefix}-test.log").read_text(encoding="utf-8")
+            marker_line = extract_marker_line(test_log, marker_name)
+            if marker_line != expected_marker:
+                raise VerificationError(
+                    f"VISUAL {prefix} marker mismatch: expected {expected_marker!r}, "
+                    f"got {marker_line!r}"
+                )
+            steps.extend(
+                [
+                    step_record(f"visual_{prefix}_fmt", fmt_res),
+                    step_record(f"visual_{prefix}_clippy", clippy_res),
+                    step_record(f"visual_{prefix}_test", test_res),
+                ]
+            )
+
+        commands = visual_preview_commands(pins, repo_root, target_dir)
+        theme_preview_res = run_checked(
+            commands["theme_preview"],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "visual-theme-preview.log",
+            label="VISUAL theme preview --check",
+        )
+        theme_output = theme_preview_res["stdout"]
+        if "style guide OK" not in theme_output or "contrast_checks=213" not in theme_output:
+            raise VerificationError(
+                f"VISUAL theme preview check unexpected output: {theme_output.strip()!r}"
+            )
+        desktop_preview_res = run_checked(
+            commands["desktop_preview"],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "visual-desktop-preview.log",
+            label="VISUAL desktop render --check",
+        )
+        if "auxos-desktop preview up to date" not in desktop_preview_res["stdout"]:
+            raise VerificationError(
+                "VISUAL desktop render --check did not confirm fixture up to date"
+            )
+        steps.extend(
+            [
+                step_record("visual_theme_preview", theme_preview_res),
+                step_record("visual_desktop_preview", desktop_preview_res),
+            ]
+        )
+        fixture_checks = validate_visual_fixtures(repo_root)
+
+    report = task_report_header(task_id, source_state, invoked_command, pin_report)
+    report["software_only"] = True
+    report["physical_status"] = "blocked"
+    report["hardware_status"] = "absent"
+    report["qualification"] = "deterministic_preview_only"
+    report["full_task_passed"] = False
+    report["blockers"] = [
+        "no_physical_display_or_gpu_qualification",
+        "deterministic_host_preview_only",
+    ]
+    artifacts: dict[str, object] = {
+        "theme_marker": THEME_DRILL_MARKER,
+        "desktop_marker": DESKTOP_SHOWCASE_DRILL_MARKER,
+        "theme_preview_marker": "style guide OK · contrast_checks=213",
+        "desktop_preview_marker": "auxos-desktop preview up to date",
+        "theme_preview_log": "logs/visual-theme-preview.log",
+        "theme_preview_log_sha256": sha256_file(logs_dir / "visual-theme-preview.log"),
+        "desktop_preview_log": "logs/visual-desktop-preview.log",
+        "desktop_preview_log_sha256": sha256_file(
+            logs_dir / "visual-desktop-preview.log"
+        ),
+        "software_only": True,
+        "physical_status": "blocked",
+        "hardware_status": "absent",
+        "qualification": "deterministic_preview_only",
+    }
+    artifacts.update(fixture_checks)
+    report["artifacts"] = artifacts
+    report["steps"] = steps
+    write_json(out_dir / "report.json", report)
+    return report
+
+
+def run_verify_visual(
+    pins_path: Path,
+    repo_root: Path,
+    out_dir: Path,
+    invoked_command: list[str],
+) -> dict:
+    # Pin gate MUST succeed before any cargo/visual check runs.
+    pins, pin_report = check_pins(pins_path, repo_root)
+    return execute_verify_visual(pins, pin_report, repo_root, out_dir, invoked_command)
+
+
 TASK_EXECUTORS = {
     "BASE": execute_verify_base,
     "BOARD": execute_verify_board,
@@ -5580,6 +7280,22 @@ TASK_EXECUTORS = {
     "REGISTRY": _make_wave1_rust_executor("REGISTRY"),
     "PATCH": _make_wave1_rust_executor("PATCH"),
     "LIFE": execute_verify_life,
+    "METAL": _wave2_rust_executor("METAL"),
+    "DMA": _wave2_rust_executor("DMA"),
+    "IO": _wave2_rust_executor("IO"),
+    "MOVE": _wave2_rust_executor("MOVE"),
+    "POOL": _wave2_rust_executor("POOL"),
+    "FORK": _wave2_python_executor("FORK"),
+    "MIGRATE": execute_verify_migrate,
+    "COMPILER": _wave2_python_executor("COMPILER"),
+    "FLEET": _wave2_python_executor("FLEET"),
+    "DESK": _wave2_python_executor("DESK"),
+    "G0": _wave2_python_executor("G0"),
+    "G1": _wave2_python_executor("G1"),
+    "G2": _wave2_python_executor("G2"),
+    "G3": _wave2_python_executor("G3"),
+    "G4": _wave2_python_executor("G4"),
+    "G5": _wave2_python_executor("G5"),
 }
 
 R0_TASK_ORDER = (
@@ -5630,6 +7346,22 @@ R0_TASK_ORDER = (
     "REGISTRY",
     "PATCH",
     "LIFE",
+    "METAL",
+    "DMA",
+    "IO",
+    "MOVE",
+    "POOL",
+    "FORK",
+    "MIGRATE",
+    "COMPILER",
+    "FLEET",
+    "DESK",
+    "G0",
+    "G1",
+    "G2",
+    "G3",
+    "G4",
+    "G5",
 )
 
 
@@ -5730,6 +7462,22 @@ def build_parser() -> argparse.ArgumentParser:
         ("verify-registry", "Run the pin-gated REGISTRY package registry and fixture verification suite", "REGISTRY"),
         ("verify-patch", "Run the pin-gated PATCH agent patch pipeline verification suite", "PATCH"),
         ("verify-life", "Run the pin-gated LIFE persistent workflow fault-injection suite", "LIFE"),
+        ("verify-metal", "Run the pin-gated METAL physical bring-up evidence fixture suite", "METAL"),
+        ("verify-dma", "Run the pin-gated DMA simulated isolation and cleanup protocol suite", "DMA"),
+        ("verify-io", "Run the pin-gated IO simulated native driver isolation suite", "IO"),
+        ("verify-move", "Run the pin-gated MOVE simulated cross-architecture continuity suite", "MOVE"),
+        ("verify-pool", "Run the pin-gated POOL simulated compute delegation suite", "POOL"),
+        ("verify-fork", "Run the pin-gated FORK simulated prediction benchmark suite", "FORK"),
+        ("verify-migrate", "Run the pin-gated MIGRATE software migration model and proof suite", "MIGRATE"),
+        ("verify-compiler", "Run the pin-gated COMPILER bootstrap trust-chain and partial drill", "COMPILER"),
+        ("verify-fleet", "Run the pin-gated FLEET portable-board qualification matrix suite", "FLEET"),
+        ("verify-desk", "Run the pin-gated DESK daily-driver qualification software suite", "DESK"),
+        ("verify-g0", "Run the pin-gated G0 Release 0 integration gate smoke suite", "G0"),
+        ("verify-g1", "Run the pin-gated G1 Release 1 integration gate software suite", "G1"),
+        ("verify-g2", "Run the pin-gated G2 Release 2 lifecycle and stop-test software suite", "G2"),
+        ("verify-g3", "Run the pin-gated G3 Release 3 software integration gate suite", "G3"),
+        ("verify-g4", "Run the pin-gated G4 Release 4 software gate and proof-scope suite", "G4"),
+        ("verify-g5", "Run the pin-gated G5 Release 5 final coordinator software suite", "G5"),
         ("verify-r0", "Run all Release 0 task verifiers in dependency order", "R0"),
     )
     for name, help_text, default_task_dir in pin_subcommands:
@@ -5741,6 +7489,18 @@ def build_parser() -> argparse.ArgumentParser:
             default=DEFAULT_OUT_ROOT / default_task_dir,
             help="Isolated output directory",
         )
+
+    visual_sub = subparsers.add_parser(
+        "verify-visual",
+        help="Run the pin-gated theme and desktop deterministic preview checks",
+    )
+    visual_sub.add_argument("--pins", type=Path, default=DEFAULT_PINS, help="Path to pins.lock.json")
+    visual_sub.add_argument(
+        "--out-dir",
+        type=Path,
+        default=DEFAULT_OUT_ROOT / "VISUAL",
+        help="Isolated output directory",
+    )
 
     graph_sub = subparsers.add_parser("check-graph", help="Validate planning task graph and tests")
     graph_sub.add_argument(
@@ -5806,6 +7566,22 @@ VERIFY_SUBCOMMAND_TO_TASK = {
     "verify-registry": "REGISTRY",
     "verify-patch": "PATCH",
     "verify-life": "LIFE",
+    "verify-metal": "METAL",
+    "verify-dma": "DMA",
+    "verify-io": "IO",
+    "verify-move": "MOVE",
+    "verify-pool": "POOL",
+    "verify-fork": "FORK",
+    "verify-migrate": "MIGRATE",
+    "verify-compiler": "COMPILER",
+    "verify-fleet": "FLEET",
+    "verify-desk": "DESK",
+    "verify-g0": "G0",
+    "verify-g1": "G1",
+    "verify-g2": "G2",
+    "verify-g3": "G3",
+    "verify-g4": "G4",
+    "verify-g5": "G5",
 }
 
 
@@ -5824,6 +7600,10 @@ def main(argv: list[str] | None = None) -> int:
             result = run_repro_build(args.pins.resolve(), REPO_ROOT, out_dir)
         elif args.subcommand == "test":
             result = run_tests(args.pins.resolve(), REPO_ROOT, out_dir)
+        elif args.subcommand == "verify-visual":
+            result = run_verify_visual(
+                args.pins.resolve(), REPO_ROOT, out_dir, invoked_command
+            )
         elif args.subcommand in VERIFY_SUBCOMMAND_TO_TASK:
             result = run_verify_task_by_id(
                 VERIFY_SUBCOMMAND_TO_TASK[args.subcommand],

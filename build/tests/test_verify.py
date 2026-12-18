@@ -146,6 +146,23 @@ class BaseVerificationTests(unittest.TestCase):
             "verify-patch",
             "verify-life",
             "verify-r0",
+            "verify-metal",
+            "verify-dma",
+            "verify-io",
+            "verify-move",
+            "verify-pool",
+            "verify-fork",
+            "verify-migrate",
+            "verify-compiler",
+            "verify-fleet",
+            "verify-desk",
+            "verify-g0",
+            "verify-g1",
+            "verify-g2",
+            "verify-g3",
+            "verify-g4",
+            "verify-g5",
+            "verify-visual",
         ):
             self.assert_fails_before_cargo(bad_path, "pins.rust_host.commit_hash", subcommand)
 
@@ -285,6 +302,22 @@ class BaseVerificationTests(unittest.TestCase):
             "REGISTRY",
             "PATCH",
             "LIFE",
+            "METAL",
+            "DMA",
+            "IO",
+            "MOVE",
+            "POOL",
+            "FORK",
+            "MIGRATE",
+            "COMPILER",
+            "FLEET",
+            "DESK",
+            "G0",
+            "G1",
+            "G2",
+            "G3",
+            "G4",
+            "G5",
         ):
             with self.assertRaises(verify.VerificationError) as ctx:
                 verify.TASK_EXECUTORS[task_id](
@@ -295,6 +328,18 @@ class BaseVerificationTests(unittest.TestCase):
                     ["verify.py", f"verify-{task_id.lower()}"],
                 )
             self.assertIn(f"{task_id} source path not present", str(ctx.exception))
+
+        visual_out = self.out_dir / "VISUAL"
+        with self.assertRaises(verify.VerificationError) as ctx:
+            verify.execute_verify_visual(
+                pins,
+                pin_report,
+                empty_repo,
+                visual_out,
+                ["verify.py", "verify-visual"],
+            )
+        self.assertIn("VISUAL source path not present", str(ctx.exception))
+        self.assertFalse((visual_out / "report.json").exists())
 
         r0_out = self.out_dir / "R0-missing"
         with self.assertRaises(verify.VerificationError):
@@ -360,6 +405,106 @@ class BaseVerificationTests(unittest.TestCase):
             spec = verify.WAVE1_RUST_TASK_SPECS[task_id]
             self.assertEqual(spec["physical_status"], "blocked")
             self.assertIn("blocked", spec["marker"])
+
+    def test_wave2_tasks_are_wired_for_subcommands_and_blocked_surface_fields(
+        self,
+    ) -> None:
+        wave2_tasks = (
+            "METAL",
+            "DMA",
+            "IO",
+            "MOVE",
+            "POOL",
+            "FORK",
+            "MIGRATE",
+            "COMPILER",
+            "FLEET",
+            "DESK",
+            "G0",
+            "G1",
+            "G2",
+            "G3",
+            "G4",
+            "G5",
+        )
+        wave2_workspace_dirs = (
+            "drivers/native",
+            "kernel/devices",
+            "ui/theme",
+            "ui/desktop",
+        )
+        for task_id in wave2_tasks:
+            self.assertIn(task_id, verify.TASK_INPUTS)
+            self.assertIn(task_id, verify.TASK_EXECUTORS)
+            self.assertIn(task_id, verify.R0_TASK_ORDER)
+            subcommand = f"verify-{task_id.lower()}"
+            self.assertEqual(verify.VERIFY_SUBCOMMAND_TO_TASK[subcommand], task_id)
+        for rel_dir in wave2_workspace_dirs:
+            self.assertIn(rel_dir, verify.BASE_BUILD_INPUTS)
+            self.assertIn(rel_dir, verify.ROOT_WORKSPACE_MEMBER_DIRS)
+            self.assertTrue((REPO_ROOT / rel_dir / "Cargo.toml").is_file())
+
+        for task_id in ("METAL", "DMA", "IO", "MOVE", "POOL", "MIGRATE"):
+            spec = verify.WAVE2_RUST_TASK_SPECS[task_id]
+            self.assertEqual(spec["physical_status"], "blocked")
+            self.assertNotEqual(spec["qualification"], "pass")
+            self.assertTrue(spec["marker"] is None or "physical" in spec["marker"])
+        for task_id in ("FORK", "COMPILER", "FLEET", "DESK", "G0", "G1", "G2", "G3", "G4", "G5"):
+            spec = verify.WAVE2_PYTHON_TASK_SPECS[task_id]
+            self.assertEqual(spec["physical_status"], "blocked")
+            self.assertNotEqual(spec["qualification"], "pass")
+            self.assertEqual(spec["expected_exit_codes"] != (), True)
+        for gate_id in ("G0", "G1", "G2", "G3", "G4", "G5"):
+            self.assertTrue(verify.WAVE2_PYTHON_TASK_SPECS[gate_id]["is_gate"])
+        for gate_id in ("G0", "G4", "G5"):
+            self.assertNotEqual(
+                verify.WAVE2_PYTHON_TASK_SPECS[gate_id]["expected_exit_codes"], (0,)
+            )
+        self.assertEqual(
+            verify.WAVE2_PYTHON_TASK_SPECS["DESK"]["expected_marker"],
+            verify.DESK_DRILL_MARKER,
+        )
+        self.assertEqual(
+            verify.WAVE2_PYTHON_TASK_SPECS["FORK"]["expected_marker"],
+            verify.FORK_DRILL_MARKER,
+        )
+
+        self.assertFalse(verify.WAVE2_PYTHON_TASK_SPECS["FORK"]["is_gate"])
+        self.assertNotIn("verify-visual", verify.VERIFY_SUBCOMMAND_TO_TASK)
+        self.assertNotIn("VISUAL", verify.TASK_EXECUTORS)
+        self.assertNotIn("VISUAL", verify.TASK_INPUTS)
+
+    def test_visual_preview_commands_and_fixtures(self) -> None:
+        commands = verify.visual_preview_commands(
+            self.base_pins, REPO_ROOT, self.work / "visual-target"
+        )
+        self.assertEqual(commands["theme_preview"][0], sys.executable)
+        self.assertIn("render_preview.py", commands["theme_preview"][-2])
+        self.assertEqual(commands["theme_preview"][-1], "--check")
+        desktop = commands["desktop_preview"]
+        self.assertIn("auxos-desktop-showcase", desktop)
+        self.assertIn("auxos-desktop-render", desktop)
+        self.assertEqual(desktop[-2:], ["--", "--check"])
+
+        env = dict(os.environ)
+        env["PYTHONDONTWRITEBYTECODE"] = "1"
+        theme_proc = subprocess.run(
+            commands["theme_preview"],
+            cwd=REPO_ROOT,
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(theme_proc.returncode, 0, theme_proc.stderr)
+        self.assertIn("style guide OK", theme_proc.stdout)
+        self.assertIn("contrast_checks=213", theme_proc.stdout)
+
+        fixtures = verify.validate_visual_fixtures(REPO_ROOT)
+        self.assertEqual(fixtures["theme_svg_root"], "{http://www.w3.org/2000/svg}svg")
+        self.assertEqual(fixtures["desktop_svg_root"], "{http://www.w3.org/2000/svg}svg")
+        self.assertEqual(len(str(fixtures["theme_svg_sha256"])), 64)
+        self.assertEqual(len(str(fixtures["desktop_svg_sha256"])), 64)
 
     def test_rune_vendor_isolation_requires_config_and_isolates_cargo_home(self) -> None:
         fake_rune = self.work / "fake-rune"
