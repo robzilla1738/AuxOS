@@ -32,6 +32,7 @@ HERE = Path(__file__).resolve().parent
 RUST_WORKFLOW_SOURCE = HERE / "workflow_drill.rs"
 DEFAULT_SEED = 0x5245_434F_5645_5231
 DEFAULT_RECOVERY_SCENARIOS = 10_000
+COMMAND_TIMEOUT_SECONDS = 3600.0
 
 G1_REQUIRED_FIXTURES = ("SHELL", "DIRECT", "KEYS", "STORE", "NET", "UPDATE", "RECOVER")
 WORKFLOW_NAMES = ("clean", "upgraded", "recovered")
@@ -434,9 +435,43 @@ def parse_kv_tokens(tokens: list[str]) -> dict[str, str]:
 def extract_marker_line(output: str, prefix: str) -> str | None:
     for line in output.splitlines():
         stripped = line.strip()
-        if stripped.startswith(prefix):
+        if not stripped.startswith(prefix):
+            continue
+        if (
+            prefix.endswith(("=", " "))
+            or len(stripped) == len(prefix)
+            or stripped[len(prefix)].isspace()
+        ):
             return stripped
     return None
+
+
+def _marker_tokens(marker: str | None) -> dict[str, str]:
+    if not isinstance(marker, str):
+        return {}
+    parts = marker.split()
+    if len(parts) < 2:
+        return {}
+    return parse_kv_tokens(parts[1:])
+
+
+def _workflow_marker_ok(marker: Any) -> bool:
+    if not isinstance(marker, str) or not marker.startswith("G1_WORKFLOW_DRILL "):
+        return False
+    tokens = _marker_tokens(marker)
+    if tokens.get("status") != "pass":
+        return False
+    if "failures" in tokens and tokens["failures"] != "0":
+        return False
+    if "workflows" in tokens and tokens["workflows"] != str(len(WORKFLOW_NAMES)):
+        return False
+    return True
+
+
+def _recovery_marker_ok(marker: Any) -> bool:
+    if not isinstance(marker, str) or not marker.startswith("RECOVER_DRILL "):
+        return False
+    return _marker_tokens(marker).get("status") == "pass_seeded_software"
 
 
 def parse_workflow_output(output: str) -> dict[str, Any]:
@@ -449,6 +484,14 @@ def parse_workflow_output(output: str) -> dict[str, Any]:
         if len(parts) < 3 or parts[1] not in WORKFLOW_NAMES:
             continue
         name = parts[1]
+        if name in workflows:
+            workflows[name] = {
+                "status": "fail",
+                "checks": {},
+                "error": "duplicate_workflow_result",
+                "line": line,
+            }
+            continue
         kv = parse_kv_tokens(parts[2:])
         checks: dict[str, bool] = {}
         for key, value in kv.items():
@@ -475,7 +518,12 @@ def parse_test_counts(output: str) -> int:
     return total
 
 
-def run_subprocess(cmd: list[str], cwd: Path, env: dict[str, str]) -> subprocess.CompletedProcess[str]:
+def run_subprocess(
+    cmd: list[str],
+    cwd: Path,
+    env: dict[str, str],
+    timeout: float | None = COMMAND_TIMEOUT_SECONDS,
+) -> subprocess.CompletedProcess[str]:
     try:
         return subprocess.run(
             cmd,
@@ -484,7 +532,12 @@ def run_subprocess(cmd: list[str], cwd: Path, env: dict[str, str]) -> subprocess
             capture_output=True,
             text=True,
             check=False,
+            timeout=timeout,
         )
+    except subprocess.TimeoutExpired as exc:
+        raise G1Error(
+            f"command timed out after {timeout}s: {' '.join(cmd)}"
+        ) from exc
     except OSError as exc:
         raise G1Error(f"failed to start {' '.join(cmd)}: {exc}") from exc
 
@@ -601,9 +654,7 @@ def run_recovery_fixture(
     completed = run_subprocess(actual_command, REPO_ROOT, env)
     output = completed.stdout + "\n" + completed.stderr
     marker = extract_marker_line(output, "RECOVER_DRILL status=")
-    marker_ok = marker is not None and marker.startswith(
-        "RECOVER_DRILL status=pass_seeded_software"
-    )
+    marker_ok = _recovery_marker_ok(marker)
     passed = completed.returncode == 0 and marker_ok
     record: dict[str, Any] = {
         "task": "RECOVER",
@@ -696,7 +747,7 @@ auxos-boot-handoff = { path = "%s/boot/handoff" }
     output = completed.stdout + "\n" + completed.stderr
     parsed = parse_workflow_output(output)
     marker = parsed["marker"]
-    marker_ok = marker is not None and marker.startswith("G1_WORKFLOW_DRILL status=pass")
+    marker_ok = _workflow_marker_ok(marker)
     return {
         "status": "pass" if completed.returncode == 0 and marker_ok else "fail",
         "exit_code": completed.returncode,
@@ -785,10 +836,13 @@ def build_release1_matrix(fixtures: dict[str, dict[str, Any]]) -> list[dict[str,
         }
         if task == "G1":
             fixture = fixtures.get("G1")
-            row["software_status"] = (
-                "pass" if fixture and fixture.get("status") == "pass" else "fail"
+            software_status = (
+                "pass"
+                if isinstance(fixture, dict) and fixture.get("status") == "pass"
+                else "fail"
             )
-            row["status"] = "incomplete"
+            row["software_status"] = software_status
+            row["status"] = "incomplete" if software_status == "pass" else "fail"
             row["blocker"] = meta["blocker"]
         elif task in ("DMA", "IO"):
             row["software_status"] = "missing"
@@ -798,7 +852,7 @@ def build_release1_matrix(fixtures: dict[str, dict[str, Any]]) -> list[dict[str,
             row["blocker"] = meta["blocker"]
         else:
             fixture = fixtures.get(task)
-            if fixture is None:
+            if not isinstance(fixture, dict):
                 row["software_status"] = "missing"
                 row["status"] = "missing"
                 row["blocker"] = f"no software fixture result for {task}"
@@ -865,9 +919,12 @@ def build_report(
     failures: list[str] = []
     for task in G1_REQUIRED_FIXTURES:
         record = fixtures.get(task)
-        if record is None or record.get("status") != "pass":
+        if not isinstance(record, dict) or record.get("status") != "pass":
             failures.append(f"required fixture {task} did not pass")
     for task, record in fixtures.items():
+        if not isinstance(record, dict):
+            failures.append(f"matrix fixture {task} malformed")
+            continue
         if record.get("status") != "pass" and task not in G1_REQUIRED_FIXTURES:
             failures.append(f"matrix fixture {task} did not pass")
     for name in WORKFLOW_NAMES:
@@ -877,11 +934,23 @@ def build_report(
         failures.append("workflow drill did not report status=pass")
     if raw_workflows.get("marker") is None:
         failures.append("workflow drill produced no G1_WORKFLOW_DRILL marker")
+    elif not _workflow_marker_ok(raw_workflows.get("marker")):
+        failures.append("workflow drill marker did not report a valid status=pass")
 
-    physical_cases_blocked = sum(1 for case in physical_matrix if case["status"] == "blocked")
-    physical_cases_passed = sum(1 for case in physical_matrix if case["passed"])
-    if physical_cases_passed != 0:
+    physical_cases_blocked = sum(
+        1 for case in physical_matrix if case.get("status") == "blocked"
+    )
+    physical_cases_passed = sum(1 for case in physical_matrix if case.get("passed"))
+    if any(
+        case.get("passed") or case.get("status") != "blocked"
+        for case in physical_matrix
+    ):
         failures.append("physical matrix unexpectedly reported a physical pass")
+    if any(
+        case.get("passed") or case.get("status") != "missing"
+        for case in vm_matrix
+    ):
+        failures.append("vm workflow matrix unexpectedly reported a workflow pass")
 
     status = (
         "fail"

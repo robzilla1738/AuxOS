@@ -1442,36 +1442,49 @@ class EvidenceLog:
         prev = "0" * 64
         hashes: list[str] = []
         for index, record in enumerate(self.records, start=1):
-            if record["seq"] != index:
+            if record.get("seq") != index:
                 errors.append(f"seq mismatch at {index}")
-            if record["prev_hash"] != prev:
+            if record.get("prev_hash") != prev:
                 errors.append(f"prev_hash mismatch at {index}")
-            payload_digest = sha256_hex(canonical_bytes(record["payload"]))
-            if payload_digest != record["payload_digest"]:
+            payload = record.get("payload")
+            payload_digest = (
+                sha256_hex(canonical_bytes(payload))
+                if isinstance(payload, dict)
+                else None
+            )
+            if payload_digest != record.get("payload_digest"):
                 errors.append(f"payload digest mismatch at {index}")
-            if record["redacted"]:
-                payload = record["payload"]
+            redacted_flag = record.get("redacted")
+            if not isinstance(redacted_flag, bool):
+                errors.append(f"redaction flag invalid at {index}")
+            elif redacted_flag:
                 if (
-                    not payload.get("redacted")
+                    not isinstance(payload, dict)
+                    or payload.get("redacted") is not True
                     or payload.get("class") not in ("secret", "payload")
                     or "raw" in payload
                     or "text" in payload
                 ):
                     errors.append(f"redaction invariant violated at {index}")
+            elif isinstance(payload, dict) and payload.get("redacted") is True:
+                errors.append(f"redaction flag mismatch at {index}")
             core = {
-                "seq": record["seq"],
-                "tick": record["tick"],
-                "scope": record["scope"],
-                "lineage": record["lineage"],
-                "event_type": record["event_type"],
-                "payload_digest": record["payload_digest"],
-                "prev_hash": record["prev_hash"],
+                "seq": record.get("seq"),
+                "tick": record.get("tick"),
+                "scope": record.get("scope"),
+                "lineage": record.get("lineage"),
+                "event_type": record.get("event_type"),
+                "payload_digest": record.get("payload_digest"),
+                "prev_hash": record.get("prev_hash"),
             }
             expected_hash = sha256_hex(EVIDENCE_RECORD_DOMAIN + canonical_bytes(core))
-            if expected_hash != record["record_hash"]:
+            record_hash = record.get("record_hash")
+            if record_hash != expected_hash:
                 errors.append(f"record hash mismatch at {index}")
-            prev = record["record_hash"]
-            hashes.append(prev)
+            prev = record_hash if isinstance(record_hash, str) else ""
+            hashes.append(prev if prev else "0" * 64)
+        if self.last_hash != (hashes[-1] if hashes else "0" * 64):
+            errors.append("head hash mismatch")
         counts = [cp["count"] for cp in self.checkpoints]
         if counts != sorted(set(counts)):
             errors.append("checkpoint order invalid")

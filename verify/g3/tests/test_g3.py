@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import copy
 import io
 import json
 from pathlib import Path
@@ -10,6 +11,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 G3_DIR = Path(__file__).resolve().parent.parent
 OUTCOMES_DIR = G3_DIR.parent / "outcomes"
@@ -502,6 +504,46 @@ class RunG3HarnessTests(unittest.TestCase):
             self.assertTrue(report["full_g3_claimed"])
             self.assertEqual(report["physical"]["physical_desktop"], "pass")
             self.assertEqual(report["physical"]["rows_blocked"], 0)
+
+    def test_duplicate_physical_rows_and_marker_counts_are_rejected(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="auxos-g3-dup-") as tmp:
+            path = Path(tmp) / "physical.json"
+            path.write_text(
+                json.dumps(
+                    {
+                        "rows": [
+                            {
+                                "id": run_g3.PHYSICAL_ROWS[0]["id"],
+                                "status": "pass",
+                                "evidence": "fixture a",
+                            },
+                            {
+                                "id": run_g3.PHYSICAL_ROWS[0]["id"],
+                                "status": "pass",
+                                "evidence": "fixture b",
+                            },
+                        ]
+                    }
+                ),
+                encoding="utf-8",
+            )
+            with self.assertRaises(ValueError):
+                run_g3.evaluate_physical(path)
+
+        project = copy.deepcopy(get_project_report())
+        project["manual_completion"]["inference_calls_completed"] = 1
+        project["stale_approval"]["approval_consumed"] = True
+        project["interrupted_publication"]["blind_resends"] = 1
+        with mock.patch.object(run_g3, "run_project_scenario", return_value=project):
+            report = run_g3.run_g3()
+        self.assertEqual(report["status"], "fail")
+        self.assertFalse(report["counts"]["manual_completion"])
+        self.assertFalse(report["counts"]["stale_approval_rejected"])
+        self.assertFalse(report["counts"]["interrupted_publication_reconciled"])
+        marker = run_g3.format_marker(report)
+        self.assertIn("manual_completion=fail", marker)
+        self.assertIn("stale_approval=fail", marker)
+        self.assertIn("interrupted_publication=fail", marker)
 
     def test_partial_physical_results_stay_incomplete(self) -> None:
         with tempfile.TemporaryDirectory(prefix="auxos-g3-partial-") as tmp:

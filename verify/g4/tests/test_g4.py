@@ -103,6 +103,36 @@ class ManifestDigestTests(unittest.TestCase):
             self.assertFalse(bad["checks"]["cargo_lock_digest_matches"])
             self.assertIn("declared digest mismatch for cargo_lock", bad["failures"])
 
+    def test_manifest_path_traversal_is_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            pins = {
+                "schema_version": 1,
+                "handoff": {
+                    "graph_path": "../outside.json",
+                    "graph_sha256": "a" * 64,
+                    "roadmap_path": "planning/AuxOS-Roadmap.md",
+                    "roadmap_sha256": "b" * 64,
+                },
+                "cargo_dependencies": {
+                    "lockfile": "/etc/hosts",
+                    "lockfile_sha256": "c" * 64,
+                    "offline": True,
+                    "external_crates_allowed": 0,
+                },
+            }
+            _write(
+                root / "build/pins.lock.json",
+                json.dumps(pins, sort_keys=True).encode("utf-8"),
+            )
+            result = gate.verify_manifest_digests(root)
+            self.assertEqual(result["status"], "fail")
+            self.assertTrue(
+                any("escapes base directory" in detail for detail in result["failures"])
+            )
+            self.assertFalse(result["checks"]["graph_digest_matches"])
+            self.assertFalse(result["checks"]["cargo_lock_digest_matches"])
+
 
 class UnsignedPayloadComparisonTests(unittest.TestCase):
     def test_byte_identical_comparison_and_negative_controls(self) -> None:
@@ -151,6 +181,29 @@ class UnsignedPayloadComparisonTests(unittest.TestCase):
             self.assertEqual(missing["status"], "fail")
             self.assertEqual(missing["mismatches"][0]["kind"], "missing_on_b")
 
+    def test_symlinked_payload_directory_is_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            build_a = root / "build-a"
+            build_b = root / "build-b"
+            external = root / "external"
+            external.mkdir()
+            _write(external / "secret.bin", b"outside payload")
+            _write_build(build_a, {"manifest.json": b'{"schema":1}\n'})
+            _write_build(build_b, {"manifest.json": b'{"schema":1}\n'})
+            (build_a / "linked").symlink_to(external, target_is_directory=True)
+            result = gate.compare_unsigned_builds(build_a, build_b)
+            self.assertEqual(result["status"], "fail")
+            self.assertFalse(result["unsigned"])
+            self.assertTrue(
+                any(
+                    "symlinks" in detail and "linked" in detail
+                    for detail in result["failures"]
+                ),
+                result["failures"],
+            )
+            self.assertEqual(result["payload_count"], 1)
+
 
 class ProofScopeTests(unittest.TestCase):
     def test_proof_scope_is_published_with_open_claim(self) -> None:
@@ -179,6 +232,44 @@ class ProofScopeTests(unittest.TestCase):
             result["scope_sha256"],
             hashlib.sha256(gate.canonical_json(publication)).hexdigest(),
         )
+
+    def test_proof_manifest_path_traversal_is_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            shutil.copytree(
+                REPO_ROOT / "proofs/authority", root / "proofs/authority"
+            )
+            definitions_path = root / "proofs/authority/definitions.json"
+            definitions = json.loads(definitions_path.read_text(encoding="utf-8"))
+            for relative in definitions["pinned_definitions"]:
+                destination = root / relative
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(REPO_ROOT / relative, destination)
+            definitions["pinned_definitions"]["../outside.txt"] = "a" * 64
+            definitions["proof_files"]["../evil.smt2"] = {
+                "sha256": "b" * 64,
+                "obligations": [],
+            }
+            definitions_path.write_text(
+                json.dumps(definitions, sort_keys=True) + "\n", encoding="utf-8"
+            )
+            result = gate.check_proof_scope(root)
+            self.assertEqual(result["status"], "fail")
+            self.assertFalse(result["published"])
+            self.assertTrue(
+                any(
+                    "pinned definition ../outside.txt path escapes base directory" in detail
+                    for detail in result["failures"]
+                ),
+                result["failures"],
+            )
+            self.assertTrue(
+                any(
+                    "proof artifact ../evil.smt2 path escapes base directory" in detail
+                    for detail in result["failures"]
+                ),
+                result["failures"],
+            )
 
     def test_tampered_proof_artifact_is_rejected(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
@@ -320,6 +411,34 @@ class PriorGateAggregationTests(unittest.TestCase):
                 )
             )
             self.assertEqual(bad["verified_report_count"], 0)
+
+    def test_prior_artifact_path_traversal_is_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            state = {
+                "graph_sha256": "0" * 64,
+                "roadmap_sha256": "0" * 64,
+                "passed": {
+                    "PROOF": {
+                        "artifact": "../outside.json",
+                        "sha256": "0" * 64,
+                    }
+                },
+            }
+            state_path = root / "state.json"
+            state_path.write_text(
+                json.dumps(state, sort_keys=True) + "\n", encoding="utf-8"
+            )
+            result = gate.aggregate_prior_gates(root, state_path)
+            self.assertEqual(result["evidence_integrity"], "fail")
+            self.assertEqual(result["verified_report_count"], 0)
+            self.assertTrue(
+                any(
+                    "prior evidence artifact for PROOF path escapes base directory" in detail
+                    for detail in result["failures"]
+                ),
+                result["failures"],
+            )
 
 
 class GateReportTests(unittest.TestCase):

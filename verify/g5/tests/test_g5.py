@@ -616,6 +616,7 @@ class GateHonestyTests(unittest.TestCase):
         self.assertEqual(report["status"], "incomplete")
         self.assertEqual(report["prior_regressions"]["RECOVER"]["status"], "missing")
         self.assertIn("missing_regression:RECOVER", report["blockers"])
+        self.assertFalse(report["honesty"]["all_reports_present"])
 
         with tempfile.TemporaryDirectory(prefix="auxos-g5-regfail-") as tmp:
             fixture = GateFixture(Path(tmp))
@@ -696,6 +697,134 @@ class GateHonestyTests(unittest.TestCase):
             self.assertTrue(
                 buffer.getvalue().strip().startswith("G5_DRILL status=incomplete ")
             )
+
+    def test_protocol_manifest_rejects_unsafe_paths(self) -> None:
+        for mutate in (
+            lambda p: p["evaluations"]["MOVE"]["report_candidates"].append(
+                "../outside.json"
+            ),
+            lambda p: p["prior_regressions"]["CORPUS"]["report_candidates"].append(
+                "/abs/report.json"
+            ),
+            lambda p: p["prior_regressions"]["LIFE"].update(script="../escape.py"),
+        ):
+            protocols = copy.deepcopy(PROTOCOLS)
+            mutate(protocols)
+            with tempfile.TemporaryDirectory(prefix="auxos-g5-protos-") as tmp:
+                path = Path(tmp) / "protocols.json"
+                write_json(path, protocols)
+                with self.assertRaises(g5_gate.GateInputError):
+                    g5_gate.load_protocols(path)
+
+    def test_regression_report_rejects_pass_blockers_and_marker_mismatch(self) -> None:
+        entry = PROTOCOLS["prior_regressions"]["CORPUS"]
+        blocked_pass = copy.deepcopy(valid_regression("CORPUS"))
+        blocked_pass["blockers"] = ["hidden blocker"]
+        row = g5_gate.evaluate_regression_report(
+            "CORPUS", entry, blocked_pass, "fixture"
+        )
+        self.assertEqual(row["status"], "fail")
+        self.assertIn(
+            "invalid_regression:CORPUS:blockers_present_on_pass", row["blockers"]
+        )
+
+        pass_marker_fail = copy.deepcopy(valid_regression("CORPUS"))
+        pass_marker_fail["status"] = "fail"
+        pass_marker_fail["marker"] = "CORPUS_DRILL status=pass failures=0"
+        row = g5_gate.evaluate_regression_report(
+            "CORPUS", entry, pass_marker_fail, "fixture"
+        )
+        self.assertEqual(row["status"], "fail")
+        self.assertIn(
+            "invalid_regression:CORPUS:marker_status_mismatch", row["blockers"]
+        )
+
+        fail_marker_pass = copy.deepcopy(valid_regression("CORPUS"))
+        fail_marker_pass["marker"] = "CORPUS_DRILL status=fail failures=1"
+        row = g5_gate.evaluate_regression_report(
+            "CORPUS", entry, fail_marker_pass, "fixture"
+        )
+        self.assertEqual(row["status"], "fail")
+        self.assertIn(
+            "invalid_regression:CORPUS:marker_status_mismatch", row["blockers"]
+        )
+
+        blocked = copy.deepcopy(valid_regression("CORPUS"))
+        blocked["status"] = "blocked"
+        blocked["marker"] = "CORPUS_DRILL status=blocked_hardware"
+        blocked["blockers"] = ["no hardware"]
+        row = g5_gate.evaluate_regression_report("CORPUS", entry, blocked, "fixture")
+        self.assertEqual(row["status"], "blocked")
+        self.assertEqual(row["blockers"], ["no_hardware"])
+
+    def test_parse_error_regression_clears_protocol_match_honesty(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="auxos-g5-regparse-") as tmp:
+            fixture = GateFixture(Path(tmp))
+            fixture.flush()
+            (fixture.regressions_dir / "CORPUS.json").write_text(
+                "{not valid json", encoding="utf-8"
+            )
+            report = g5_gate.run_gate(
+                repo_root=fixture.root,
+                protocols_path=g5_gate.DEFAULT_PROTOCOLS,
+                environment_path=fixture.environment_path,
+                reports_dir=fixture.reports_dir,
+                regressions_dir=fixture.regressions_dir,
+            )
+        self.assertEqual(report["status"], "fail")
+        self.assertEqual(
+            report["prior_regressions"]["CORPUS"]["blockers"],
+            ["invalid_regression:CORPUS:parse_error"],
+        )
+        self.assertFalse(report["honesty"]["all_protocols_match"])
+
+    def test_regression_runner_accepts_status_prefix_and_is_deterministic(self) -> None:
+        entry = copy.deepcopy(PROTOCOLS["prior_regressions"]["RECOVER"])
+        entry["script"] = "recover_fake.py"
+        entry["args"] = ["--out", "{out}"]
+        with tempfile.TemporaryDirectory(prefix="auxos-g5-prefix-") as tmp:
+            root = Path(tmp)
+            (root / "recover_fake.py").write_text(
+                "import sys\nfrom pathlib import Path\n"
+                "Path(sys.argv[2]).mkdir(parents=True, exist_ok=True)\n"
+                'print("RECOVER_DRILL status=pass_seeded_software scenarios=1")\n',
+                encoding="utf-8",
+            )
+            first, first_path = g5_gate.run_regression_script(
+                "RECOVER", entry, root, None
+            )
+            second, second_path = g5_gate.run_regression_script(
+                "RECOVER", entry, root, None
+            )
+            self.assertEqual(first, second)
+            self.assertIsNone(first_path)
+            self.assertIsNone(second_path)
+            self.assertEqual(first["status"], "pass")
+            evaluated = g5_gate.evaluate_regression_report(
+                "RECOVER", entry, first, None
+            )
+            self.assertEqual(evaluated["status"], "pass")
+
+    def test_regression_runner_timeout_is_fail(self) -> None:
+        entry = copy.deepcopy(PROTOCOLS["prior_regressions"]["CORPUS"])
+        entry["script"] = "slow_fake.py"
+        entry["args"] = []
+        original_timeout = g5_gate.REGRESSION_TIMEOUT_SECONDS
+        g5_gate.REGRESSION_TIMEOUT_SECONDS = 0.05
+        try:
+            with tempfile.TemporaryDirectory(prefix="auxos-g5-timeout-") as tmp:
+                root = Path(tmp)
+                (root / "slow_fake.py").write_text(
+                    "import time\ntime.sleep(1)\n", encoding="utf-8"
+                )
+                report, report_path = g5_gate.run_regression_script(
+                    "CORPUS", entry, root, None
+                )
+        finally:
+            g5_gate.REGRESSION_TIMEOUT_SECONDS = original_timeout
+        self.assertEqual(report["status"], "fail")
+        self.assertIn("regression_timeout:CORPUS", report["blockers"])
+        self.assertIsNone(report_path)
 
     def test_regression_runner_parses_markers_and_failures(self) -> None:
         entry = {

@@ -301,6 +301,49 @@ class MatrixReportTests(unittest.TestCase):
         self.assertTrue(lines[0].startswith("G0_MATRIX release0_task_contract=pass"))
         self.assertTrue(any("G0_MATRIX physical_metal_serial=blocked" in line for line in lines))
 
+    def test_assembler_refuses_false_model_pass(self) -> None:
+        checks = fixture_checks(
+            cold=gate.PASS, full=gate.PASS, physical=gate.PASS
+        )
+        full_boot_counts = {
+            "requested": 100,
+            "tested": 100,
+            "passed": 100,
+            "required": 100,
+            "deterministic": True,
+        }
+        for bad_counts in (
+            {
+                "histories_tested": 0,
+                "models_tested": 2,
+                "disagreements": 0,
+                "digest": gate.MODEL_CORPUS_DIGEST_REQUIRED,
+            },
+            {
+                "histories_tested": 10_000,
+                "models_tested": 1,
+                "disagreements": 0,
+                "digest": gate.MODEL_CORPUS_DIGEST_REQUIRED,
+            },
+            {
+                "histories_tested": 10_000,
+                "models_tested": 2,
+                "disagreements": 1,
+                "digest": gate.MODEL_CORPUS_DIGEST_REQUIRED,
+            },
+            {
+                "histories_tested": 10_000,
+                "models_tested": 2,
+                "disagreements": 0,
+                "digest": "0" * 16,
+            },
+        ):
+            with self.subTest(counts=bad_counts):
+                with self.assertRaises(gate.GateError):
+                    fixture_report(
+                        checks, boot_counts=full_boot_counts, model_counts=bad_counts
+                    )
+
 
 class ColdBootRowTests(unittest.TestCase):
     def test_subset_is_incomplete_not_pass(self) -> None:
@@ -504,6 +547,44 @@ class PhysicalEvidenceTests(unittest.TestCase):
             self.assertEqual(not_object["status"], gate.FAIL)
             self.assertEqual(not_object["reason"], "evidence_root_not_object")
 
+    def test_serial_output_path_traversal_and_absolute_are_rejected(self) -> None:
+        serial = self._serial()
+        with tempfile.TemporaryDirectory(prefix="auxos-g0-test-") as tmp:
+            root = Path(tmp)
+            evidence_dir = root / "evidence"
+            evidence_dir.mkdir()
+            outside = root / "outside.log"
+            outside.write_text(serial, encoding="utf-8")
+            (evidence_dir / "nested").mkdir()
+            (evidence_dir / "nested" / "serial.log").write_text(serial, encoding="utf-8")
+            payload = self._valid_payload()
+            payload.pop("serial_output")
+            payload["serial_sha256"] = gate.sha256_bytes(serial.encode("utf-8"))
+
+            for label, field in (
+                ("parent_escape", "../outside.log"),
+                ("absolute", str(outside)),
+            ):
+                with self.subTest(label=label):
+                    candidate = dict(payload, serial_output_path=field)
+                    path = self._write_evidence(evidence_dir, candidate)
+                    result = gate.validate_physical_serial_evidence(path, root)
+                    self.assertEqual(result["status"], gate.FAIL)
+                    self.assertEqual(result["reason"], "serial_output_path_unsafe")
+
+            symlink = evidence_dir / "linked.log"
+            symlink.symlink_to(outside)
+            candidate = dict(payload, serial_output_path="linked.log")
+            path = self._write_evidence(evidence_dir, candidate)
+            escaped = gate.validate_physical_serial_evidence(path, root)
+            self.assertEqual(escaped["status"], gate.FAIL)
+            self.assertEqual(escaped["reason"], "serial_output_path_unsafe")
+
+            nested = dict(payload, serial_output_path="nested/serial.log")
+            path = self._write_evidence(evidence_dir, nested)
+            valid = gate.validate_physical_serial_evidence(path, root)
+            self.assertEqual(valid["status"], gate.PASS, valid)
+
 
 class SurfaceEvidenceTests(unittest.TestCase):
     def test_valid_fixture_passes(self) -> None:
@@ -571,6 +652,19 @@ class ModelAndEvidenceTests(unittest.TestCase):
             f"test {expected} ... FAILED\ntest result: FAILED. 1 passed; 1 failed", "", expected
         )
         self.assertFalse(failed)
+        zero_passed, zero_message = gate.parse_model_test_log(
+            f"test {expected} ... ok\ntest result: ok. 0 passed; 0 failed",
+            "",
+            expected,
+        )
+        self.assertFalse(zero_passed)
+        self.assertIn("summary", zero_message)
+        nonzero_failed, _ = gate.parse_model_test_log(
+            f"test {expected} ... ok\ntest result: ok. 2 passed; 1 failed",
+            "",
+            expected,
+        )
+        self.assertFalse(nonzero_failed)
 
     def test_evidence_bundle_requires_all_published_parts(self) -> None:
         row = gate.evaluate_evidence_bundle(fixture_artifacts())
@@ -594,6 +688,12 @@ class ModelAndEvidenceTests(unittest.TestCase):
         )
         self.assertEqual(missing_files["status"], gate.FAIL)
         self.assertIn("boot_trace files missing", missing_files["detail"])
+        for unsafe_path in ("../escape.log", "/etc/passwd"):
+            artifacts = fixture_artifacts()
+            artifacts["boot_trace"]["trace_files"] = [unsafe_path]
+            unsafe = gate.evaluate_evidence_bundle(artifacts)
+            self.assertEqual(unsafe["status"], gate.FAIL)
+            self.assertIn("unsafe path", unsafe["detail"])
 
     def test_filter_dirty_inputs_excludes_only_gate_paths(self) -> None:
         lines = [

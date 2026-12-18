@@ -459,13 +459,20 @@ def build_model_row(
 def parse_model_test_log(stdout: str, stderr: str, expected_test: str) -> tuple[bool, str]:
     combined = f"{stdout}\n{stderr}"
     expected_line = f"test {expected_test} ... ok"
-    if any(line.strip() == expected_line for line in combined.splitlines()) and "test result: ok." in combined:
-        if "FAILED" in combined:
-            return False, f"test output reported FAILED alongside {expected_test}"
-        return True, f"{expected_test} passed"
     if "FAILED" in combined:
-        return False, f"{expected_test} failed"
-    return False, f"expected passing test line missing: {expected_test}"
+        return False, f"test output reported FAILED alongside {expected_test}"
+    results = re.findall(
+        r"test result: (ok|FAILED)\. (\d+) passed; (\d+) failed\b", combined
+    )
+    if not any(line.strip() == expected_line for line in combined.splitlines()):
+        return False, f"expected passing test line missing: {expected_test}"
+    if (
+        not results
+        or any(kind != "ok" or int(failed) != 0 for kind, _, failed in results)
+        or sum(int(passed) for _, passed, _ in results) < 1
+    ):
+        return False, f"test result summary missing successful zero-failure result for {expected_test}"
+    return True, f"{expected_test} passed"
 
 
 def validate_physical_serial_evidence(
@@ -544,9 +551,21 @@ def validate_physical_serial_evidence(
         serial_path_field = data.get("serial_output_path")
         if not isinstance(serial_path_field, str) or not serial_path_field.strip():
             return fail("missing_serial_output", "serial_output_path must be a non-empty string")
+        serial_base = resolved.parent.resolve()
         serial_path = Path(serial_path_field)
-        if not serial_path.is_absolute():
-            serial_path = resolved.parent / serial_path
+        if serial_path.is_absolute() or ".." in serial_path.parts:
+            return fail(
+                "serial_output_path_unsafe",
+                "serial_output_path must be a relative path inside the evidence directory",
+            )
+        serial_path = (serial_base / serial_path).resolve()
+        try:
+            serial_path.relative_to(serial_base)
+        except ValueError:
+            return fail(
+                "serial_output_path_unsafe",
+                "serial_output_path resolves outside the evidence directory",
+            )
         if not serial_path.is_file():
             return fail("serial_output_file_missing", f"file not found: {serial_path_field}")
         try:
@@ -691,8 +710,19 @@ def evaluate_evidence_bundle(
     trace = artifacts.get("boot_trace") if isinstance(artifacts.get("boot_trace"), dict) else {}
     if not isinstance(trace.get("first_boot_sha256"), str) or HEX64_RE.match(trace.get("first_boot_sha256", "")) is None:
         problems.append("boot_trace.first_boot_sha256 missing or invalid")
-    if not isinstance(trace.get("trace_files"), list) or not trace.get("trace_files"):
+    trace_files = trace.get("trace_files")
+    if not isinstance(trace_files, list) or not trace_files:
         problems.append("boot_trace.trace_files must be a non-empty list")
+    else:
+        for trace_file in trace_files:
+            if (
+                not isinstance(trace_file, str)
+                or not trace_file.strip()
+                or Path(trace_file).is_absolute()
+                or ".." in Path(trace_file).parts
+            ):
+                problems.append("boot_trace.trace_files contains an unsafe path")
+                break
     if not boot_trace_files_exist:
         problems.append("boot_trace files missing from output directory")
 
@@ -758,6 +788,19 @@ def assemble_gate_report(
         overall = INCOMPLETE
     else:
         overall = PASS
+
+    model_row = row_by_id["model_histories_10000"]
+    if overall == PASS and model_row["status"] == PASS:
+        if not (
+            model_counts.get("histories_tested") == MODEL_HISTORIES_REQUIRED
+            and model_counts.get("models_tested") == len(MODEL_KERNEL_MODELS)
+            and model_counts.get("disagreements") == 0
+            and model_counts.get("digest") == MODEL_CORPUS_DIGEST_REQUIRED
+        ):
+            raise GateError(
+                "refusing to claim model_histories_10000 pass without the published "
+                "10,000-history zero-disagreement model agreement"
+            )
 
     physical_status = row_by_id["physical_metal_serial"]["status"]
     if physical_status not in (PASS, FAIL, BLOCKED):

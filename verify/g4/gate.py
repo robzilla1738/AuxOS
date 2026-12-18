@@ -21,6 +21,7 @@ from __future__ import annotations
 import hashlib
 import importlib.util
 import json
+import os
 from pathlib import Path
 import re
 import sys
@@ -68,6 +69,24 @@ def canonical_json(value: Any) -> bytes:
 
 def _read_json(path: Path) -> Any:
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _resolve_contained_path(
+    base: Path, relative: Any, label: str
+) -> tuple[Path | None, str | None]:
+    """Resolve a manifest-supplied relative path without escaping ``base``."""
+    if not isinstance(relative, str) or not relative.strip():
+        return None, f"{label} path missing or invalid"
+    candidate_rel = Path(relative)
+    if candidate_rel.is_absolute() or ".." in candidate_rel.parts:
+        return None, f"{label} path escapes base directory: {relative}"
+    base_resolved = base.resolve()
+    candidate = (base_resolved / candidate_rel).resolve()
+    try:
+        candidate.relative_to(base_resolved)
+    except ValueError:
+        return None, f"{label} path escapes base directory: {relative}"
+    return candidate, None
 
 
 def check_declared_configs(repo_root: Path) -> dict[str, Any]:
@@ -206,7 +225,14 @@ def verify_manifest_digests(repo_root: Path) -> dict[str, Any]:
     payload_digests: dict[str, str | None] = {}
     checks: dict[str, bool] = {}
     for label, (relative, expected) in sorted(declared_paths.items()):
-        path = repo_root / str(relative)
+        path, path_error = _resolve_contained_path(
+            repo_root, relative, f"declared payload {label}"
+        )
+        if path_error is not None or path is None:
+            failures.append(path_error or f"declared payload invalid: {relative}")
+            payload_digests[str(relative)] = None
+            checks[f"{label}_digest_matches"] = False
+            continue
         if not path.is_file():
             failures.append(f"declared payload missing: {relative}")
             payload_digests[str(relative)] = None
@@ -260,17 +286,27 @@ def _collect_payload_files(root: Path) -> tuple[dict[str, Path], list[str], list
     files: dict[str, Path] = {}
     signatures: list[str] = []
     symlinks: list[str] = []
-    for path in sorted(root.rglob("*")):
-        if path.is_symlink():
-            symlinks.append(path.relative_to(root).as_posix())
-            continue
-        if not path.is_file():
-            continue
-        relative = path.relative_to(root).as_posix()
-        if relative.lower().endswith(SIGNATURE_SUFFIXES):
-            signatures.append(relative)
-            continue
-        files[relative] = path
+    for dirpath, dirnames, filenames in os.walk(root, followlinks=False):
+        dirnames.sort()
+        filenames.sort()
+        current = Path(dirpath)
+        for dirname in list(dirnames):
+            path = current / dirname
+            if path.is_symlink():
+                symlinks.append(path.relative_to(root).as_posix())
+                dirnames.remove(dirname)
+        for filename in filenames:
+            path = current / filename
+            if path.is_symlink():
+                symlinks.append(path.relative_to(root).as_posix())
+                continue
+            if not path.is_file():
+                continue
+            relative = path.relative_to(root).as_posix()
+            if relative.lower().endswith(SIGNATURE_SUFFIXES):
+                signatures.append(relative)
+                continue
+            files[relative] = path
     return files, signatures, symlinks
 
 
@@ -437,8 +473,12 @@ def _verify_recorded_proof_evidence(
     if not isinstance(recheck_rel, str):
         failures.append("recorded PROOF recheck report path missing")
     else:
-        recheck_path = evidence_dir / recheck_rel
-        if not recheck_path.is_file():
+        recheck_path, recheck_path_error = _resolve_contained_path(
+            evidence_dir, recheck_rel, "recorded PROOF recheck report"
+        )
+        if recheck_path_error is not None or recheck_path is None:
+            failures.append(recheck_path_error or "recorded PROOF recheck report invalid")
+        elif not recheck_path.is_file():
             failures.append("recorded PROOF recheck report missing")
         else:
             actual_recheck_sha = sha256_file(recheck_path)
@@ -516,7 +556,12 @@ def check_proof_scope(repo_root: Path) -> dict[str, Any]:
         failures.append("proof pinned_definitions missing or empty")
         pinned = {}
     for relative, expected in sorted(pinned.items()):
-        path = repo_root / str(relative)
+        path, path_error = _resolve_contained_path(
+            repo_root, relative, f"pinned definition {relative}"
+        )
+        if path_error is not None or path is None:
+            failures.append(path_error or f"pinned definition invalid: {relative}")
+            continue
         if not path.is_file():
             failures.append(f"pinned definition missing: {relative}")
             continue
@@ -533,7 +578,14 @@ def check_proof_scope(repo_root: Path) -> dict[str, Any]:
         failures.append("proof proof_files missing or empty")
         proof_specs = {}
     for filename, spec in sorted(proof_specs.items()):
-        path = repo_root / "proofs/authority" / filename
+        path, path_error = _resolve_contained_path(
+            repo_root / "proofs/authority",
+            filename,
+            f"proof artifact {filename}",
+        )
+        if path_error is not None or path is None:
+            failures.append(path_error or f"proof artifact invalid: {filename}")
+            continue
         if not path.is_file():
             failures.append(f"proof artifact missing: {filename}")
             continue
@@ -576,6 +628,20 @@ def check_proof_scope(repo_root: Path) -> dict[str, Any]:
     if not isinstance(open_claims, list) or not open_claims:
         failures.append("proof open_claims missing or empty")
         open_claims = []
+    seen_claim_ids: set[str] = set()
+    for index, claim in enumerate(open_claims):
+        if (
+            not isinstance(claim, dict)
+            or not all(
+                isinstance(claim.get(field), str) and claim.get(field, "").strip()
+                for field in ("id", "claim", "status")
+            )
+        ):
+            failures.append(f"proof open_claim malformed at index {index}")
+            continue
+        if claim["id"] in seen_claim_ids:
+            failures.append(f"proof open_claim duplicate id: {claim['id']}")
+        seen_claim_ids.add(claim["id"])
     open_concurrency = [
         claim
         for claim in open_claims
@@ -601,6 +667,7 @@ def check_proof_scope(repo_root: Path) -> dict[str, Any]:
     if (
         not isinstance(z3, dict)
         or not isinstance(z3.get("version"), str)
+        or not z3.get("version", "").strip()
         or not HEX64_RE.match(str(z3.get("sha256", "")))
     ):
         failures.append("proof z3 pin missing or malformed")
@@ -651,17 +718,18 @@ def _load_recovery_model(repo_root: Path) -> Any:
     model_path = repo_root / "verify/recovery/model.py"
     if not model_path.is_file():
         raise FileNotFoundError(f"recovery model missing: {model_path}")
-    if RECOVERY_MODEL_NAME in sys.modules:
-        return sys.modules[RECOVERY_MODEL_NAME]
-    spec = importlib.util.spec_from_file_location(RECOVERY_MODEL_NAME, model_path)
+    module_name = f"{RECOVERY_MODEL_NAME}_{sha256_file(model_path)[:16]}"
+    if module_name in sys.modules:
+        return sys.modules[module_name]
+    spec = importlib.util.spec_from_file_location(module_name, model_path)
     if spec is None or spec.loader is None:
         raise ImportError("cannot load recovery model spec")
     module = importlib.util.module_from_spec(spec)
-    sys.modules[RECOVERY_MODEL_NAME] = module
+    sys.modules[module_name] = module
     try:
         spec.loader.exec_module(module)
     except Exception:
-        sys.modules.pop(RECOVERY_MODEL_NAME, None)
+        sys.modules.pop(module_name, None)
         raise
     return module
 
@@ -1200,7 +1268,13 @@ def aggregate_prior_gates(
             rows.append(row)
             continue
         row["artifact"] = artifact
-        artifact_path = state_file.parent / artifact
+        artifact_path, path_error = _resolve_contained_path(
+            state_file.parent, artifact, f"prior evidence artifact for {task_id}"
+        )
+        if path_error is not None or artifact_path is None:
+            failures.append(path_error or f"prior evidence artifact invalid for {task_id}")
+            rows.append(row)
+            continue
         if not artifact_path.is_file():
             failures.append(f"prior evidence report missing for {task_id}: {artifact}")
             rows.append(row)
@@ -1710,6 +1784,11 @@ def format_marker(report: dict[str, Any]) -> str:
         else "aggregated"
     )
     proof_state = "published" if proof["published"] else "failed"
+    boot_state = (
+        "software_rehearsed"
+        if activation["status"] == "pass_software_only"
+        else "fail"
+    )
     return (
         f"G4_DRILL status={report['status']} "
         f"self_host={blocked('SELF_HOST')} "
@@ -1719,7 +1798,7 @@ def format_marker(report: dict[str, Any]) -> str:
         f"prior_gates={prior_state} "
         f"unsigned_payloads={payload_state} "
         f"unsigned_build_compare={build_state} "
-        f"boot_result=software_rehearsed "
+        f"boot_result={boot_state} "
         f"activation_interruption={activation_state} "
         f"acknowledged_data_intact={int(bool(activation['acknowledged_data_intact']))} "
         f"proof_scope={proof_state} "

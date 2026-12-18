@@ -66,6 +66,9 @@ class ParsingTests(unittest.TestCase):
             drill.parse_kv_tokens(["status=pass", "x=1", "bare", "y=a=b"]),
             {"status": "pass", "x": "1", "y": "a=b"},
         )
+        self.assertIsNone(
+            drill.extract_marker_line("SHELL_DRILL status=passing x=1\n", "SHELL_DRILL status=pass")
+        )
 
     def test_parse_test_counts_and_workflow_output(self) -> None:
         cargo_output = (
@@ -78,6 +81,11 @@ class ParsingTests(unittest.TestCase):
         self.assertEqual(drill.parse_test_counts(cargo_output), 5)
         raw = sample_raw_workflows()
         self.assertEqual(raw["marker"], "G1_WORKFLOW_DRILL status=pass workflows=3 failures=0")
+        self.assertTrue(drill._workflow_marker_ok(raw["marker"]))
+        self.assertFalse(
+            drill._workflow_marker_ok("G1_WORKFLOW_DRILL status=pass failures=1")
+        )
+        self.assertFalse(drill._workflow_marker_ok("G1_WORKFLOW_DRILL status=passed"))
         for name in drill.WORKFLOW_NAMES:
             record = raw["workflows"][name]
             self.assertEqual(record["status"], "pass")
@@ -91,6 +99,18 @@ class ParsingTests(unittest.TestCase):
         self.assertFalse(malformed["workflows"]["upgraded"]["checks"]["restart_preserved"])
         self.assertNotIn("unknown", malformed["workflows"])
         self.assertIsNone(malformed["marker"])
+        duplicate = drill.parse_workflow_output(
+            "G1_WORKFLOW clean status=fail error=bad\n"
+            "G1_WORKFLOW clean status=pass fresh_v1_boot=1\n"
+        )
+        self.assertEqual(duplicate["workflows"]["clean"]["status"], "fail")
+        self.assertEqual(duplicate["workflows"]["clean"]["error"], "duplicate_workflow_result")
+        self.assertFalse(drill._recovery_marker_ok("RECOVER_DRILL status=pass_seeded_softwarex"))
+        self.assertTrue(
+            drill._recovery_marker_ok(
+                "RECOVER_DRILL status=pass_seeded_software scenarios=10000"
+            )
+        )
 
 
 class MatrixAndReportTests(unittest.TestCase):
@@ -233,9 +253,41 @@ class MatrixAndReportTests(unittest.TestCase):
 
     def test_symbolic_physical_pass_is_rejected(self) -> None:
         original = drill.PHYSICAL_CASES
-        mutated = list(original)
-        mutated[0] = {**mutated[0], "passed": True}
-        drill.PHYSICAL_CASES = tuple(mutated)
+        for mutated_case, expected_failure in (
+            ({**original[0], "passed": True}, "physical matrix unexpectedly reported a physical pass"),
+            ({**original[0], "status": "pass"}, "physical matrix unexpectedly reported a physical pass"),
+        ):
+            mutated = list(original)
+            mutated[0] = mutated_case
+            drill.PHYSICAL_CASES = tuple(mutated)
+            try:
+                report = drill.build_report(
+                    sample_fixtures(),
+                    sample_raw_workflows(),
+                    seed=1,
+                    recovery_scenarios=10,
+                    source_revision=None,
+                )
+            finally:
+                drill.PHYSICAL_CASES = original
+            self.assertEqual(report["status"], "fail")
+            self.assertIn(expected_failure, report["failures"])
+
+    def test_marker_or_vm_status_cannot_fake_pass(self) -> None:
+        raw = sample_raw_workflows()
+        raw["marker"] = "G1_WORKFLOW_DRILL status=pass failures=1"
+        report = drill.build_report(
+            sample_fixtures(), raw, seed=1, recovery_scenarios=10, source_revision=None
+        )
+        self.assertEqual(report["status"], "fail")
+        self.assertIn(
+            "workflow drill marker did not report a valid status=pass", report["failures"]
+        )
+
+        original_vm = drill.build_vm_matrix
+        drill.build_vm_matrix = lambda: [
+            {**case, "status": "pass", "passed": True} for case in original_vm()
+        ]
         try:
             report = drill.build_report(
                 sample_fixtures(),
@@ -245,12 +297,36 @@ class MatrixAndReportTests(unittest.TestCase):
                 source_revision=None,
             )
         finally:
-            drill.PHYSICAL_CASES = original
+            drill.build_vm_matrix = original_vm
         self.assertEqual(report["status"], "fail")
-        self.assertIn("physical matrix unexpectedly reported a physical pass", report["failures"])
+        self.assertIn(
+            "vm workflow matrix unexpectedly reported a workflow pass", report["failures"]
+        )
+
+    def test_failed_workflow_marks_g1_matrix_row_failed(self) -> None:
+        raw = sample_raw_workflows()
+        raw["status"] = "fail"
+        raw["workflows"]["recovered"]["status"] = "fail"
+        report = drill.build_report(
+            sample_fixtures(), raw, seed=1, recovery_scenarios=10, source_revision=None
+        )
+        g1_row = next(row for row in report["release1_matrix"] if row["task"] == "G1")
+        self.assertEqual(report["status"], "fail")
+        self.assertEqual(g1_row["software_status"], "fail")
+        self.assertEqual(g1_row["status"], "fail")
 
 
 class WorkflowHarnessIntegrationTests(unittest.TestCase):
+    def test_subprocess_timeout_is_reported_as_g1_error(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="auxos-g1-test-") as temp:
+            with self.assertRaises(drill.G1Error):
+                drill.run_subprocess(
+                    [sys.executable, "-B", "-c", "import time; time.sleep(1)"],
+                    Path(temp),
+                    drill.task_env(),
+                    timeout=0.05,
+                )
+
     def test_workflow_drill_clean_upgraded_recovered_pass(self) -> None:
         with tempfile.TemporaryDirectory(prefix="auxos-g1-test-") as temp:
             root = Path(temp)

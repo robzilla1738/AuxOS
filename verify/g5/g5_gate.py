@@ -89,6 +89,34 @@ def clean_blocker(value: str) -> str:
     return re.sub(r"[^A-Za-z0-9_.:/-]+", "_", stripped).strip("_") or "unspecified_blocker"
 
 
+def _safe_relative_path(value: Any, context: str) -> Path:
+    if not is_nonempty_str(value):
+        raise GateInputError(f"{context} must be a non-empty string path")
+    if "\x00" in value:
+        raise GateInputError(f"{context} contains a NUL byte")
+    path = Path(value)
+    if path.is_absolute() or any(part == ".." for part in path.parts):
+        raise GateInputError(f"{context} must be a relative path inside its base: {value}")
+    return path
+
+
+def _resolve_under(base: Path, relative: Any, context: str) -> Path:
+    relative_path = _safe_relative_path(relative, context)
+    base_resolved = base.resolve()
+    candidate = (base_resolved / relative_path).resolve()
+    try:
+        candidate.relative_to(base_resolved)
+    except ValueError as exc:
+        raise GateInputError(
+            f"{context} resolves outside its base directory: {relative}"
+        ) from exc
+    return candidate
+
+
+def _status_matches(parsed: str, required: str) -> bool:
+    return parsed == required or parsed.startswith(required + "_")
+
+
 def protocol_payload(entry: dict[str, Any], kind: str) -> dict[str, Any]:
     if kind == "evaluation":
         return {
@@ -155,7 +183,11 @@ def load_protocols(path: Path = DEFAULT_PROTOCOLS) -> dict[str, Any]:
             raise GateInputError(f"missing suggested_path: {task}")
         if not is_nonempty_str(entry.get("environment_requirement")):
             raise GateInputError(f"missing environment_requirement: {task}")
-        _require_string_list(entry.get("report_candidates"), f"{task}.report_candidates")
+        report_candidates = _require_string_list(
+            entry.get("report_candidates"), f"{task}.report_candidates"
+        )
+        for candidate in report_candidates:
+            _safe_relative_path(candidate, f"{task}.report_candidates")
         _require_string_list(entry.get("required_metrics"), f"{task}.required_metrics")
         if len(set(entry["required_metrics"])) != len(entry["required_metrics"]):
             raise GateInputError(f"duplicate required_metrics: {task}")
@@ -194,10 +226,15 @@ def load_protocols(path: Path = DEFAULT_PROTOCOLS) -> dict[str, Any]:
             raise GateInputError(f"missing regression title: {task}")
         if not is_nonempty_str(entry.get("script")):
             raise GateInputError(f"missing regression script: {task}")
+        _safe_relative_path(entry["script"], f"{task}.script")
         _require_string_list(entry.get("args"), f"{task}.args", allow_empty=True)
         if not is_nonempty_str(entry.get("marker_prefix")):
             raise GateInputError(f"missing regression marker_prefix: {task}")
-        _require_string_list(entry.get("report_candidates"), f"{task}.report_candidates")
+        regression_candidates = _require_string_list(
+            entry.get("report_candidates"), f"{task}.report_candidates"
+        )
+        for candidate in regression_candidates:
+            _safe_relative_path(candidate, f"{task}.report_candidates")
         if not isinstance(entry.get("spec"), dict):
             raise GateInputError(f"missing regression spec: {task}")
     return data
@@ -778,18 +815,27 @@ def resolve_component_report(
     repo_root: Path,
     reports_dir: Path | None,
 ) -> Path | None:
+    def resolve_candidates(base: Path, relatives: list[str], context: str) -> Path | None:
+        for relative in relatives:
+            try:
+                candidate = _resolve_under(base, relative, context)
+            except GateInputError:
+                continue
+            if candidate.is_file():
+                return candidate
+        return None
+
     if reports_dir is not None:
-        candidates = [
-            reports_dir / f"{task}.json",
-            reports_dir / task / "report.json",
-            reports_dir / f"{task.lower()}.json",
-        ]
-    else:
-        candidates = [repo_root / candidate for candidate in entry["report_candidates"]]
-    for candidate in candidates:
-        if candidate.is_file():
-            return candidate
-    return None
+        return resolve_candidates(
+            reports_dir,
+            [f"{task}.json", f"{task}/report.json", f"{task.lower()}.json"],
+            f"{task} component report candidate",
+        )
+    return resolve_candidates(
+        repo_root,
+        list(entry["report_candidates"]),
+        f"{task} component report candidate",
+    )
 
 
 def report_reference(path: Path | None, repo_root: Path) -> str | None:
@@ -832,6 +878,8 @@ def validate_regression_report(
     if status not in REPORT_STATUSES:
         errors.append("status_invalid")
         status = None
+    if status == "pass" and blockers:
+        errors.append("blockers_present_on_pass")
     marker = report.get("marker")
     if not is_nonempty_str(marker):
         errors.append("marker_missing")
@@ -839,8 +887,17 @@ def validate_regression_report(
         parsed = marker_status(marker, entry["marker_prefix"])
         if parsed is None:
             errors.append("marker_malformed")
-        elif status == "pass" and parsed != "pass":
-            errors.append("marker_status_mismatch")
+        elif status is not None:
+            spec = entry.get("spec") if isinstance(entry.get("spec"), dict) else {}
+            required_marker_status = spec.get("required_marker_status", "pass")
+            if not is_nonempty_str(required_marker_status):
+                required_marker_status = "pass"
+            if status == "pass":
+                marker_ok = _status_matches(parsed, required_marker_status)
+            else:
+                marker_ok = _status_matches(parsed, status)
+            if not marker_ok:
+                errors.append("marker_status_mismatch")
     return errors, status, blockers
 
 
@@ -884,14 +941,28 @@ def resolve_regression_report(
     regressions_dir: Path | None,
 ) -> Path | None:
     if regressions_dir is not None:
-        candidates = [
-            regressions_dir / f"{task}.json",
-            regressions_dir / f"{task.lower()}.json",
-            regressions_dir / task / "report.json",
+        relatives: list[str] = [
+            f"{task}.json",
+            f"{task.lower()}.json",
+            f"{task}/report.json",
         ]
-    else:
-        candidates = [repo_root / candidate for candidate in entry["report_candidates"]]
-    for candidate in candidates:
+        for relative in relatives:
+            try:
+                candidate = _resolve_under(
+                    regressions_dir, relative, f"{task} regression report candidate"
+                )
+            except GateInputError:
+                continue
+            if candidate.is_file():
+                return candidate
+        return None
+    for relative in entry["report_candidates"]:
+        try:
+            candidate = _resolve_under(
+                repo_root, relative, f"{task} regression report candidate"
+            )
+        except GateInputError:
+            continue
         if candidate.is_file():
             return candidate
     return None
@@ -903,14 +974,35 @@ def run_regression_script(
     repo_root: Path,
     out_dir: Path | None,
 ) -> tuple[dict[str, Any], str | None]:
-    script_path = repo_root / entry["script"]
+    expected_digest = protocol_digest(entry, "regression")
+    spec = entry.get("spec") if isinstance(entry.get("spec"), dict) else {}
+    required_status = spec.get("required_marker_status", "pass")
+    if not is_nonempty_str(required_status):
+        required_status = "pass"
+    try:
+        script_path = _resolve_under(
+            repo_root, entry.get("script"), f"{task} regression script"
+        )
+    except GateInputError:
+        return (
+            {
+                "schema_version": 1,
+                "task": task,
+                "protocol_id": entry["protocol_id"],
+                "protocol_sha256": expected_digest,
+                "status": "fail",
+                "marker": f"{entry['marker_prefix']} status=fail",
+                "blockers": [f"invalid_regression:{task}:script_path_unsafe"],
+            },
+            None,
+        )
     if not script_path.is_file():
         return (
             {
                 "schema_version": 1,
                 "task": task,
                 "protocol_id": entry["protocol_id"],
-                "protocol_sha256": protocol_digest(entry, "regression"),
+                "protocol_sha256": expected_digest,
                 "status": "blocked",
                 "marker": f"{entry['marker_prefix']} status=blocked",
                 "blockers": [f"regression_script_missing:{task}"],
@@ -924,6 +1016,16 @@ def run_regression_script(
     else:
         temp_context = tempfile.TemporaryDirectory(prefix=f"auxos-g5-{task.lower()}-")
         base = Path(temp_context.name)
+
+    def persist(report: dict[str, Any]) -> str | None:
+        if out_dir is None:
+            return None
+        report_path = base / "g5_regression_report.json"
+        report_path.write_text(
+            json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+        )
+        return str(report_path)
+
     try:
         args = [arg.replace("{out}", str(base)) for arg in entry["args"]]
         command = [sys.executable, "-B", str(script_path), *args]
@@ -950,11 +1052,11 @@ def run_regression_script(
         if completed.returncode != 0:
             report_status = "fail"
             blockers.append(f"regression_failed:{task}")
-        elif parsed_status == "pass":
-            report_status = "pass"
         elif parsed_status is None:
             report_status = "fail"
             blockers.append(f"regression_marker_missing:{task}")
+        elif _status_matches(parsed_status, required_status):
+            report_status = "pass"
         elif parsed_status.startswith("blocked"):
             report_status = "blocked"
             blockers.append(f"regression_blocked:{task}")
@@ -969,7 +1071,7 @@ def run_regression_script(
             "schema_version": 1,
             "task": task,
             "protocol_id": entry["protocol_id"],
-            "protocol_sha256": protocol_digest(entry, "regression"),
+            "protocol_sha256": expected_digest,
             "status": report_status,
             "marker": marker,
             "blockers": blockers,
@@ -978,22 +1080,29 @@ def run_regression_script(
             "stdout_sha256": sha256_bytes(stdout.encode("utf-8")),
             "stderr_sha256": sha256_bytes(stderr.encode("utf-8")),
         }
-        report_path = base / "g5_regression_report.json"
-        report_path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-        return report, str(report_path)
+        return report, persist(report)
     except subprocess.TimeoutExpired:
-        return (
-            {
-                "schema_version": 1,
-                "task": task,
-                "protocol_id": entry["protocol_id"],
-                "protocol_sha256": protocol_digest(entry, "regression"),
-                "status": "fail",
-                "marker": f"{entry['marker_prefix']} status=fail",
-                "blockers": [f"regression_timeout:{task}"],
-            },
-            None,
-        )
+        report = {
+            "schema_version": 1,
+            "task": task,
+            "protocol_id": entry["protocol_id"],
+            "protocol_sha256": expected_digest,
+            "status": "fail",
+            "marker": f"{entry['marker_prefix']} status=fail",
+            "blockers": [f"regression_timeout:{task}"],
+        }
+        return report, persist(report)
+    except OSError as exc:
+        report = {
+            "schema_version": 1,
+            "task": task,
+            "protocol_id": entry["protocol_id"],
+            "protocol_sha256": expected_digest,
+            "status": "fail",
+            "marker": f"{entry['marker_prefix']} status=fail",
+            "blockers": [f"regression_error:{task}:{type(exc).__name__}"],
+        }
+        return report, persist(report)
     finally:
         if temp_context is not None:
             temp_context.cleanup()
@@ -1113,6 +1222,7 @@ def run_gate(
                 try:
                     raw = json.loads(report_path.read_text(encoding="utf-8"))
                 except (OSError, json.JSONDecodeError):
+                    all_protocols_match = False
                     row = {
                         "status": "fail",
                         "protocol_id": entry["protocol_id"],
@@ -1179,7 +1289,12 @@ def run_gate(
         "blocked_prerequisites": blocked_prerequisites,
         "blockers": sorted(gate_blockers),
         "honesty": {
-            "all_reports_present": all(row["report_path"] is not None for row in evaluations.values()),
+            "all_reports_present": all(
+                row["report_path"] is not None for row in evaluations.values()
+            )
+            and all(
+                row["status"] != "missing" for row in prior_regressions.values()
+            ),
             "all_evaluations_pass": all_evaluations_pass,
             "all_prior_regressions_pass": all_regressions_pass,
             "all_protocols_match": all_protocols_match,

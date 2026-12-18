@@ -342,6 +342,19 @@ class DeviceAndGateTests(unittest.TestCase):
         self.assertNotIn("G2_DRILL status=pass ", markers)
         self.assertIn("G2_DEVICE status=blocked", markers)
 
+    def test_markers_derive_device_and_hardware_fields_from_report(self) -> None:
+        report = copy.deepcopy(get_full_report())
+        report["scorecard"]["hardware_rows_missing"] = False
+        report["device_quiescence"]["hardware_rows_missing"] = False
+        report["device_quiescence"]["physical_gpu"] = "blocked-test-a"
+        report["device_quiescence"]["physical_npu"] = "blocked-test-b"
+        report["device_quiescence"]["device_accounting"] = "fixture-test"
+        markers = "\n".join(drill.format_markers(report))
+        self.assertIn("hardware_rows_missing=0", markers)
+        self.assertIn("physical_gpu=blocked-test-a", markers)
+        self.assertIn("physical_npu=blocked-test-b", markers)
+        self.assertIn("device_accounting=fixture-test", markers)
+
 
 class ModelContractTests(unittest.TestCase):
     def test_agent_team_contracts_and_durable_restart_reboot(self) -> None:
@@ -528,6 +541,15 @@ class EvidenceTests(unittest.TestCase):
         bad_checkpoint = copy.deepcopy(log)
         bad_checkpoint.checkpoints[0]["merkle_root"] = "0" * 64
         self.assertFalse(bad_checkpoint.verify()["ok"])
+        unredacted_flag = copy.deepcopy(log)
+        unredacted_flag.records[1]["redacted"] = False
+        self.assertFalse(unredacted_flag.verify()["ok"])
+        fake_redacted_flag = copy.deepcopy(log)
+        fake_redacted_flag.records[0]["redacted"] = True
+        self.assertFalse(fake_redacted_flag.verify()["ok"])
+        bad_head = copy.deepcopy(log)
+        bad_head.last_hash = "0" * 64
+        self.assertFalse(bad_head.verify()["ok"])
 
 
 class TaskInspectorTests(unittest.TestCase):

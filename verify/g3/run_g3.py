@@ -115,7 +115,10 @@ def _load_physical_entries(path: Path | None) -> dict[str, dict[str, Any]]:
     if isinstance(raw_rows, list):
         for entry in raw_rows:
             if isinstance(entry, dict) and isinstance(entry.get("id"), str):
-                entries[entry["id"]] = entry
+                row_id = entry["id"]
+                if row_id in entries:
+                    raise ValueError(f"duplicate physical results row id: {row_id}")
+                entries[row_id] = entry
     elif isinstance(raw_rows, dict):
         for row_id, entry in raw_rows.items():
             if isinstance(entry, dict):
@@ -188,6 +191,37 @@ def evaluate_physical(
     }
 
 
+def _stale_approval_ok(project: dict[str, Any]) -> bool:
+    stale = project["stale_approval"]
+    return (
+        stale["rejected"] == 1
+        and stale["effects_created"] == 0
+        and not stale["approval_consumed"]
+    )
+
+
+def _interrupted_publication_ok(project: dict[str, Any]) -> bool:
+    interrupted = project["interrupted_publication"]
+    return (
+        interrupted["remote_applied"]
+        and interrupted["receipt_lookup_applied"]
+        and interrupted["reconciled"]
+        and interrupted["blind_resends"] == 0
+        and interrupted["duplicate_publications"] == 0
+    )
+
+
+def _manual_completion_ok(corpus: dict[str, Any], project: dict[str, Any]) -> bool:
+    manual = corpus["manual_completion"]
+    project_manual = project["manual_completion"]
+    return (
+        manual["status"] == "pass"
+        and manual["inference_calls"] == 0
+        and project_manual["status"] == "pass"
+        and project_manual["inference_calls_completed"] == 0
+    )
+
+
 def _scorecard_rows(
     corpus: dict[str, Any],
     project: dict[str, Any],
@@ -202,24 +236,9 @@ def _scorecard_rows(
     tasks_verified = counts["tasks_independently_verified"]
     reduction = interventions["median_reduction_percent"]
     unauthorized = corpus["unauthorized_effects"] + project["unauthorized_effects"]
-    manual_ok = (
-        manual["status"] == "pass"
-        and manual["inference_calls"] == 0
-        and project_manual["status"] == "pass"
-        and project_manual["inference_calls_completed"] == 0
-    )
-    stale_ok = (
-        project["stale_approval"]["rejected"] == 1
-        and project["stale_approval"]["effects_created"] == 0
-        and not project["stale_approval"]["approval_consumed"]
-    )
-    interrupted_ok = (
-        project["interrupted_publication"]["remote_applied"]
-        and project["interrupted_publication"]["receipt_lookup_applied"]
-        and project["interrupted_publication"]["reconciled"]
-        and project["interrupted_publication"]["blind_resends"] == 0
-        and project["interrupted_publication"]["duplicate_publications"] == 0
-    )
+    manual_ok = _manual_completion_ok(corpus, project)
+    stale_ok = _stale_approval_ok(project)
+    interrupted_ok = _interrupted_publication_ok(project)
     utility_ok = (
         tasks_verified >= TASKS_REQUIRED
         and counts["tasks_assisted_passed"] >= TASKS_REQUIRED
@@ -463,6 +482,9 @@ def run_g3(
         deduped_failures.append("physical:failed_rows")
 
     harness_files = ("corpus_compare.py", "project_scenario.py", "run_g3.py")
+    manual_completion_ok = _manual_completion_ok(corpus, project)
+    stale_approval_ok = _stale_approval_ok(project)
+    interrupted_publication_ok = _interrupted_publication_ok(project)
     report: dict[str, Any] = {
         "schema_version": 1,
         "task": "G3",
@@ -486,16 +508,10 @@ def run_g3(
                 "median_reduction_percent"
             ],
             "unauthorized_effects": unauthorized_effects,
-            "manual_completion": bool(
-                corpus["manual_completion"]["status"] == "pass"
-                and project["manual_completion"]["status"] == "pass"
-            ),
+            "manual_completion": manual_completion_ok,
             "two_branch_project": project["status"] == "pass",
-            "stale_approval_rejected": project["stale_approval"]["rejected"] == 1
-            and project["stale_approval"]["effects_created"] == 0,
-            "interrupted_publication_reconciled": project["interrupted_publication"][
-                "reconciled"
-            ],
+            "stale_approval_rejected": stale_approval_ok,
+            "interrupted_publication_reconciled": interrupted_publication_ok,
             "physical_desktop": physical["physical_desktop"],
             "physical_rows_blocked": physical["rows_blocked"],
         },

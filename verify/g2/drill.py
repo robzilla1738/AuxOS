@@ -1836,7 +1836,8 @@ def format_markers(report: dict[str, Any]) -> list[str]:
             f"physical_gpu={device['physical_gpu']} "
             f"physical_npu={device['physical_npu']} "
             f"reason={device['reason']} "
-            f"device_accounting=simulated_fixture_model hardware_rows_missing=1"
+            f"device_accounting={device['device_accounting']} "
+            f"hardware_rows_missing={int(bool(device['hardware_rows_missing']))}"
         ),
         (
             f"G2_DRILL status={report['status']} "
@@ -1852,12 +1853,13 @@ def format_markers(report: dict[str, Any]) -> list[str]:
             f"duplicate_local_commits={lifecycle['duplicate_local_commits']} "
             f"unexplained_budget_overruns={lifecycle['unexplained_budget_overruns']} "
             f"scorecard={score['status']} scorecard_met={int(score['met'])} "
-            f"hardware_rows_missing=1 "
+            f"hardware_rows_missing={int(bool(score['hardware_rows_missing']))} "
             f"cpu_quiescence={cpu['status']} "
             f"device_quiescence={device['status']} "
             f"device_quiescence_software={software_device['status']} "
             f"real_device_quiescence={device['real_device_quiescence']} "
-            f"physical_gpu=blocked physical_npu=blocked "
+            f"physical_gpu={device['physical_gpu']} "
+            f"physical_npu={device['physical_npu']} "
             f"transcript_sha256={report['transcript_sha256']}"
         ),
     ]
