@@ -3,6 +3,10 @@
 version = 4
 
 [[package]]
+name = "auxos-accounting-service"
+version = "0.1.0"
+
+[[package]]
 name = "auxos-actions-service"
 version = "0.1.0"
 dependencies = [

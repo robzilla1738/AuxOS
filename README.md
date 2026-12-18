@@ -8,7 +8,7 @@ AuxOS is a standalone operating system built around a Rust capability microkerne
 
 | Path | Workspace / Role |
 | --- | --- |
-| `Cargo.toml`, `Cargo.lock` | Unified root Rust workspace (`build/fixture`, `boot/handoff`, `kernel/caps`, `kernel/ipc`, `kernel/memory`, `kernel/smp`, `runtime/components`, `services/actions`, `services/block`, `services/identity`, `services/memory`, `services/storage`, `services/supervisor`, `spec/authority`, `spec/tasks`, `toolchain/host`, `ui/compositor`, `ui/platform`, `ui/shell`) with zero external crates (`external_crates_allowed = 0`) and strict workspace lints. |
+| `Cargo.toml`, `Cargo.lock` | Unified root Rust workspace (`build/fixture`, `boot/handoff`, `kernel/caps`, `kernel/ipc`, `kernel/memory`, `kernel/smp`, `runtime/components`, `services/accounting`, `services/actions`, `services/block`, `services/identity`, `services/memory`, `services/storage`, `services/supervisor`, `spec/authority`, `spec/tasks`, `toolchain/host`, `ui/compositor`, `ui/platform`, `ui/shell`) with zero external crates (`external_crates_allowed = 0`) and strict workspace lints. |
 | `rust-toolchain.toml`, `.cargo/config.toml` | Offline toolchain channel selection and deterministic Cargo defaults. |
 | `planning/` | Verbatim design handoff (`AuxOS-Roadmap.md`, `auxos.graph.json`, `ready.py`, tests) and working evidence ledger (`state.json`). |
 | `build/` | Offline pin manifest (`pins.lock.json`), deterministic unsigned fixture crate (`build/fixture/`), single verification CLI (`verify.py`), and verifier tests (`build/tests/`). |
@@ -25,6 +25,7 @@ AuxOS is a standalone operating system built around a Rust capability microkerne
 | `kernel/caps/` | `#![forbid(unsafe_code)]` `no_std` kernel capability facade for derivation/attenuation, generation validation, branch revocation, depth limits, deferred reclamation, 10,000-history model differential verification, and live kernel self-test (`CAPS`, root workspace member). |
 | `toolchain/host/` | Host runtime surface: real OS process control/pipes, bounded threads, sandboxed file APIs, anonymous page regions, clean-environment/timeout build-script isolation, clean-checkout multi-process native fixture, and honest `PLATFORM_GAPS.md` (`HOST`, root workspace member). |
 | `runtime/components/` | `#![forbid(unsafe_code)]` `no_std` Wasm component host: WIT-file generated host bindings, bounded WebAssembly binary interpreter fixtures, isolated worker fuel/cancel/terminate and handle/budget cleanup, and native Rust authority/effect trace parity (`WASM`, root workspace member). |
+| `services/accounting/` | `#![forbid(unsafe_code)]` `no_std` fixed-capacity task-tree accounting ledger: atomic reservations, CPU donations/priorities, pinned/cache pressure reclaim, shared-once charges, process-failure reconciliation, and protected recovery reserves (`BUDGET`, root workspace member). |
 | `services/actions/` | `#![forbid(unsafe_code)]` `no_std` notes-to-draft action service: structured intent and restricted host-language direct control routes, canonical plan/approval/source digests, stale-source invalidation, and local STORE branch transaction with branch diff (`DIRECT`, root workspace member). |
 | `services/block/` | `#![forbid(unsafe_code)]` `no_std` virtual block service: read-only boot volume, copy-on-write writable scratch banks, SHA-256 checksummed manifests/entries, A/B root publication, crash-boundary tests, and corrupt-media reporting (`BLOCK`, root workspace member). |
 | `services/supervisor/` | `#![forbid(unsafe_code)]` `no_std` bootstrap service supervisor: attenuated boot capability distribution with authority reduction, isolated generation-tagged restarts, monotonic clocks, bounded queues/operations, restart-storm quarantine, and pending-operation failure semantics (`SERV`, root workspace member). |
@@ -41,7 +42,7 @@ AuxOS is a standalone operating system built around a Rust capability microkerne
 Requirements: pinned Rust toolchains (`stable` and `nightly`), Apple linker/SDK, Python 3.10+, and QEMU/EDK2 firmware as specified in [build/pins.lock.json](build/pins.lock.json). All verification commands run 100% offline.
 
 ```sh
-# Run the complete aggregate suite (BASE, BOARD, BOOT, VM, PORT, IPC, CAPS, SMP, SURFACE, COMP, DIRECT, SHELL, CORPUS, WASM, HOST, BLOCK, SERV, KEYS, STORE, MEM, SPEC, TASK, RUNE)
+# Run the complete aggregate suite (BASE, BOARD, BOOT, VM, PORT, IPC, CAPS, SMP, SURFACE, COMP, DIRECT, SHELL, CORPUS, WASM, HOST, BLOCK, SERV, BUDGET, KEYS, STORE, MEM, SPEC, TASK, RUNE)
 ./build/verify.py verify-r0
 
 # Run individual Release 0 task verifiers (isolated outputs under target/verify-out/<TASK>/)
@@ -60,6 +61,7 @@ Requirements: pinned Rust toolchains (`stable` and `nightly`), Apple linker/SDK,
 ./build/verify.py verify-corpus
 ./build/verify.py verify-wasm
 ./build/verify.py verify-host
+./build/verify.py verify-budget
 ./build/verify.py verify-block
 ./build/verify.py verify-serv
 ./build/verify.py verify-keys
@@ -112,3 +114,4 @@ python3 -B planning/ready.py --show BASE
 - [docs/adr/ADR-0019-wasm-component-host-generated-wit-bindings-and-worker-isolation.md](docs/adr/ADR-0019-wasm-component-host-generated-wit-bindings-and-worker-isolation.md)
 - [docs/adr/ADR-0020-host-runtime-surface-process-pipes-threads-files-and-build-isolation.md](docs/adr/ADR-0020-host-runtime-surface-process-pipes-threads-files-and-build-isolation.md)
 - [docs/adr/ADR-0021-smp-multicore-bringup-scheduling-tlb-shootdown-and-model-comparison.md](docs/adr/ADR-0021-smp-multicore-bringup-scheduling-tlb-shootdown-and-model-comparison.md)
+- [docs/adr/ADR-0022-task-tree-accounting-reservations-donations-priorities-pinned-cache-reclaim-and-recovery.md](docs/adr/ADR-0022-task-tree-accounting-reservations-donations-priorities-pinned-cache-reclaim-and-recovery.md)

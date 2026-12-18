@@ -35,6 +35,7 @@ BASE_BUILD_INPUTS = (
     "kernel/ipc",
     "kernel/memory",
     "kernel/smp",
+    "services/accounting",
     "services/actions",
     "services/block",
     "services/identity",
@@ -80,6 +81,7 @@ TASK_INPUTS = {
     "CORPUS": BASE_BUILD_INPUTS + ("verify/outcomes",),
     "WASM": BASE_BUILD_INPUTS + ("runtime/components",),
     "HOST": BASE_BUILD_INPUTS + ("toolchain/host",),
+    "BUDGET": BASE_BUILD_INPUTS + ("services/accounting",),
 }
 
 
@@ -637,6 +639,7 @@ ROOT_WORKSPACE_MEMBER_DIRS = (
     "kernel/memory",
     "kernel/smp",
     "runtime/components",
+    "services/accounting",
     "services/actions",
     "services/block",
     "services/identity",
@@ -2463,6 +2466,116 @@ def execute_verify_smp(
         step_record("smp_test", test_smp),
         step_record("smp_clippy_kernel", clippy_kernel),
         step_record("smp_qemu", qemu_res),
+    ]
+    write_json(out_dir / "report.json", report)
+    return report
+
+
+def execute_verify_budget(
+    pins: dict,
+    pin_report: dict,
+    repo_root: Path,
+    out_dir: Path,
+    invoked_command: list[str],
+) -> dict:
+    budget_dir = repo_root / "services" / "accounting"
+    budget_manifest = budget_dir / "Cargo.toml"
+    budget_lib = budget_dir / "src" / "lib.rs"
+    budget_test = budget_dir / "tests" / "accounting_contract.rs"
+    root_manifest = repo_root / "Cargo.toml"
+    require_task_path(budget_manifest, "BUDGET")
+    require_task_path(budget_lib, "BUDGET")
+    require_task_path(budget_test, "BUDGET")
+
+    source_state = git_source_state(repo_root, TASK_INPUTS["BUDGET"])
+    logs_dir = out_dir / "logs"
+    env = task_env(pins)
+    stable = pins["rust_host"]["toolchain"]
+    drill_marker = "BUDGET_DRILL status=pass task_tree_charging=1 reservations_atomic=1 concurrent_children_no_overspend=1 cpu_donations=1 priorities=1 pinned_preserved=1 cache_reclaim=1 shared_charged_once=1 process_failure_reconciled=1 recovery_preserved=1"
+
+    with tempfile.TemporaryDirectory(prefix="auxos-budget-verify-") as tmp:
+        tmp_root = Path(tmp)
+        target_dir = tmp_root / "target"
+        clippy_dir = tmp_root / "clippy"
+        fmt_budget = run_checked(
+            [
+                "cargo",
+                f"+{stable}",
+                "fmt",
+                "--manifest-path",
+                str(root_manifest),
+                "-p",
+                "auxos-accounting-service",
+                "--",
+                "--check",
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "budget-fmt.log",
+            label="BUDGET cargo fmt",
+        )
+        clippy_budget = run_checked(
+            [
+                "cargo",
+                f"+{stable}",
+                "clippy",
+                "--manifest-path",
+                str(root_manifest),
+                "-p",
+                "auxos-accounting-service",
+                "--all-targets",
+                "--offline",
+                "--locked",
+                "--target-dir",
+                str(clippy_dir),
+                "--",
+                "-D",
+                "warnings",
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "budget-clippy.log",
+            label="BUDGET cargo clippy",
+        )
+        test_budget = run_checked(
+            [
+                "cargo",
+                f"+{stable}",
+                "test",
+                "--manifest-path",
+                str(root_manifest),
+                "-p",
+                "auxos-accounting-service",
+                "--offline",
+                "--locked",
+                "--target-dir",
+                str(target_dir),
+                "--",
+                "--nocapture",
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "budget-test.log",
+            label="BUDGET cargo test",
+        )
+        log_text = (logs_dir / "budget-test.log").read_text(encoding="utf-8")
+        if drill_marker not in log_text:
+            raise VerificationError("BUDGET drill summary marker missing from test log")
+        passed_count = log_text.count(" ... ok")
+        if passed_count < 6:
+            raise VerificationError(f"BUDGET expected at least 6 passing contract tests, saw {passed_count}")
+
+    report = task_report_header("BUDGET", source_state, invoked_command, pin_report)
+    report["artifacts"] = {
+        "drill_marker": drill_marker,
+        "test_log": "logs/budget-test.log",
+        "test_log_sha256": sha256_file(logs_dir / "budget-test.log"),
+        "contract_tests_passed": passed_count,
+    }
+    report["steps"] = [
+        step_record("budget_fmt", fmt_budget),
+        step_record("budget_clippy", clippy_budget),
+        step_record("budget_test", test_budget),
     ]
     write_json(out_dir / "report.json", report)
     return report
@@ -4342,6 +4455,7 @@ TASK_EXECUTORS = {
     "CORPUS": execute_verify_corpus,
     "WASM": execute_verify_wasm,
     "HOST": execute_verify_host,
+    "BUDGET": execute_verify_budget,
     "BLOCK": execute_verify_block,
     "SERV": execute_verify_serv,
     "KEYS": execute_verify_keys,
@@ -4360,6 +4474,7 @@ R0_TASK_ORDER = (
     "SURFACE",
     "BLOCK",
     "SERV",
+    "BUDGET",
     "COMP",
     "DIRECT",
     "SHELL",
@@ -4444,6 +4559,7 @@ def build_parser() -> argparse.ArgumentParser:
         ("verify-corpus", "Run the pin-gated CORPUS frozen outcome benchmark verification suite", "CORPUS"),
         ("verify-wasm", "Run the pin-gated WASM component host and WIT bindings verification suite", "WASM"),
         ("verify-host", "Run the pin-gated HOST runtime surface and build isolation verification suite", "HOST"),
+        ("verify-budget", "Run the pin-gated BUDGET task-tree accounting verification suite", "BUDGET"),
         ("verify-block", "Run the pin-gated BLOCK verification suite and write isolated report", "BLOCK"),
         ("verify-serv", "Run the pin-gated SERV verification suite and write isolated report", "SERV"),
         ("verify-keys", "Run the pin-gated KEYS verification suite and write isolated report", "KEYS"),
@@ -4496,6 +4612,7 @@ VERIFY_SUBCOMMAND_TO_TASK = {
     "verify-corpus": "CORPUS",
     "verify-wasm": "WASM",
     "verify-host": "HOST",
+    "verify-budget": "BUDGET",
     "verify-block": "BLOCK",
     "verify-serv": "SERV",
     "verify-keys": "KEYS",
