@@ -1,0 +1,12 @@
+[package]
+name = "auxos-graphics"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0 OR MIT"
+publish = false
+
+[dependencies]
+auxos-surface-platform = { path = "../platform" }
+
+[lints]
+workspace = true
