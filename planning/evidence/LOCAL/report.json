@@ -1,0 +1,90 @@
+{
+  "artifacts": {
+    "contract_tests_passed": 2,
+    "drill_marker": "LOCAL_DRILL status=pass signed_manifest=1 model_identity=1 tokenizer_identity=1 runtime_identity=1 license_identity=1 evaluation_set=5/5 streaming=1 cancellation_releases=1 domain_caches=2 offline_report=1 granted_sources_only=1 failed_load_manual_tools=1 budget_reconcile=1",
+    "fixture_hashes": {
+      "evaluation_results.bin": "d8185255fbca93f0d1d10825a6f6755b1d2b00ec753750128702649fde820976",
+      "evaluation_set.bin": "6bdd47cfb237c27ad52467f85dc825df715db0afab4278cc7b12ea117145cfa6",
+      "license.txt": "daf95f30d4e20c6979b01604bc77f49665d08ddcd90f7f3bd86345ebeda1bdc5",
+      "manifest.txt": "7ec61d5588348ffde0c6a63fd6d289f198535379e8119109ad7597e73602ab28",
+      "model_weights.bin": "842fa5fbd43e4b0279bc7784d65f614e3189b2c49283e76dde2d6e57eae2b019",
+      "tokenizer.bin": "428f1f8b28d0cad0782292eb12d62b29727157d1324ec139de369bd540c5bb55"
+    },
+    "fixture_regeneration_byte_identical": true,
+    "test_log": "logs/local-test.log",
+    "test_log_sha256": "d545ae60ebfc11115314fe393e2b6243bce6b16278bef2a5a4e314d694553171"
+  },
+  "clean_inputs": true,
+  "command": [
+    "/opt/homebrew/opt/python@3.14/bin/python3.14",
+    "/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-local-clean/build/verify.py",
+    "verify-local",
+    "--out-dir",
+    "/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-local-clean/out-local"
+  ],
+  "dirty_inputs": [],
+  "pins": {
+    "cargo_dependencies": {
+      "external_package_count": 0,
+      "lockfile_sha256": "c19576dfea162707d01811d17b04816758943d8b691c4367c2ac70b81f4a3c80",
+      "package_count": 21
+    },
+    "darwin_linker": {
+      "cc_version": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+      "ld_project": "ld-27106.1",
+      "sdk_build_version": "26B118",
+      "sdk_version": "27.2"
+    },
+    "firmware_sha256": {
+      "edk2_i386_vars": "5d2ac383371b408398accee7ec27c8c09ea5b74a0de0ceea6513388b15be5d1e",
+      "edk2_x86_64_code": "33090cc07675baa5190d9f1e84bf5176b33bcbfa9bacac522961150cdb6dbb2a"
+    },
+    "handoff_sha256": {
+      "graph": "2bd548987a4bcdeac68cde117d3650c2da16a1d62aa03c3e46f47b87acd5248b",
+      "roadmap": "cc022a25f98047c03b00b5640622f03da71aeadfda2b5412c81925acfa282c7b"
+    },
+    "pins_manifest_sha256": "03a17aa552ff533e82e9c55fdfd6fd710d9862ffdea5d46a4c545e055a6947e7",
+    "python": "3.14",
+    "qemu_version": "10.2.1",
+    "rust_host": {
+      "commit_hash": "58cf8f9c35b355199727627d07ae34a4e2846d67",
+      "host": "aarch64-apple-darwin",
+      "llvm_version": "23.1.1",
+      "release": "1.99.1",
+      "toolchain": "stable"
+    },
+    "rust_kernel_nightly": {
+      "commit_hash": "4d56d8a174171b8c8cdb218d8c633e3aa280b647",
+      "host": "aarch64-apple-darwin",
+      "llvm_version": "23.1.7",
+      "release": "1.102.0-nightly",
+      "toolchain": "nightly"
+    },
+    "source_date_epoch": 1760313600
+  },
+  "revision": "d3e8488f0a62a658c2736f96ae1e2611fa34c2f8",
+  "status": "passed",
+  "steps": [
+    {
+      "log_file": "local-fixture-check.log",
+      "log_sha256": "0d665949de75743da26e111de681e88ddf0a0218cb22372c6d6aea045dfe900b",
+      "name": "local_fixture_check"
+    },
+    {
+      "log_file": "local-fmt.log",
+      "log_sha256": "793c7833d1687ef1a3f8247e99e5c79f96da0f612a7a246168a4af62c69d4aaa",
+      "name": "local_fmt"
+    },
+    {
+      "log_file": "local-clippy.log",
+      "log_sha256": "8b60b9a70c7d9e6060ce23db1cdd9aaaf014beb261d4fe5eec74c8f6442299d8",
+      "name": "local_clippy"
+    },
+    {
+      "log_file": "local-test.log",
+      "log_sha256": "d545ae60ebfc11115314fe393e2b6243bce6b16278bef2a5a4e314d694553171",
+      "name": "local_test"
+    }
+  ],
+  "task": "LOCAL"
+}

@@ -97,6 +97,14 @@
       "revision": "fb4e481c891f2ac83a01af32556167c6a3d899cb",
       "sha256": "e5896e6902ad167ebdf1861e216c84b1b3cef201ad9a3f8550a84977b3f94bc6"
     },
+    "LOCAL": {
+      "artifact": "evidence/LOCAL/report.json",
+      "command": "python3 -B build/verify.py verify-local --out-dir <clean-clone>/out-local (recorded command in evidence/LOCAL/report.json)",
+      "environment": "macOS aarch64-apple-darwin; rustc stable 1.99.1; Python 3.14.6; offline --locked; 0 external crates; deterministic quantized CPU fixture model (test-only HMAC manifest key labeled in ADR-0024)",
+      "review": "Independent clean-clone verification on d3e8488f0a62a658c2736f96ae1e2611fa34c2f8 (fresh git clone, clean_inputs=true): protected build/verify.py verify-local passed deterministic fixture regeneration (byte-identical 6 artifacts), fmt, clippy -D warnings, and 2 local model contract tests. Evidence covers signed manifest/HMAC/runtime identity/weights+tokenizer+license+eval-set SHA-256 verification; model/tokenizer/runtime/license/evaluation identities; fixed 5-case evaluation set 5/5 with canonical AUXRES01 digest matching signed manifest; streaming token events with sequential indices; offline report from explicitly granted MemoryService workspace fact only (ungranted secret/other-workspace excluded), source value digest and output hash in rendered report; same-domain cache hit/cross-domain miss with 2 cache entries charged via Budget ledger; pinned capacity reserve before load and release on cancellation/tampered artifacts/insufficient budget; streaming cancellation releases unused CPU reservation and stores no partial cache; unload releases pinned/cache charges; manual tools remain operational after every failed load/cancel/unload; ledger reconciliation and recovery preservation; marker LOCAL_DRILL status=pass signed_manifest=1 model_identity=1 tokenizer_identity=1 runtime_identity=1 license_identity=1 evaluation_set=5/5 streaming=1 cancellation_releases=1 domain_caches=2 offline_report=1 granted_sources_only=1 failed_load_manual_tools=1 budget_reconcile=1.",
+      "revision": "d3e8488f0a62a658c2736f96ae1e2611fa34c2f8",
+      "sha256": "109d14d2b3834741e3df77207a8a32db9babc4dd6d6b897a54ba48c9373d7285"
+    },
     "MEM": {
       "artifact": "evidence/MEM/report.json",
       "command": "python3 -B build/verify.py verify-mem --out-dir <clean-clone>/out-mem (recorded command in evidence/MEM/report.json)",
