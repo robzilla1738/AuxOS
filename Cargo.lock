@@ -75,6 +75,14 @@ name = "auxos-kernel-memory"
 version = "0.1.0"
 
 [[package]]
+name = "auxos-kernel-smp"
+version = "0.1.0"
+dependencies = [
+ "auxos-authority-spec",
+ "auxos-kernel-ipc",
+]
+
+[[package]]
 name = "auxos-memory-service"
 version = "0.1.0"
 dependencies = [

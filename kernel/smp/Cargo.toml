@@ -1,0 +1,13 @@
+[package]
+name = "auxos-kernel-smp"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0 OR MIT"
+publish = false
+
+[dev-dependencies]
+auxos-authority-spec = { path = "../../spec/authority", default-features = false, features = ["std"] }
+auxos-kernel-ipc = { path = "../ipc" }
+
+[lints]
+workspace = true

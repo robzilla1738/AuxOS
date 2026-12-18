@@ -9,9 +9,9 @@ Zero third-party crates are required; every artifact builds 100% offline with `-
 | Path | Target | Role |
 | --- | --- | --- |
 | `boot/handoff/` | `no_std` (host-testable) | Versioned `#[repr(C)]` `BootHandoff` ABI, pure `#![no_std]` SHA-256, and strict pre-dereference & placement validation (`validate`, `validate_kernel_placement`, `validate_raw`). |
-| `boot/kernel/` | `x86_64-unknown-none` | Freestanding ELF64 kernel (`linker.ld`), COM1 16550 serial driver, GDT + TSS (IST1 double-fault stack) + 256-vector IDT with Ring-3 code/data selectors, handoff & placement validation, live `.text`+`.rodata` SHA-256 self-check, `#BP` self-test, physical-frame allocator, W^X 4-level paging + direct map, per-process user address spaces, LAPIC timer preemption, thread state, Ring-3 syscall/supervisor workflow, fault containment, and QEMU shutdown. |
+| `boot/kernel/` | `x86_64-unknown-none` | Freestanding ELF64 kernel (`linker.ld`), COM1 16550 serial driver, GDT + TSS (IST1 double-fault stack) + 256-vector IDT with Ring-3 code/data selectors, handoff & placement validation, live `.text`+`.rodata` SHA-256 self-check, `#BP` self-test, physical-frame allocator, W^X 4-level paging + direct map, per-process user address spaces, per-CPU GDT/TSS/APIC timers, ACPI MADT discovery and INIT-SIPI-SIPI AP bring-up, partitioned multicore Ring-3 scheduling with CPU affinity, cross-core TLB shootdown IPIs, thread state, Ring-3 syscall/supervisor workflow, fault containment, and QEMU shutdown. |
 | `boot/uefi-loader/` | `x86_64-unknown-uefi` | Minimal zero-dependency UEFI PE/COFF loader (`BOOTX64.EFI`): loads `\EFI\AUXOS\KERNEL.ELF`, validates & maps `PT_LOAD` segments, computes raw-ELF and loaded `.text`+`.rodata` SHA-256 measurements, discovers ACPI RSDP + GOP framebuffer + dynamically sized coalesced UEFI memory map, calls `ExitBootServices`, and jumps to `_start` with `rdi = &handoff`. |
-| `boot/qemu/` | Python 3.10+ stdlib | Pinned QEMU machine profile (`machine.json`) and end-to-end live verification harnesses: `run_boot_test.py` (`BOOT`), `run_vm_test.py` (`VM`), `run_ipc_test.py` (`IPC`), `run_caps_test.py` (`CAPS`), `run_port_test.py` (`PORT`, cold boots of the opt-in `port-runtime` kernel embedding the unprivileged Rune CPU text scene), and `run_surface_test.py` (`SURFACE`, native grant inspector + unrelated peer with host semantic fixture comparison). |
+| `boot/qemu/` | Python 3.10+ stdlib | Pinned QEMU machine profile (`machine.json`) and end-to-end live verification harnesses: `run_boot_test.py` (`BOOT`), `run_vm_test.py` (`VM`), `run_ipc_test.py` (`IPC`), `run_caps_test.py` (`CAPS`), `run_smp_test.py` (`SMP`, two-core cold boots of multicore scheduling, TLB shootdown quiescence, interleaved revoke/map/transfer/process-exit and model comparison), `run_port_test.py` (`PORT`, cold boots of the opt-in `port-runtime` kernel embedding the unprivileged Rune CPU text scene), and `run_surface_test.py` (`SURFACE`, native grant inspector + unrelated peer with host semantic fixture comparison). |
 
 ## `BootHandoff` ABI v1 Contract
 
@@ -56,6 +56,10 @@ Every line emitted by the kernel or loader uses space-delimited `TAG key=value .
   - `AUXOS_IDT_SELFTEST status=pass bp_hits=1`
   - Kernel IPC integration self-test (production kernel): `AUXOS_IPC_SELFTEST status=pass queue_full=rejected cancel_ownership=preserved receiver_death=rollback notification_wake=1 interrupt_route=1`
   - Kernel CAPS integration self-test (production kernel): `AUXOS_CAPS_SELFTEST status=pass derive=attenuated escalation=rejected depth=bounded generation=stale slot=retired revoke=branch sibling=valid reclaim=deferred`
+  - SMP topology/bring-up records (production kernel; on `-smp 2` the selftest records follow):
+    - `AUXOS_SMP_TOPOLOGY cores=<n> bsp_apic_id=<id>`
+    - `AUXOS_SMP_BRINGUP status=pass cores=<n> online=<n> low_trampoline_unmapped=1`
+    - Two-core selftest records: `AUXOS_SMP_SCHED status=pass tasks=4 cpu0_tasks=2 cpu1_tasks=2 preemptions_cpu0=observed preemptions_cpu1=observed frame_leak=0`, 23 deterministic `AUXOS_SMP_INTERLEAVE seq=<n> core=<0|1> op=<model|map|transfer|revoke|admit|process_exit> detail=<token>` lines, `AUXOS_SMP_TLB status=pass old=0x41 new=0x42 remap_observed=1 stale_access=0 shootdowns=2 acks=complete unmapped_quiesced=1 frames_reclaimed=1`, `AUXOS_SMP_AUTH status=pass decisions=16 mismatches=0 model=auxos-kernel-smp cores=2`, and `AUXOS_SMP_SELFTEST status=pass cores=2 interleave=revoke,map,transfer,exit model_match=1 no_stale_access=1 frame_leak=0`.
   - VM sequence (production kernel, deterministic across cold boots):
     - `AUXOS_VM_PAGING status=pass kernel_wx=1 stack_guard_unmapped=1 user_isolation=1 nx=1 smep=1 smap=1`
     - `AUXOS_VM_FRAMES status=pass zeroed_reuse=pass double_free=rejected unusable_free=rejected leak=0`
@@ -137,7 +141,15 @@ python3 -B -O /Users/robert/Desktop/AuxOS/boot/qemu/run_caps_test.py \
 /Users/robert/Desktop/AuxOS/build/verify.py verify-caps \
   --out-dir /tmp/auxos-caps-verify
 
-# 10. PORT native userspace text/CpuPainter verification (builds pinned Rune ELF, port kernel,
+# 10. SMP two-core QEMU verification (ACPI MADT AP bring-up, multicore scheduling,
+#     interleaved revoke/map/transfer/process exit, TLB shootdown quiescence, model match)
+python3 -B -O /Users/robert/Desktop/AuxOS/boot/qemu/run_smp_test.py \
+  --target-dir /tmp/auxos-smp-target \
+  --report /tmp/auxos-smp-target/smp-report.json
+/Users/robert/Desktop/AuxOS/build/verify.py verify-smp \
+  --out-dir /tmp/auxos-smp-verify
+
+# 11. PORT native userspace text/CpuPainter verification (builds pinned Rune ELF, port kernel,
 #     audits linked symbols, runs 2 cold QEMU boots)
 python3 -B -O /Users/robert/Desktop/AuxOS/boot/qemu/run_port_test.py \
   --target-dir /tmp/auxos-port-target \
@@ -145,7 +157,7 @@ python3 -B -O /Users/robert/Desktop/AuxOS/boot/qemu/run_port_test.py \
 /Users/robert/Desktop/AuxOS/build/verify.py verify-port \
   --out-dir /tmp/auxos-port-verify
 
-# 11. SURFACE native grant inspector + unrelated peer verification (cold QEMU boots,
+# 12. SURFACE native grant inspector + unrelated peer verification (cold QEMU boots,
 #     host semantic fixture comparison, display/input/fence checks)
 python3 -B -O /Users/robert/Desktop/AuxOS/boot/qemu/run_surface_test.py \
   --target-dir /tmp/auxos-surface-target \
@@ -208,16 +220,18 @@ Every `unsafe` block, `unsafe fn`, `unsafe extern "C"` declaration, and `global_
 | `kernel/src/serial.rs` (`unsafe fn outb`/`inb`, `exit_machine`, `halt_forever`) | Ring 0 x86-64 I/O port instructions (`0x3F8..=0x3FD`, `0xF4`), `cli; hlt` | `outb`/`inb` are `unsafe fn` called only for COM1 with single-core Ring 0 exclusivity; `0xF4` targets Release 0 QEMU `isa-debug-exit` followed by `cli; hlt`. |
 | `uefi-loader/src/uefi.rs` & `main.rs` | `unsafe extern "efiapi" fn` UEFI FFI calls, zeroed `AllocatePages`, `copy_nonoverlapping`, loaded `.text`+`.rodata` read, `jmp` to kernel | All protocol fn pointers are `unsafe extern "efiapi" fn`; every page allocation is zero-initialized via `ptr::write_bytes` before constructing `&mut` references/slices; source (`AllocateAnyPages`) and destination (`AllocateAddress`) are disjoint; no `BootServices` call occurs after `ExitBootServices`. |
 | `kernel/src/layout.rs` | `unsafe extern "C"` linker symbols | Only address-of reads of page-aligned linker section boundaries; never dereferenced as mutable data. |
-| `kernel/src/memory.rs` | `FrameBitmap` access, direct-map frame zero/fill/read | Single-core with interrupts disabled; `phys` is a validated managed frame; boot identity map is active before direct-map activation and the 4 GiB supervisor direct map after. |
-| `kernel/src/paging.rs` | page-table read/write, CR3 load, frame teardown | Page-table frames are exclusively owned allocated 4 KiB frames accessed through the active physical mapping; `index < 512`; teardown frees only private user tables/leaves and keeps the active kernel CR3 while running. |
-| `kernel/src/arch.rs` | `set_kernel_stack`, EFER/CR0/CR4, IDT/GDT asm, exception stubs | Single-core interrupts-disabled TSS update; CPUID-reported SMEP/SMAP only; every gate offset points to the non-null stubs table; exception frame matches 15-GPR + vector/error + iret layout. |
-| `kernel/src/timer.rs` | LAPIC MMIO writes, MSR read/write, legacy PIC mask data ports | LAPIC is mapped uncached writable supervisor `0xFEE0_0000` in the direct map; single-core Ring 0 owns APIC/PIC after paging install; only mask data ports are written. |
-| `kernel/src/sched.rs` | context switch asm, raw task/event stacks, `iretq` user entry, user pointer status write via uaccess | Single-core interrupts-disabled task/event access via raw pointers; stack tops are 16-byte aligned inside static 16 KiB kernel stacks mapped RW-NX; `iretq` clears all GPRs and uses validated user CS/DS/RSP in the process PML4; TSS RSP0 matches the scheduled task. |
+| `kernel/src/memory.rs` | `FrameBitmap` access under `SpinLock`, direct-map frame zero/fill/read | Frame bitmap is exclusively guarded by the synchronized `FRAME_POOL` spinlock across cores; `phys` is a validated managed frame; boot identity map is active before direct-map activation and the 4 GiB supervisor direct map after. |
+| `kernel/src/paging.rs` | page-table read/write under `PAGING_LOCK`, CR3 load, frame teardown, low/probe mapping helpers, INVLPG | Page-table frames are exclusively owned allocated 4 KiB frames accessed through the active physical mapping under the paging spinlock or early-boot ownership; `index < 512`; teardown frees only private user tables/leaves and keeps the active kernel CR3 while running; probe/low mappings are shot down before release. |
+| `kernel/src/arch.rs` | per-CPU `set_kernel_stack`/GDT/TSS, EFER/CR0/CR4, shared IDT/GDT asm, exception stubs, vectors 33/34 | Per-CPU TSS update only at interrupts-disabled context-switch boundaries; CPUID-reported SMEP/SMAP only; every gate offset points to the non-null stubs table; exception frame matches 15-GPR + vector/error + iret layout. |
+| `kernel/src/timer.rs` | LAPIC MMIO writes/reads, MSR read/write, legacy PIC mask data ports, IPI ICR sends | LAPIC is mapped uncached writable supervisor `0xFEE0_0000` in the direct map; BSP masks legacy PIC; per-CPU LAPIC init/IPI sends run with bounded delivery-status spins. |
+| `kernel/src/sched.rs` | context switch asm, per-CPU current/idle slots, raw task/event stacks under locks, `iretq` user entry, off-CPU exit signal | Shared task/event access is guarded by `SCHED_LOCK`/`EVENT_LOCK`; stack tops are 16-byte aligned inside static 16 KiB kernel stacks mapped RW-NX; `iretq` clears all GPRs and uses validated user CS/DS/RSP; TSS RSP0 matches the scheduled task on its CPU; exit signal publishes only after switching away from the old stack. |
 | `kernel/src/uaccess.rs` | STAC/CLAC, user copy/write | Caller proves `[addr, addr+len)` has present user leaves with required permissions via the current PML4 before any copy; AC window is bounded and closed immediately. |
 | `kernel/src/user_blob.rs` | `global_asm!` embedded Ring-3 blobs | Position-independent instructions plus RIP-relative messages in `.rodata.user`, copied to RX user pages; only Ring-3 instructions, `int 0x80`, and user stack. |
 | `kernel/src/syscall.rs`, `process.rs`, `vm.rs`, `main.rs` | Exception vector dispatch, handoff/measurement reads, `_start` boot asm | Existing boot-boundary checks unchanged; syscall vector frame pointer is the live kernel-stack interrupt frame; VM orchestration uses single-core interrupts-disabled kernel state. |
 | `kernel/src/ipc.rs`, `kernel/src/caps.rs` | None | **Zero `unsafe` blocks.** Call the `#![forbid(unsafe_code)]` `auxos-kernel-ipc` and `auxos-kernel-caps` state machines during kernel bring-up. |
-| `kernel/memory/src/lib.rs`, `kernel/ipc/src/*.rs`, `handoff/src/sha256.rs`, `uefi-loader/src/elf.rs` | None | **Zero `unsafe` blocks.** (`kernel/memory` and `kernel/ipc` are `#![forbid(unsafe_code)]`; `kernel/ipc` dev-dependency on `auxos-authority-spec` is test-only for differential verification.) |
+| `kernel/src/smp.rs` | AP low trampoline `global_asm!`, low-memory boot info/GDT writes, `auxos_ap_entry`, probe read, inline AP worker STI/CLI, TLB shootdown handler, authority engine | Trampoline copied verbatim to reserved low page with temporary identity mappings removed after online; per-CPU stacks/APIC IDs fixed arrays; boot info/APIC MMIO accesses use volatile; TLB shootdown waits bounded acknowledgments; probe page unmapped and shot down before free; AP worker enables interrupts only for IPI servicing and disables before returning. |
+| `kernel/src/sync.rs` | `SpinLock<T>` `UnsafeCell` guard access | Exclusive guard ownership after atomic compare-exchange acquire; release on drop; no interrupt handler acquires the same lock recursively. |
+| `kernel/memory/src/lib.rs`, `kernel/ipc/src/*.rs`, `kernel/caps/src/lib.rs`, `kernel/smp/src/lib.rs`, `handoff/src/sha256.rs`, `uefi-loader/src/elf.rs` | None | **Zero `unsafe` blocks.** (`kernel/memory`, `kernel/ipc`, `kernel/caps`, and `kernel/smp` are `#![forbid(unsafe_code)]`; `kernel/ipc` and `kernel/smp` dev-dependencies on `auxos-authority-spec` are test-only for differential verification.) |
 
 ## Isolation of Test-Only Fault Scaffolding
 

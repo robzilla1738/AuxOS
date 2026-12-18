@@ -10,6 +10,7 @@ use auxos_kernel_memory::{
 
 use crate::layout::KernelLayout;
 use crate::memory;
+use crate::sync::SpinLock;
 
 const ENTRIES_PER_TABLE: usize = 512;
 /// LAPIC MMIO physical base mapped uncached inside the 4 GiB direct map.
@@ -20,6 +21,7 @@ const HUGE_PAGE_BYTES: u64 = 2 * 1024 * 1024;
 
 static KERNEL_PML4: AtomicU64 = AtomicU64::new(0);
 static KERNEL_PD0: AtomicU64 = AtomicU64::new(0);
+static PAGING_LOCK: SpinLock<()> = SpinLock::new(());
 
 /// Errors produced while building or destroying page tables.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -206,7 +208,7 @@ fn map_page_in(
     if !pml4e.is_present() {
         let pdpt = allocate_table()?;
         pml4e = PageTableEntry::table(pdpt, user_tree);
-        // SAFETY: Single-core setup owns this page-table frame exclusively.
+        // SAFETY: Caller owns this page-table frame exclusively under the paging lock or early boot.
         unsafe { write_entry(pml4_phys, pml4_idx, pml4e) };
     }
     let pdpt = pml4e.physical_address();
@@ -215,7 +217,7 @@ fn map_page_in(
     if !pdpte.is_present() {
         let pd = allocate_table()?;
         pdpte = PageTableEntry::table(pd, user_tree);
-        // SAFETY: Single-core setup owns this page-table frame exclusively.
+        // SAFETY: Caller owns this page-table frame exclusively under the paging lock or early boot.
         unsafe { write_entry(pdpt, pdpt_index(vaddr), pdpte) };
     }
     let pd = pdpte.physical_address();
@@ -224,7 +226,7 @@ fn map_page_in(
     if !pde.is_present() {
         let pt = allocate_table()?;
         pde = PageTableEntry::table(pt, user_tree);
-        // SAFETY: Single-core setup owns this page-table frame exclusively.
+        // SAFETY: Caller owns this page-table frame exclusively under the paging lock or early boot.
         unsafe { write_entry(pd, pd_index(vaddr), pde) };
     } else if pde.is_huge() {
         return Err(PagingError::HugeUserMapping);
@@ -236,7 +238,7 @@ fn map_page_in(
         return Err(PagingError::AlreadyMapped);
     }
     let pte = PageTableEntry::leaf(paddr, permissions);
-    // SAFETY: Single-core setup owns this PT frame exclusively.
+    // SAFETY: Caller owns this page-table frame exclusively under the paging lock or early boot.
     unsafe { write_entry(pt, pt_index(vaddr), pte) };
     Ok(())
 }
@@ -371,6 +373,7 @@ pub(crate) fn kernel_pml4() -> u64 {
 
 /// Create an empty per-process lower-half address space sharing kernel mappings.
 pub(crate) fn create_user_space() -> Result<u64, PagingError> {
+    let _guard = PAGING_LOCK.lock();
     let pml4 = allocate_table()?;
     let pdpt0 = match allocate_table() {
         Ok(frame) => frame,
@@ -417,6 +420,7 @@ pub(crate) fn map_user_page(
     paddr: u64,
     permissions: PagePermissions,
 ) -> Result<(), PagingError> {
+    let _guard = PAGING_LOCK.lock();
     if vaddr >= 0x0000_8000_0000_0000 || !permissions.user {
         return Err(PagingError::NotUserAddress);
     }
@@ -436,6 +440,7 @@ fn ignore_and_free(frame: u64, first_error: &mut Option<PagingError>) {
 
 /// Tear down a process address space, freeing all user pages and private page-table frames.
 pub(crate) fn destroy_user_space(pml4_phys: u64) -> Result<(), PagingError> {
+    let _guard = PAGING_LOCK.lock();
     let mut first_error = None;
     // SAFETY: `pml4_phys` is a live per-process PML4 frame.
     let pml4e0 = unsafe { read_entry(pml4_phys, 0) };
@@ -496,6 +501,218 @@ pub(crate) fn write_cr3(pml4_phys: u64) {
     unsafe {
         core::arch::asm!("mov cr3, {}", in(reg) pml4_phys, options(nostack, preserves_flags));
     }
+}
+
+/// Map a low-memory identity page needed only during AP bootstrap transition.
+pub(crate) fn map_low_trampoline_page(
+    vaddr: u64,
+    paddr: u64,
+    permissions: PagePermissions,
+) -> Result<(), PagingError> {
+    let _guard = PAGING_LOCK.lock();
+    let kernel = kernel_pml4();
+    if kernel == 0 {
+        return Err(PagingError::MissingTable);
+    }
+    map_page_in(kernel, vaddr, paddr, permissions, false)
+}
+
+fn low_trampoline_leaf(vaddr: u64) -> Result<(*mut u64, u64), PagingError> {
+    let kernel = kernel_pml4();
+    if kernel == 0 {
+        return Err(PagingError::MissingTable);
+    }
+    // SAFETY: `kernel` is the live kernel PML4 and paging lock is held by the caller.
+    let pml4e = unsafe { read_entry(kernel, 0) };
+    if !pml4e.is_present() || pml4e.is_huge() {
+        return Err(PagingError::MissingTable);
+    }
+    // SAFETY: present intermediate entry references the allocated kernel PDPT.
+    let pdpte = unsafe { read_entry(pml4e.physical_address(), 0) };
+    if !pdpte.is_present() || pdpte.is_huge() {
+        return Err(PagingError::MissingTable);
+    }
+    let pd = pdpte.physical_address();
+    // SAFETY: present intermediate entry references the shared kernel PD.
+    let pde = unsafe { read_entry(pd, pd_index(vaddr)) };
+    if !pde.is_present() || pde.is_huge() {
+        return Err(PagingError::MissingTable);
+    }
+    // SAFETY: present non-huge PD entry references the low trampoline PT.
+    let ptr = unsafe { entry_ptr(pde.physical_address(), pt_index(vaddr)) };
+    Ok((ptr, pd))
+}
+
+/// Clear one low-memory trampoline identity leaf while keeping its table alive.
+pub(crate) fn clear_low_trampoline_leaf(vaddr: u64) -> Result<bool, PagingError> {
+    let _guard = PAGING_LOCK.lock();
+    let (leaf, _pd) = low_trampoline_leaf(vaddr)?;
+    // SAFETY: paging lock serializes the low trampoline leaf update.
+    let old = unsafe { core::ptr::read_volatile(leaf) };
+    // SAFETY: same paging lock excludes concurrent walkers.
+    unsafe {
+        core::ptr::write_volatile(leaf, 0);
+    }
+    Ok(old & 1 != 0)
+}
+
+/// Clear the low trampoline PD entry and release its now-empty PT frame.
+pub(crate) fn release_low_trampoline_table() -> Result<(), PagingError> {
+    let _guard = PAGING_LOCK.lock();
+    let kernel = kernel_pml4();
+    if kernel == 0 {
+        return Err(PagingError::MissingTable);
+    }
+    // SAFETY: paging lock held; kernel PML4 entries reference the kernel PDPT/PD.
+    let pml4e = unsafe { read_entry(kernel, 0) };
+    // SAFETY: present kernel entry references the kernel PDPT frame.
+    let pdpte = unsafe { read_entry(pml4e.physical_address(), 0) };
+    let pd = pdpte.physical_address();
+    // SAFETY: present PD entry references the low trampoline PT frame.
+    let pde = unsafe { read_entry(pd, 0) };
+    if !pde.is_present() || pde.is_huge() {
+        return Ok(());
+    }
+    let pt = pde.physical_address();
+    for pt_idx in 0..ENTRIES_PER_TABLE {
+        // SAFETY: PT frame belongs to the low trampoline mapping under paging lock.
+        let pte = unsafe { read_entry(pt, pt_idx) };
+        if pte.is_present() {
+            return Err(PagingError::AlreadyMapped);
+        }
+    }
+    // SAFETY: clear the PD entry before freeing the PT frame.
+    unsafe {
+        write_entry(pd, 0, PageTableEntry(0));
+    }
+    release_frame(pt)?;
+    Ok(())
+}
+
+/// Invalidate a single TLB entry on the current CPU.
+pub(crate) fn invlpg(vaddr: u64) {
+    // SAFETY: INVLPG is a privileged serializing TLB invalidation for the given linear
+    // address on the current CPU and has no memory side effects outside the TLB.
+    unsafe {
+        core::arch::asm!("invlpg [{}]", in(reg) vaddr, options(nostack, preserves_flags));
+    }
+}
+
+fn probe_leaf_ptr(pml4_phys: u64, vaddr: u64) -> Result<*mut u64, PagingError> {
+    if (0xFFFF_0000_0000_0000..0xFFFF_8000_0000_0000).contains(&vaddr) {
+        return Err(PagingError::NotUserAddress);
+    }
+    // SAFETY: `pml4_phys` is the live kernel PML4 frame.
+    let pml4e = unsafe { read_entry(pml4_phys, pml4_index(vaddr)) };
+    if !pml4e.is_present() || pml4e.is_huge() {
+        return Err(PagingError::MissingTable);
+    }
+    // SAFETY: Present intermediate entry references an allocated PDPT frame.
+    let pdpte = unsafe { read_entry(pml4e.physical_address(), pdpt_index(vaddr)) };
+    if !pdpte.is_present() || pdpte.is_huge() {
+        return Err(PagingError::MissingTable);
+    }
+    // SAFETY: Present intermediate entry references an allocated PD frame.
+    let pde = unsafe { read_entry(pdpte.physical_address(), pd_index(vaddr)) };
+    if !pde.is_present() || pde.is_huge() {
+        return Err(PagingError::MissingTable);
+    }
+    // SAFETY: Present non-huge PD entry references an allocated PT frame.
+    Ok(unsafe { entry_ptr(pde.physical_address(), pt_index(vaddr)) })
+}
+
+/// Map a single supervisor kernel probe page in the shared kernel address space.
+pub(crate) fn map_kernel_probe(
+    vaddr: u64,
+    paddr: u64,
+    permissions: PagePermissions,
+) -> Result<(), PagingError> {
+    let _guard = PAGING_LOCK.lock();
+    let kernel = kernel_pml4();
+    if kernel == 0 {
+        return Err(PagingError::MissingTable);
+    }
+    map_page_in(kernel, vaddr, paddr, permissions, false)
+}
+
+/// Replace the leaf PTE of an existing supervisor kernel probe mapping.
+pub(crate) fn remap_kernel_probe(
+    vaddr: u64,
+    paddr: u64,
+    permissions: PagePermissions,
+) -> Result<(), PagingError> {
+    if vaddr & (PAGE_SIZE - 1) != 0 || paddr & (PAGE_SIZE - 1) != 0 {
+        return Err(PagingError::Unaligned);
+    }
+    let _guard = PAGING_LOCK.lock();
+    let kernel = kernel_pml4();
+    if kernel == 0 {
+        return Err(PagingError::MissingTable);
+    }
+    let leaf = probe_leaf_ptr(kernel, vaddr)?;
+    // SAFETY: `leaf` points into the kernel probe PT frame; paging lock serializes writers.
+    unsafe {
+        core::ptr::write_volatile(leaf, PageTableEntry::leaf(paddr, permissions).raw());
+    }
+    Ok(())
+}
+
+/// Clear the leaf PTE of an existing supervisor kernel probe mapping.
+pub(crate) fn clear_kernel_probe_leaf(vaddr: u64) -> Result<bool, PagingError> {
+    let _guard = PAGING_LOCK.lock();
+    let kernel = kernel_pml4();
+    if kernel == 0 {
+        return Err(PagingError::MissingTable);
+    }
+    let leaf = probe_leaf_ptr(kernel, vaddr)?;
+    // SAFETY: `leaf` points into the kernel probe PT frame; paging lock serializes writers.
+    let old = unsafe { core::ptr::read_volatile(leaf) };
+    // SAFETY: same exclusive paging lock protects the leaf write.
+    unsafe {
+        core::ptr::write_volatile(leaf, 0);
+    }
+    Ok(old & 1 != 0)
+}
+
+/// Tear down the private page-table hierarchy created for one kernel probe page.
+pub(crate) fn destroy_kernel_probe_tables(vaddr: u64) -> Result<(), PagingError> {
+    let _guard = PAGING_LOCK.lock();
+    let kernel = kernel_pml4();
+    if kernel == 0 {
+        return Err(PagingError::MissingTable);
+    }
+    // SAFETY: `kernel` is the live kernel PML4.
+    let pml4e = unsafe { read_entry(kernel, pml4_index(vaddr)) };
+    if !pml4e.is_present() || pml4e.is_huge() {
+        return Ok(());
+    }
+    let pdpt = pml4e.physical_address();
+    // SAFETY: Present entry references an allocated PDPT frame.
+    let pdpte = unsafe { read_entry(pdpt, pdpt_index(vaddr)) };
+    if !pdpte.is_present() || pdpte.is_huge() {
+        return Err(PagingError::MissingTable);
+    }
+    let pd = pdpte.physical_address();
+    // SAFETY: Present entry references an allocated PD frame.
+    let pde = unsafe { read_entry(pd, pd_index(vaddr)) };
+    if !pde.is_present() || pde.is_huge() {
+        return Err(PagingError::MissingTable);
+    }
+    let pt = pde.physical_address();
+    // SAFETY: Present entry references an allocated PT frame.
+    let leaf = unsafe { read_entry(pt, pt_index(vaddr)) };
+    if leaf.is_present() {
+        return Err(PagingError::AlreadyMapped);
+    }
+    // SAFETY: Kernel probe hierarchy contains only this single leaf; paging lock excludes
+    // concurrent walkers and the TLB shootdown completed before teardown.
+    unsafe {
+        write_entry(kernel, pml4_index(vaddr), PageTableEntry(0));
+    }
+    release_frame(pt)?;
+    release_frame(pd)?;
+    release_frame(pdpt)?;
+    Ok(())
 }
 
 /// Run paging positive, permission, isolation, and reclamation checks.

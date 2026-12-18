@@ -14,6 +14,8 @@ unsafe extern "C" {
     static user_worker_ok_end: u8;
     static user_surface_peer_start: u8;
     static user_surface_peer_end: u8;
+    static user_smp_worker_start: u8;
+    static user_smp_worker_end: u8;
 }
 
 fn range(start: *const u8, end: *const u8) -> &'static [u8] {
@@ -54,6 +56,15 @@ pub(crate) fn surface_peer() -> &'static [u8] {
     range(
         &raw const user_surface_peer_start,
         &raw const user_surface_peer_end,
+    )
+}
+
+/// SMP user worker blob: maps one anonymous page, touches it, spins briefly for preemption,
+/// then exits cleanly with status 0.
+pub(crate) fn smp_worker() -> &'static [u8] {
+    range(
+        &raw const user_smp_worker_start,
+        &raw const user_smp_worker_end,
     )
 }
 
@@ -233,6 +244,28 @@ peer_msg_done:
 
 .global user_surface_peer_end
 user_surface_peer_end:
+
+.global user_smp_worker_start
+user_smp_worker_start:
+    mov eax, 7
+    mov edi, 1
+    int 0x80
+    test rax, rax
+    js 2f
+    mov byte ptr [rax], 0x5A
+    mov rcx, 8000000
+1:
+    dec rcx
+    jnz 1b
+    xor edi, edi
+    mov eax, 4
+    int 0x80
+2:
+    mov edi, 77
+    mov eax, 4
+    int 0x80
+.global user_smp_worker_end
+user_smp_worker_end:
 
 .popsection
 "#

@@ -44,6 +44,8 @@ pub(crate) const PORT_KIND: u64 = 3;
 pub(crate) const SURFACE_KIND: u64 = 4;
 /// Dedicated process image kind for the unrelated SURFACE peer process.
 pub(crate) const SURFACE_PEER_KIND: u64 = 5;
+/// Dedicated process image kind for SMP multicore scheduling/exit workers.
+pub(crate) const SMP_WORKER_KIND: u64 = 6;
 
 /// Syscall errors encoded as negative return values (two's complement in `u64`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

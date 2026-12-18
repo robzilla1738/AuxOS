@@ -13,6 +13,7 @@ pub(crate) fn run(
     layout: &KernelLayout,
     cpu: &CpuInfo,
     regions: &[MemoryRegion],
+    rsdp_addr: u64,
 ) -> Result<(), &'static str> {
     memory::init(regions).map_err(|_| "frame_pool_init")?;
     let kernel_pml4 = paging::build_kernel_space(layout).map_err(|_| "kernel_page_table_build")?;
@@ -22,6 +23,13 @@ pub(crate) fn run(
     crate::ipc::selftest()?;
     crate::caps::selftest()?;
     timer::init().map_err(|_| "timer_init")?;
+    let smp_cores = match crate::smp::init(rsdp_addr, cpu.smep, cpu.smap) {
+        Ok(cores) => cores,
+        Err(err) => {
+            serial_println!("AUXOS_SMP_FAIL reason={}", err.as_str());
+            return Err("smp_init");
+        }
+    };
     sched::init(baseline);
     sched::start_supervisor().map_err(|_| "supervisor_create")?;
 
@@ -42,6 +50,12 @@ pub(crate) fn run(
 
     sched::run_until_no_runnable();
     sched::finalize().map_err(|err| err.as_str())?;
+    if smp_cores >= 2
+        && let Err(err) = crate::smp::selftest()
+    {
+        serial_println!("AUXOS_SMP_FAIL reason={}", err.as_str());
+        return Err("smp_selftest");
+    }
 
     serial_println!("AUXOS_VM_RECLAIM status=pass process_zero_checks=3 leak=0");
     serial_println!("AUXOS_VM_SCHED status=pass timer_preemption=observed thread_states=pass");

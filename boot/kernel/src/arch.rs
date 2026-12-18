@@ -19,17 +19,21 @@ const VECTOR_BREAKPOINT: u64 = 3;
 const VECTOR_DOUBLE_FAULT: usize = 8;
 /// Local APIC periodic timer interrupt vector.
 pub(crate) const VECTOR_TIMER: u64 = 32;
+/// Cross-core reschedule wakeup IPI vector.
+pub(crate) const VECTOR_RESCHEDULE: u64 = 33;
+/// Cross-core TLB shootdown IPI vector.
+pub(crate) const VECTOR_TLB_SHOOTDOWN: u64 = 34;
 /// Software syscall interrupt vector (`int 0x80`), DPL=3.
 pub(crate) const VECTOR_SYSCALL: u64 = 128;
 const VECTOR_SPURIOUS: usize = 255;
+/// Maximum supported physical/logical CPUs.
+pub(crate) const MAX_CPUS: usize = 4;
 
 /// Static 16 KiB stack in `.bss` bound to TSS IST1 so `#DF` (vector 8) switches onto a
 /// clean stack independent of the interrupted RSP. (Hardware stack-guard page unmapping
 /// takes effect once `VM` replaces UEFI identity page tables.)
 #[repr(C, align(16))]
 struct IstStack([u8; 16384]);
-
-static mut DOUBLE_FAULT_STACK: IstStack = IstStack([0; 16384]);
 
 #[repr(C, packed(4))]
 struct Tss {
@@ -44,20 +48,25 @@ struct Tss {
 
 const _: () = assert!(size_of::<Tss>() == 104);
 
-static mut TSS: Tss = Tss {
-    reserved0: 0,
-    rsp: [0; 3],
-    reserved1: 0,
-    ist: [0; 7],
-    reserved2: 0,
-    reserved3: 0,
-    iomap_base: size_of::<Tss>() as u16,
-};
+const fn empty_tss() -> Tss {
+    Tss {
+        reserved0: 0,
+        rsp: [0; 3],
+        reserved1: 0,
+        ist: [0; 7],
+        reserved2: 0,
+        reserved3: 0,
+        iomap_base: size_of::<Tss>() as u16,
+    }
+}
+
+static mut DOUBLE_FAULT_STACKS: [IstStack; MAX_CPUS] = [const { IstStack([0; 16384]) }; MAX_CPUS];
+static mut TSSS: [Tss; MAX_CPUS] = [const { empty_tss() }; MAX_CPUS];
 
 #[repr(C, align(16))]
 struct Gdt([u64; 7]);
 
-static mut GDT: Gdt = Gdt([
+const GDT_TEMPLATE: [u64; 7] = [
     0x0000_0000_0000_0000, // 0x00: null descriptor
     0x00AF_9A00_0000_FFFF, // 0x08: 64-bit kernel code (DPL 0, L=1, P=1)
     0x00CF_9200_0000_FFFF, // 0x10: kernel data (DPL 0, P=1)
@@ -65,7 +74,9 @@ static mut GDT: Gdt = Gdt([
     0x0000_0000_0000_0000, // 0x20: 64-bit TSS high qword (populated at init)
     0x00AF_FA00_0000_FFFF, // 0x28: 64-bit user code (DPL 3, L=1, P=1)
     0x00CF_F200_0000_FFFF, // 0x30: user data (DPL 3, P=1)
-]);
+];
+
+static mut GDTS: [Gdt; MAX_CPUS] = [const { Gdt(GDT_TEMPLATE) }; MAX_CPUS];
 
 #[repr(C, packed)]
 struct DescriptorTablePointer {
@@ -217,6 +228,8 @@ AUXOS_EXC_ERR   29
 AUXOS_EXC_ERR   30
 AUXOS_EXC_NOERR 31
 AUXOS_EXC_NOERR 32
+AUXOS_EXC_NOERR 33
+AUXOS_EXC_NOERR 34
 AUXOS_EXC_NOERR 128
 
 .global auxos_spurious_irq
@@ -280,17 +293,17 @@ AUXOS_EXC_STUBS:
 .align 8
 .global AUXOS_EXTRA_STUBS
 AUXOS_EXTRA_STUBS:
-    .quad auxos_exc_32, auxos_exc_128, auxos_spurious_irq
+    .quad auxos_exc_32, auxos_exc_128, auxos_spurious_irq, auxos_exc_33, auxos_exc_34
 .popsection
 "#
 );
 
 // SAFETY: `AUXOS_EXC_STUBS` is defined in `.rodata` by the `global_asm!` block above as an
 // 8-byte-aligned static array of 32 non-null code addresses (`auxos_exc_0..auxos_exc_31`).
-// `AUXOS_EXTRA_STUBS` holds three non-null code addresses for vectors 32, 128, and 255.
+// `AUXOS_EXTRA_STUBS` holds five non-null code addresses for vectors 32, 128, 255, 33, 34.
 unsafe extern "C" {
     static AUXOS_EXC_STUBS: [u64; 32];
-    static AUXOS_EXTRA_STUBS: [u64; 3];
+    static AUXOS_EXTRA_STUBS: [u64; 5];
 }
 
 fn read_cr2() -> u64 {
@@ -335,6 +348,14 @@ extern "C" fn auxos_exception_dispatch(frame: &mut ExceptionFrame) {
         crate::sched::on_timer(from_user);
         return;
     }
+    if frame.vector == VECTOR_RESCHEDULE {
+        crate::timer::eoi();
+        return;
+    }
+    if frame.vector == VECTOR_TLB_SHOOTDOWN {
+        crate::smp::handle_tlb_ipi();
+        return;
+    }
     if frame.vector == VECTOR_SYSCALL {
         crate::syscall::dispatch(frame);
         return;
@@ -363,19 +384,16 @@ extern "C" fn auxos_exception_dispatch(frame: &mut ExceptionFrame) {
     serial::exit_machine(EXIT_EXCEPTION_PANIC);
 }
 
-/// Initialize the 64-bit GDT, TSS (with IST1 `#DF` stack), and 256-entry IDT.
-///
-/// # Safety
-/// Must be called exactly once during single-core early kernel boot with interrupts disabled.
-pub(crate) unsafe fn init_gdt_and_idt() {
-    // SAFETY: Single-core boot with interrupts masked; no concurrent access to static
-    // GDT/TSS/IDT tables, all descriptors remain alive for `'static` duration.
+/// Populate per-CPU GDT/TSS descriptors and IST1 double-fault stack for `cpu`.
+fn prepare_cpu_tables(cpu: usize) {
+    // SAFETY: Caller passes a valid CPU index below MAX_CPUS during bring-up before that CPU
+    // uses its tables; raw pointers avoid creating aliased mutable references.
     unsafe {
         let df_stack_top =
-            (&raw const DOUBLE_FAULT_STACK.0 as usize + size_of::<IstStack>()) as u64;
-        TSS.ist[0] = df_stack_top;
-
-        let tss_addr = &raw const TSS as u64;
+            (&raw const DOUBLE_FAULT_STACKS[cpu].0 as usize + size_of::<IstStack>()) as u64;
+        let tss_ptr = core::ptr::addr_of_mut!(TSSS[cpu]);
+        core::ptr::write_volatile(core::ptr::addr_of_mut!((*tss_ptr).ist[0]), df_stack_top);
+        let tss_addr = tss_ptr as u64;
         let tss_limit = (size_of::<Tss>() - 1) as u64;
         let tss_low = (tss_limit & 0xFFFF)
             | ((tss_addr & 0x00FF_FFFF) << 16)
@@ -383,13 +401,25 @@ pub(crate) unsafe fn init_gdt_and_idt() {
             | (((tss_limit >> 16) & 0xF) << 48)
             | (((tss_addr >> 24) & 0xFF) << 56);
         let tss_high = tss_addr >> 32;
-        GDT.0[3] = tss_low;
-        GDT.0[4] = tss_high;
+        let gdt_ptr = core::ptr::addr_of_mut!(GDTS[cpu]);
+        core::ptr::write_volatile(core::ptr::addr_of_mut!((*gdt_ptr).0[3]), tss_low);
+        core::ptr::write_volatile(core::ptr::addr_of_mut!((*gdt_ptr).0[4]), tss_high);
+    }
+}
 
-        let gdtr = DescriptorTablePointer {
-            limit: (size_of::<Gdt>() - 1) as u16,
-            base: &raw const GDT as u64,
-        };
+/// Load the current CPU's GDT/TSS from its prepared tables.
+///
+/// # Safety
+/// Must run in Ring 0 with interrupts disabled; `cpu < MAX_CPUS` and the tables are prepared.
+unsafe fn load_cpu_gdt_tss(cpu: usize) {
+    let gdtr = DescriptorTablePointer {
+        limit: (size_of::<Gdt>() - 1) as u16,
+        // SAFETY: `cpu` is in range and GDTS lives for 'static.
+        base: unsafe { core::ptr::addr_of!(GDTS[cpu]) as u64 },
+    };
+    // SAFETY: Ring 0 + IF=0 with per-CPU GDT/TSS prepared; TSS descriptor selector 0x18 is
+    // valid in the loaded table and the far return reloads CS with a 64-bit code selector.
+    unsafe {
         asm!(
             "lgdt [{gdtr}]",
             "mov ax, {ds}",
@@ -411,25 +441,20 @@ pub(crate) unsafe fn init_gdt_and_idt() {
             out("rax") _,
             options(preserves_flags),
         );
+    }
+}
 
-        for (vec, &stub) in AUXOS_EXC_STUBS.iter().enumerate() {
-            let ist = if vec == VECTOR_DOUBLE_FAULT {
-                DOUBLE_FAULT_IST_INDEX
-            } else {
-                0
-            };
-            IDT.0[vec] = IdtEntry::interrupt_gate(stub, ist);
-        }
-
-        let extra = core::ptr::read_volatile(&raw const AUXOS_EXTRA_STUBS);
-        IDT.0[VECTOR_TIMER as usize] = IdtEntry::interrupt_gate(extra[0], 0);
-        IDT.0[VECTOR_SYSCALL as usize] = IdtEntry::user_interrupt_gate(extra[1]);
-        IDT.0[VECTOR_SPURIOUS] = IdtEntry::interrupt_gate(extra[2], 0);
-
-        let idtr = DescriptorTablePointer {
-            limit: (size_of::<Idt>() - 1) as u16,
-            base: &raw const IDT as u64,
-        };
+/// Load the shared 256-entry IDT on the current CPU.
+///
+/// # Safety
+/// Must run in Ring 0 with interrupts disabled after IDT initialization.
+unsafe fn load_idt() {
+    let idtr = DescriptorTablePointer {
+        limit: (size_of::<Idt>() - 1) as u16,
+        base: core::ptr::addr_of!(IDT) as u64,
+    };
+    // SAFETY: Ring 0 + IF=0; `idtr` points to the initialized static IDT.
+    unsafe {
         asm!(
             "lidt [{idtr}]",
             idtr = in(reg) &idtr,
@@ -438,15 +463,56 @@ pub(crate) unsafe fn init_gdt_and_idt() {
     }
 }
 
-/// Update the TSS Ring-0 stack pointer used when the CPU enters the kernel from Ring 3.
+/// Initialize the 64-bit GDT, TSS (with IST1 `#DF` stack), and 256-entry IDT for the BSP.
 ///
 /// # Safety
-/// Must be called on a single core with interrupts disabled while TSS memory is static.
-pub(crate) unsafe fn set_kernel_stack(top: u64) {
-    // SAFETY: Caller guarantees single-core interrupts-disabled execution; TSS lives
+/// Must be called exactly once during single-core early kernel boot with interrupts disabled.
+pub(crate) unsafe fn init_gdt_and_idt() {
+    prepare_cpu_tables(0);
+    // SAFETY: Ring 0 early boot with interrupts masked; tables are static and prepared.
+    unsafe {
+        load_cpu_gdt_tss(0);
+        for (vec, &stub) in AUXOS_EXC_STUBS.iter().enumerate() {
+            let ist = if vec == VECTOR_DOUBLE_FAULT {
+                DOUBLE_FAULT_IST_INDEX
+            } else {
+                0
+            };
+            IDT.0[vec] = IdtEntry::interrupt_gate(stub, ist);
+        }
+        let extra = core::ptr::read_volatile(&raw const AUXOS_EXTRA_STUBS);
+        IDT.0[VECTOR_TIMER as usize] = IdtEntry::interrupt_gate(extra[0], 0);
+        IDT.0[VECTOR_SYSCALL as usize] = IdtEntry::user_interrupt_gate(extra[1]);
+        IDT.0[VECTOR_SPURIOUS] = IdtEntry::interrupt_gate(extra[2], 0);
+        IDT.0[VECTOR_RESCHEDULE as usize] = IdtEntry::interrupt_gate(extra[3], 0);
+        IDT.0[VECTOR_TLB_SHOOTDOWN as usize] = IdtEntry::interrupt_gate(extra[4], 0);
+        load_idt();
+    }
+}
+
+/// Prepare and load per-CPU GDT/TSS and the shared IDT for an application processor.
+///
+/// # Safety
+/// Called from the AP bootstrap in Ring 0 with interrupts disabled; `cpu` is below MAX_CPUS.
+pub(crate) unsafe fn init_ap_cpu(cpu: usize) {
+    prepare_cpu_tables(cpu);
+    // SAFETY: Per-CPU tables prepared above; shared IDT installed by the BSP beforehand.
+    unsafe {
+        load_cpu_gdt_tss(cpu);
+        load_idt();
+    }
+}
+
+/// Update the per-CPU TSS Ring-0 stack pointer used when the CPU enters the kernel from Ring 3.
+///
+/// # Safety
+/// Must be called with interrupts disabled on the target CPU while TSS memory is static.
+pub(crate) unsafe fn set_kernel_stack(cpu: usize, top: u64) {
+    // SAFETY: Caller guarantees interrupts-disabled execution for the owning CPU; TSS lives
     // statically and is only updated at thread-switch boundaries.
     unsafe {
-        TSS.rsp[0] = top;
+        let tss_ptr = core::ptr::addr_of_mut!(TSSS[cpu]);
+        core::ptr::write_volatile(core::ptr::addr_of_mut!((*tss_ptr).rsp[0]), top);
     }
 }
 
@@ -558,6 +624,12 @@ fn cpuid(leaf: u32, subleaf: u32) -> (u32, u32, u32, u32) {
         );
     }
     (eax, ebx, ecx, edx)
+}
+
+/// Read the CPU's initial local APIC ID from CPUID leaf 1.
+pub(crate) fn initial_apic_id() -> u32 {
+    let (_, ebx, _, _) = cpuid(1, 0);
+    ebx >> 24
 }
 
 pub(crate) fn read_cpu_info() -> CpuInfo {

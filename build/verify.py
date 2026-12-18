@@ -34,6 +34,7 @@ BASE_BUILD_INPUTS = (
     "kernel/caps",
     "kernel/ipc",
     "kernel/memory",
+    "kernel/smp",
     "services/actions",
     "services/block",
     "services/identity",
@@ -66,6 +67,7 @@ TASK_INPUTS = {
     "PORT": BASE_BUILD_INPUTS + ("boot", "runtime/auxos"),
     "IPC": BASE_BUILD_INPUTS + ("boot", "kernel/ipc"),
     "CAPS": BASE_BUILD_INPUTS + ("boot", "kernel/caps", "kernel/ipc"),
+    "SMP": BASE_BUILD_INPUTS + ("boot", "kernel/smp"),
     "BLOCK": BASE_BUILD_INPUTS + ("services/block",),
     "SERV": BASE_BUILD_INPUTS + ("services/supervisor", "kernel/caps"),
     "KEYS": BASE_BUILD_INPUTS + ("services/identity",),
@@ -633,6 +635,7 @@ ROOT_WORKSPACE_MEMBER_DIRS = (
     "kernel/caps",
     "kernel/ipc",
     "kernel/memory",
+    "kernel/smp",
     "runtime/components",
     "services/actions",
     "services/block",
@@ -2265,6 +2268,204 @@ def execute_verify_caps(
     write_json(out_dir / "report.json", report)
     return report
 
+
+
+def execute_verify_smp(
+    pins: dict,
+    pin_report: dict,
+    repo_root: Path,
+    out_dir: Path,
+    invoked_command: list[str],
+) -> dict:
+    smp_dir = repo_root / "kernel" / "smp"
+    smp_manifest = smp_dir / "Cargo.toml"
+    smp_lib = smp_dir / "src" / "lib.rs"
+    smp_model_test = smp_dir / "tests" / "model_agreement.rs"
+    boot_dir = repo_root / "boot"
+    boot_manifest = boot_dir / "Cargo.toml"
+    smp_harness = boot_dir / "qemu" / "run_smp_test.py"
+    root_manifest = repo_root / "Cargo.toml"
+    require_task_path(smp_manifest, "SMP")
+    require_task_path(smp_lib, "SMP")
+    require_task_path(smp_model_test, "SMP")
+    require_task_path(boot_manifest, "SMP")
+    require_task_path(smp_harness, "SMP")
+
+    source_state = git_source_state(repo_root, TASK_INPUTS["SMP"])
+    logs_dir = out_dir / "logs"
+    env = task_env(pins)
+    stable = pins["rust_host"]["toolchain"]
+    nightly = pins["rust_kernel_nightly"]["toolchain"]
+
+    with tempfile.TemporaryDirectory(prefix="auxos-smp-verify-") as tmp:
+        tmp_root = Path(tmp)
+        target_dir = tmp_root / "target"
+        clippy_dir = tmp_root / "clippy"
+        qemu_dir = tmp_root / "qemu"
+        smp_report_path = out_dir / "smp-report.json"
+
+        fmt_smp = run_checked(
+            [
+                "cargo",
+                f"+{stable}",
+                "fmt",
+                "--manifest-path",
+                str(root_manifest),
+                "-p",
+                "auxos-kernel-smp",
+                "--",
+                "--check",
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "smp-fmt.log",
+            label="SMP cargo fmt",
+        )
+        fmt_boot = run_checked(
+            [
+                "cargo",
+                f"+{stable}",
+                "fmt",
+                "--manifest-path",
+                str(boot_manifest),
+                "--all",
+                "--",
+                "--check",
+            ],
+            cwd=boot_dir,
+            env=env,
+            log_path=logs_dir / "smp-fmt-boot.log",
+            label="SMP boot kernel cargo fmt",
+        )
+        clippy_smp = run_checked(
+            [
+                "cargo",
+                f"+{stable}",
+                "clippy",
+                "--manifest-path",
+                str(root_manifest),
+                "-p",
+                "auxos-kernel-smp",
+                "--all-targets",
+                "--offline",
+                "--locked",
+                "--target-dir",
+                str(clippy_dir),
+                "--",
+                "-D",
+                "warnings",
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "smp-clippy.log",
+            label="SMP cargo clippy",
+        )
+        test_smp = run_checked(
+            [
+                "cargo",
+                f"+{stable}",
+                "test",
+                "--manifest-path",
+                str(root_manifest),
+                "-p",
+                "auxos-kernel-smp",
+                "--offline",
+                "--locked",
+                "--target-dir",
+                str(target_dir),
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "smp-test.log",
+            label="SMP cargo test",
+        )
+        clippy_kernel = run_checked(
+            [
+                "cargo",
+                f"+{nightly}",
+                "clippy",
+                "--manifest-path",
+                str(boot_manifest),
+                "-p",
+                "auxos-boot-kernel",
+                "-Z",
+                "build-std=core,compiler_builtins",
+                "-Z",
+                "build-std-features=compiler-builtins-mem",
+                "--target",
+                "x86_64-unknown-none",
+                "--offline",
+                "--locked",
+                "--target-dir",
+                str(clippy_dir),
+                "--",
+                "-D",
+                "warnings",
+            ],
+            cwd=boot_dir,
+            env=env,
+            log_path=logs_dir / "smp-clippy-kernel.log",
+            label="SMP boot kernel clippy",
+        )
+        qemu_res = run_checked(
+            [
+                sys.executable,
+                "-B",
+                "-O",
+                str(smp_harness),
+                "--target-dir",
+                str(qemu_dir),
+                "--report",
+                str(smp_report_path),
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "smp-qemu.log",
+            label="SMP QEMU harness",
+        )
+
+    if not smp_report_path.is_file():
+        raise VerificationError(f"SMP QEMU harness did not produce report: {smp_report_path}")
+    smp_payload = json.loads(smp_report_path.read_text(encoding="utf-8"))
+    if smp_payload.get("status") != "PASS":
+        raise VerificationError(f"SMP QEMU report did not pass: {smp_payload!r}")
+    if not smp_payload.get("deterministic_smp_evidence"):
+        raise VerificationError("SMP QEMU report did not confirm deterministic cold-boot evidence")
+    if smp_payload.get("smp_interleave_sequences") != 23:
+        raise VerificationError("SMP QEMU report missing expected interleave sequence count")
+    if smp_payload.get("smp_interleave_operations") != [
+        "admit",
+        "map",
+        "model",
+        "process_exit",
+        "revoke",
+        "transfer",
+    ]:
+        raise VerificationError("SMP QEMU report interleave operation set mismatch")
+
+    report = task_report_header("SMP", source_state, invoked_command, pin_report)
+    report["environment"] = smp_payload.get("environment")
+    report["artifacts"] = {
+        "smp_report": smp_report_path.name,
+        "smp_report_sha256": sha256_file(smp_report_path),
+        "smp_summary_lines": smp_payload.get("smp_summary_lines"),
+        "smp_interleave_lines": smp_payload.get("smp_interleave_lines"),
+        "smp_interleave_cores_by_operation": smp_payload.get(
+            "smp_interleave_cores_by_operation"
+        ),
+        "cold_boots": smp_payload.get("cold_boots"),
+        "smp": smp_payload.get("smp"),
+    }
+    report["steps"] = [
+        step_record("smp_fmt", fmt_smp),
+        step_record("smp_fmt_boot", fmt_boot),
+        step_record("smp_clippy", clippy_smp),
+        step_record("smp_test", test_smp),
+        step_record("smp_clippy_kernel", clippy_kernel),
+        step_record("smp_qemu", qemu_res),
+    ]
+    write_json(out_dir / "report.json", report)
+    return report
 
 def execute_verify_block(
     pins: dict,
@@ -4133,6 +4334,7 @@ TASK_EXECUTORS = {
     "PORT": execute_verify_port,
     "IPC": execute_verify_ipc,
     "CAPS": execute_verify_caps,
+    "SMP": execute_verify_smp,
     "SURFACE": execute_verify_surface,
     "COMP": execute_verify_comp,
     "DIRECT": execute_verify_direct,
@@ -4154,6 +4356,7 @@ R0_TASK_ORDER = (
     "VM",
     "IPC",
     "CAPS",
+    "SMP",
     "SURFACE",
     "BLOCK",
     "SERV",
@@ -4233,6 +4436,7 @@ def build_parser() -> argparse.ArgumentParser:
         ("verify-port", "Run the pin-gated PORT native Rune text/CpuPainter verification suite", "PORT"),
         ("verify-ipc", "Run the pin-gated IPC verification suite and write isolated report", "IPC"),
         ("verify-caps", "Run the pin-gated CAPS verification suite and write isolated report", "CAPS"),
+        ("verify-smp", "Run the pin-gated SMP multicore/TLB/model verification suite", "SMP"),
         ("verify-surface", "Run the pin-gated SURFACE display/input/grant-inspector verification suite", "SURFACE"),
         ("verify-comp", "Run the pin-gated COMP compositor policy verification suite", "COMP"),
         ("verify-direct", "Run the pin-gated DIRECT notes-to-draft action verification suite", "DIRECT"),
@@ -4284,6 +4488,7 @@ VERIFY_SUBCOMMAND_TO_TASK = {
     "verify-port": "PORT",
     "verify-ipc": "IPC",
     "verify-caps": "CAPS",
+    "verify-smp": "SMP",
     "verify-surface": "SURFACE",
     "verify-comp": "COMP",
     "verify-direct": "DIRECT",

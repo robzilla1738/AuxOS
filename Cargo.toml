@@ -6,6 +6,7 @@ members = [
     "kernel/caps",
     "kernel/ipc",
     "kernel/memory",
+    "kernel/smp",
     "runtime/components",
     "services/actions",
     "services/block",

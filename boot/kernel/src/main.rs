@@ -14,6 +14,8 @@ mod port_user;
 mod process;
 mod sched;
 mod serial;
+mod smp;
+mod sync;
 mod syscall;
 mod timer;
 mod uaccess;
@@ -229,7 +231,7 @@ extern "C" fn kernel_main(handoff_ptr: *const BootHandoff) -> ! {
 
     serial_println!("AUXOS_IDT_SELFTEST status=pass bp_hits={bp_hits}");
 
-    if let Err(reason) = vm::run(&layout, &cpu, regions) {
+    if let Err(reason) = vm::run(&layout, &cpu, regions, handoff.rsdp_addr) {
         serial_println!("AUXOS_VM_FAIL reason={reason}");
         serial::exit_machine(EXIT_VM_FAILED);
     }

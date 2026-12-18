@@ -1,13 +1,15 @@
 //! Physical-frame allocation and kernel physical-map access for AuxOS VM.
 //!
 //! The bitmap and frame primitives live in `auxos-kernel-memory`; this module owns the
-//! kernel's single global instance, zeroing every frame on free and allocation, and switches
-//! physical accesses from the UEFI identity map to the kernel's higher-half direct map.
+//! kernel's global synchronized instance, zeroing every frame on free and allocation, and
+//! switches physical accesses from the UEFI identity map to the kernel's higher-half direct map.
 
 use core::sync::atomic::{AtomicBool, Ordering};
 
 use auxos_boot_handoff::{MemoryRegion, MemoryRegionKind};
 use auxos_kernel_memory::{FrameBitmap, FrameError, MAX_PHYS_WORDS, PAGE_SIZE_USIZE};
+
+use crate::sync::SpinLock;
 
 /// Base virtual address of the 4 GiB supervisor-only direct physical map.
 pub(crate) const PHYS_MAP_BASE: u64 = 0xFFFF_8000_0000_0000;
@@ -17,7 +19,13 @@ pub(crate) const MAX_PHYS_BYTES: u64 = 4 * 1024 * 1024 * 1024;
 /// Legacy low memory below 1 MiB (IVT/BDA/BIOS/option ROMs) is never allocated.
 const LOW_MEMORY_RESERVED: u64 = 0x0010_0000;
 
-static mut FRAME_BITMAP: FrameBitmap<MAX_PHYS_WORDS> = FrameBitmap::new();
+struct FramePool {
+    bitmap: FrameBitmap<MAX_PHYS_WORDS>,
+}
+
+static FRAME_POOL: SpinLock<FramePool> = SpinLock::new(FramePool {
+    bitmap: FrameBitmap::new(),
+});
 static DIRECT_MAP_ACTIVE: AtomicBool = AtomicBool::new(false);
 
 /// Errors returned while initializing the physical-frame pool from the boot memory map.
@@ -41,15 +49,6 @@ pub(crate) struct FrameStats {
     pub(crate) allocated: usize,
 }
 
-// SAFETY: Single-core kernel. Every call site runs with interrupts disabled (early boot,
-// syscall/fault handlers, or the timer interrupt), so no concurrent mutable access exists.
-#[allow(clippy::mut_from_ref)]
-unsafe fn bitmap_mut<'a>() -> &'a mut FrameBitmap<MAX_PHYS_WORDS> {
-    // SAFETY: Caller guarantees single-core exclusive access with interrupts disabled; the
-    // static lives for the entire program lifetime and is never aliased across calls.
-    unsafe { &mut *core::ptr::addr_of_mut!(FRAME_BITMAP) }
-}
-
 /// Translate a physical address inside the 4 GiB window to a kernel-accessible virtual address.
 pub(crate) fn phys_to_virt(phys: u64) -> u64 {
     if DIRECT_MAP_ACTIVE.load(Ordering::Acquire) {
@@ -71,8 +70,7 @@ pub(crate) fn direct_map_active() -> bool {
 
 /// Initialize the frame pool from the validated handoff memory map.
 pub(crate) fn init(regions: &[MemoryRegion]) -> Result<(), InitError> {
-    // SAFETY: Early single-core boot with interrupts disabled; no other frame operations run.
-    let bitmap = unsafe { bitmap_mut() };
+    let mut pool = FRAME_POOL.lock();
     for region in regions {
         let kind = region.kind().map_err(|_| InitError::InvalidRegion)?;
         if kind != MemoryRegionKind::Usable {
@@ -95,26 +93,23 @@ pub(crate) fn init(regions: &[MemoryRegion]) -> Result<(), InitError> {
         if length == 0 {
             continue;
         }
-        bitmap.mark_usable_range(base, length)?;
+        pool.bitmap.mark_usable_range(base, length)?;
     }
     Ok(())
 }
 
 /// Allocate one frame, zeroing all 4 KiB before handing it to the caller.
 pub(crate) fn alloc_frame() -> Result<u64, FrameError> {
-    // SAFETY: Single-core kernel with interrupts disabled or no concurrent allocator callers.
-    let bitmap = unsafe { bitmap_mut() };
-    let phys = bitmap.alloc()?;
+    let mut pool = FRAME_POOL.lock();
+    let phys = pool.bitmap.alloc()?;
     zero_frame(phys);
     Ok(phys)
 }
 
 /// Zero a frame, then return it to the frame pool.
 pub(crate) fn free_frame(phys: u64) -> Result<(), FrameError> {
-    // SAFETY: Single-core kernel with interrupts disabled; freeing validates that `phys` is
-    // a managed allocated frame before any memory access occurs.
-    let bitmap = unsafe { bitmap_mut() };
-    bitmap.free(phys)?;
+    let mut pool = FRAME_POOL.lock();
+    pool.bitmap.free(phys)?;
     zero_frame(phys);
     Ok(())
 }
@@ -153,12 +148,11 @@ fn zero_frame(phys: u64) {
 
 /// Current frame-pool accounting.
 pub(crate) fn stats() -> FrameStats {
-    // SAFETY: Single-core kernel with exclusive access to the frame bitmap.
-    let bitmap = unsafe { bitmap_mut() };
+    let pool = FRAME_POOL.lock();
     FrameStats {
-        usable: bitmap.usable_frames(),
-        free: bitmap.free_frames(),
-        allocated: bitmap.allocated_frames(),
+        usable: pool.bitmap.usable_frames(),
+        free: pool.bitmap.free_frames(),
+        allocated: pool.bitmap.allocated_frames(),
     }
 }
 
