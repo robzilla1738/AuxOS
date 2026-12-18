@@ -1,0 +1,92 @@
+{
+  "artifacts": {
+    "drill_marker": "WASM_DRILL status=pass",
+    "fixtures": {
+      "notes_action.wasm": "0c3985fe7552238644fd64567d51ff6922e48a67007fb781b0747534f3c291d6",
+      "spin.wasm": "58bd1f1041aeaca2a9065d2cd4dfa454616ce20e6dfc523f9ff28bb4b991a317",
+      "trap.wasm": "df40e4505272f8c6198045e892d160c9ec3f00a7991af1569ec9901b2d2dec6f"
+    },
+    "generated_bindings_sha256": "99b70757e899bac77c9c8dcb6834254474c74020e42260b8fab5100a61b25622",
+    "test_log": "logs/wasm-test.log",
+    "test_log_sha256": "b357369bf666efc16eba5de6a7b0b56be5df2fe142924e921bd9d865e1d0ecb2",
+    "wit_sha256": "4d57f19e316624043e6363a819360557be969c5bfd0e8e26559e9a42af1d1978"
+  },
+  "clean_inputs": true,
+  "command": [
+    "/opt/homebrew/opt/python@3.14/bin/python3.14",
+    "/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-wasm-clean/build/verify.py",
+    "verify-wasm",
+    "--out-dir",
+    "/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-wasm-clean/out-wasm"
+  ],
+  "dirty_inputs": [],
+  "pins": {
+    "cargo_dependencies": {
+      "external_package_count": 0,
+      "lockfile_sha256": "981d8c184659895f2af0484860e779154a076fa426b6b8c86538d499c33e2b27",
+      "package_count": 17
+    },
+    "darwin_linker": {
+      "cc_version": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+      "ld_project": "ld-27106.1",
+      "sdk_build_version": "26B118",
+      "sdk_version": "27.2"
+    },
+    "firmware_sha256": {
+      "edk2_i386_vars": "5d2ac383371b408398accee7ec27c8c09ea5b74a0de0ceea6513388b15be5d1e",
+      "edk2_x86_64_code": "33090cc07675baa5190d9f1e84bf5176b33bcbfa9bacac522961150cdb6dbb2a"
+    },
+    "handoff_sha256": {
+      "graph": "2bd548987a4bcdeac68cde117d3650c2da16a1d62aa03c3e46f47b87acd5248b",
+      "roadmap": "cc022a25f98047c03b00b5640622f03da71aeadfda2b5412c81925acfa282c7b"
+    },
+    "pins_manifest_sha256": "bd66c32af2838b50dd5a68af45f17537a350fd46ce168661745e4b006518c76f",
+    "python": "3.14",
+    "qemu_version": "10.2.1",
+    "rust_host": {
+      "commit_hash": "58cf8f9c35b355199727627d07ae34a4e2846d67",
+      "host": "aarch64-apple-darwin",
+      "llvm_version": "23.1.1",
+      "release": "1.99.1",
+      "toolchain": "stable"
+    },
+    "rust_kernel_nightly": {
+      "commit_hash": "4d56d8a174171b8c8cdb218d8c633e3aa280b647",
+      "host": "aarch64-apple-darwin",
+      "llvm_version": "23.1.7",
+      "release": "1.102.0-nightly",
+      "toolchain": "nightly"
+    },
+    "source_date_epoch": 1760313600
+  },
+  "revision": "9c09c0d51fbba9e140d903038c74bb912fda8356",
+  "status": "passed",
+  "steps": [
+    {
+      "log_file": "wasm-wit-check.log",
+      "log_sha256": "37c4fd53ee1e5bb6b16fc84b1bb6c35be4fcd4fab61df0a4650189a7a8447028",
+      "name": "wasm_wit_check"
+    },
+    {
+      "log_file": "wasm-fixtures.log",
+      "log_sha256": "13471fa733ed1023bf5c515dbcea6e2218fbd675aa46b04b79a17d9e56b26c16",
+      "name": "wasm_fixture_regen"
+    },
+    {
+      "log_file": "wasm-fmt.log",
+      "log_sha256": "90762656951cee291b6bc6d769c6f9e93352fe346352616e14d8339da185a264",
+      "name": "wasm_fmt"
+    },
+    {
+      "log_file": "wasm-clippy.log",
+      "log_sha256": "2553379f2a7a3318160d7362b921c6d888946b8a3ee2a3b6388805017c524b45",
+      "name": "wasm_clippy"
+    },
+    {
+      "log_file": "wasm-test.log",
+      "log_sha256": "b357369bf666efc16eba5de6a7b0b56be5df2fe142924e921bd9d865e1d0ecb2",
+      "name": "wasm_test"
+    }
+  ],
+  "task": "WASM"
+}

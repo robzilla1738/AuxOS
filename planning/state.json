@@ -160,6 +160,14 @@
       "review": "Independent clean-clone verification on 5c48e76f17185b4067e2f73c1354af45bc0d4bd2 (fresh git clone, clean_inputs=true): protected build/verify.py verify-vm passed all 6 steps (boot/kernel-memory fmt, clippy -D warnings, 5 kernel/memory host tests, VM QEMU harness); production artifacts isolated from test fault features; 2 deterministic cold QEMU boots emitted identical exact 10 AUXOS_VM records: W^X/SMEP/SMAP paging, frame zeroing with double-free/unusable-free rejection, 3 Ring-3 processes with user supervisor verified, worker A denied kernel read fault vec=14 err=0x5 cr2=0x2000000 contained to caller, worker B spawn denial + completion, reclaim leak=0 process_zero_checks=3, timer preemption observed. Clean-clone verify-base and verify-boot also passed on 5c48e76.",
       "revision": "5c48e76f17185b4067e2f73c1354af45bc0d4bd2",
       "sha256": "e77f0a950f1e703b374abdc8dfa19985c90d04066e92674ba1e49051895a4961"
+    },
+    "WASM": {
+      "artifact": "evidence/WASM/report.json",
+      "command": "python3 -B build/verify.py verify-wasm --out-dir <clean-clone>/out-wasm (recorded command in evidence/WASM/report.json)",
+      "environment": "macOS aarch64-apple-darwin; rustc stable 1.99.1 (58cf8f9c3, LLVM 23.1.1); Python 3.14.6; offline --locked; 0 external crates",
+      "review": "Independent clean-clone verification on 9c09c0d51fbba9e140d903038c74bb912fda8356 (fresh git clone, clean_inputs=true): protected build/verify.py verify-wasm passed Python WIT bindings --check, isolated fixture regeneration byte-identical to checked-in wasm fixtures, fmt, clippy -D warnings, and 3 component contract tests covering generated WIT import lookups, real Wasm binary notes_action fixture parity with native Rust fixture (identical result, authority trace, effect trace, remaining budget, empty handles), trap handle/fuel/budget cleanup, host and fuel cancellation/termination cleanup, out-of-fuel trap, fuel_used+fuel_released accounting, host denied fail-closed, invalid module errors, and marker WASM_DRILL status=pass wasm_native_parity=1 wit_bindings=1 trap_cleanup=1 cancel_cleanup=1 terminate_cleanup=1 budget_accounting=1 handle_accounting=1 no_stranded=1.",
+      "revision": "9c09c0d51fbba9e140d903038c74bb912fda8356",
+      "sha256": "a8ac8975d820c40960ee23b6585909f9a2aa6db05a2cb461b3700fb1e85980b9"
     }
   },
   "roadmap_sha256": "cc022a25f98047c03b00b5640622f03da71aeadfda2b5412c81925acfa282c7b"

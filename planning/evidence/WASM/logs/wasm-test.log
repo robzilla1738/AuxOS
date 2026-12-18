@@ -1,0 +1,29 @@
+$ cargo +stable test --manifest-path /private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-wasm-clean/Cargo.toml -p auxos-components --offline --locked --target-dir /var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-wasm-verify-g6w0b_77/target -- --nocapture
+exit_code=0
+--- stdout ---
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 3 tests
+WASM_DRILL status=pass wasm_native_parity=1 wit_bindings=1 trap_cleanup=1 cancel_cleanup=1 terminate_cleanup=1 budget_accounting=1 handle_accounting=1 no_stranded=1
+test trap_releases_handles_and_accounts_for_fuel_and_budget ... ok
+test wit_bindings_and_wasm_native_fixture_have_equivalent_authority_and_effect_traces ... ok
+test cancel_terminate_out_of_fuel_and_denied_workers_leave_no_stranded_state ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+--- stderr ---
+   Compiling auxos-boot-handoff v0.1.0 (/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-wasm-clean/boot/handoff)
+   Compiling auxos-components v0.1.0 (/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-wasm-clean/runtime/components)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.51s
+     Running unittests src/lib.rs (/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-wasm-verify-g6w0b_77/target/debug/deps/auxos_components-208a37ff83b54fc0)
+     Running tests/components_contract.rs (/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-wasm-verify-g6w0b_77/target/debug/deps/components_contract-d6fa419c1d2278d8)
+   Doc-tests auxos_components
