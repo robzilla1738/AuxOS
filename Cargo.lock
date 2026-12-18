@@ -11,6 +11,13 @@ name = "auxos-base-fixture"
 version = "0.1.0"
 
 [[package]]
+name = "auxos-block-service"
+version = "0.1.0"
+dependencies = [
+ "auxos-boot-handoff",
+]
+
+[[package]]
 name = "auxos-boot-handoff"
 version = "0.1.0"
 
