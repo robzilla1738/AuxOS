@@ -3,6 +3,10 @@
 version = 4
 
 [[package]]
+name = "auxos-accessibility"
+version = "0.1.0"
+
+[[package]]
 name = "auxos-accounting-service"
 version = "0.1.0"
 
@@ -13,6 +17,14 @@ dependencies = [
  "auxos-block-service",
  "auxos-boot-handoff",
  "auxos-storage-service",
+]
+
+[[package]]
+name = "auxos-agents-service"
+version = "0.1.0"
+dependencies = [
+ "auxos-accounting-service",
+ "auxos-kernel-caps",
 ]
 
 [[package]]
@@ -35,6 +47,14 @@ name = "auxos-boot-handoff"
 version = "0.1.0"
 
 [[package]]
+name = "auxos-collaboration-service"
+version = "0.1.0"
+dependencies = [
+ "auxos-boot-handoff",
+ "auxos-identity-service",
+]
+
+[[package]]
 name = "auxos-components"
 version = "0.1.0"
 dependencies = [
@@ -49,11 +69,61 @@ dependencies = [
 ]
 
 [[package]]
+name = "auxos-effects-service"
+version = "0.1.0"
+dependencies = [
+ "auxos-block-service",
+ "auxos-boot-handoff",
+ "auxos-identity-service",
+ "auxos-storage-service",
+]
+
+[[package]]
+name = "auxos-evidence-service"
+version = "0.1.0"
+
+[[package]]
+name = "auxos-evolution-service"
+version = "0.1.0"
+dependencies = [
+ "auxos-block-service",
+ "auxos-boot-handoff",
+ "auxos-identity-service",
+ "auxos-storage-service",
+]
+
+[[package]]
+name = "auxos-generated-ui"
+version = "0.1.0"
+
+[[package]]
+name = "auxos-gpu-driver"
+version = "0.1.0"
+
+[[package]]
+name = "auxos-graphics"
+version = "0.1.0"
+dependencies = [
+ "auxos-surface-platform",
+]
+
+[[package]]
+name = "auxos-guests-runtime"
+version = "0.1.0"
+
+[[package]]
 name = "auxos-host"
 version = "0.1.0"
 
 [[package]]
 name = "auxos-identity-service"
+version = "0.1.0"
+dependencies = [
+ "auxos-boot-handoff",
+]
+
+[[package]]
+name = "auxos-intent-service"
 version = "0.1.0"
 dependencies = [
  "auxos-boot-handoff",
@@ -97,12 +167,43 @@ dependencies = [
 ]
 
 [[package]]
+name = "auxos-media-service"
+version = "0.1.0"
+
+[[package]]
 name = "auxos-memory-service"
 version = "0.1.0"
 dependencies = [
  "auxos-block-service",
  "auxos-boot-handoff",
  "auxos-storage-service",
+]
+
+[[package]]
+name = "auxos-network-service"
+version = "0.1.0"
+dependencies = [
+ "auxos-identity-service",
+]
+
+[[package]]
+name = "auxos-npu-probe"
+version = "0.1.0"
+
+[[package]]
+name = "auxos-placement-service"
+version = "0.1.0"
+
+[[package]]
+name = "auxos-power-service"
+version = "0.1.0"
+
+[[package]]
+name = "auxos-registry"
+version = "0.1.0"
+dependencies = [
+ "auxos-boot-handoff",
+ "auxos-identity-service",
 ]
 
 [[package]]
@@ -136,3 +237,12 @@ version = "0.1.0"
 [[package]]
 name = "auxos-tasks"
 version = "0.1.0"
+
+[[package]]
+name = "auxos-update-service"
+version = "0.1.0"
+dependencies = [
+ "auxos-block-service",
+ "auxos-boot-handoff",
+ "auxos-identity-service",
+]
