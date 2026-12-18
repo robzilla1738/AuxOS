@@ -1,0 +1,17 @@
+$ /opt/homebrew/opt/python@3.14/bin/python3.14 -B -O /private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-port-clean/boot/qemu/run_port_test.py --target-dir /var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-port-verify-fynv1yty/qemu --report /private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-port-clean/out-port/port-report.json
+exit_code=0
+--- stdout ---
+[1/5] Building pinned Rune PORT userspace ELF offline...
+      PORT ELF sha256: 4bbbf9a27868eacf73145d261011afe6e3879ffcf1226ce533a79d1371e152c4 (Rune rev 4c14c01bdb1f54414f6956e2702d1a62677fbc49)
+[2/5] Auditing linked runtime symbols and host drawing-service exclusion...
+      PASS (2603 defined symbols, 0 undefined, 0 forbidden host drawing symbols)
+      BOOTX64.EFI sha256: 325eb1d21e2ab99cba7dd4e2e7615a5572933aae0d4360af5075750fe04fabd7
+      KERNEL.ELF  sha256: c4bd9d5546d8118fa7824b0e2422756a2e263d555445873e8761dcded8d85742 (loaded 61b5916ab9451f25...)
+[3/5] Running cold QEMU boot #1 (unprivileged native text scene)...
+      PASS (exit=33, 10 PORT records, 2.59s, frame_sha256=59131889d5d892a5423bdb962ded18b0b20dd55d83e0878bd06471f0215d7bea)
+[4/5] Running cold QEMU boot #2 (determinism check)...
+      PASS (10 PORT records identical across 2 cold boots, 2.40s)
+[5/5] Writing structured verification report...
+Wrote verification report to /private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-port-clean/out-port/port-report.json
+ALL AUXOS PORT VERIFICATION CHECKS PASSED.
+--- stderr ---

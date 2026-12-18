@@ -1,0 +1,160 @@
+{
+  "artifacts": {
+    "frame_sha256": "59131889d5d892a5423bdb962ded18b0b20dd55d83e0878bd06471f0215d7bea",
+    "host_drawing_service_required": false,
+    "port_lines": [
+      "AUXOS_PORT_RUNTIME status=start",
+      "AUXOS_PORT_ALLOC status=pass mapped_bytes=4194304 alloc_calls=3 free_calls=3 recovery=pass",
+      "AUXOS_PORT_SYNC status=pass mutex=pass_once_lock=pass_rwlock=pass_atomic=pass",
+      "AUXOS_PORT_JSON status=pass roundtrip=pass invalid_rejected=pass",
+      "AUXOS_PORT_TEXT status=pass family=Inter system_fonts=0 smoothing=Windfoil glyphs=58 masks=48 layout_w=391 layout_h=63",
+      "AUXOS_PORT_CLOCK status=pass syscall=SYS_CLOCK_NS monotonic=pass frame_dt_ms=16",
+      "AUXOS_PORT_FRAME width=640 height=400 scale=1 instances=60 glyphs=58 sha256=59131889d5d892a5423bdb962ded18b0b20dd55d83e0878bd06471f0215d7bea changed_pixels=204800 protected_region_clear=1 bgra8=1 premul=1",
+      "AUXOS_PORT_GPU_REJECT status=pass reason=LayerBlur recovery=pass",
+      "AUXOS_PORT_RUNTIME status=pass unprivileged=1 host_drawing_service=0",
+      "AUXOS_PORT_KERNEL status=pass pid=4 entry=0x40000000 stack_pages=512 frame_leak=0"
+    ],
+    "port_report": "port-report.json",
+    "port_report_sha256": "804936c5f2b6d3f6ce68020ffa05bec652de0a4c352377d1fba83982a427f32d",
+    "symbol_audit": {
+      "defined_symbol_count": 2603,
+      "forbidden_host_symbol_matches": [],
+      "host_drawing_service_linked": false,
+      "linked_runtime_symbols_count": 2199,
+      "linked_symbols_by_crate": {
+        "auxos_port_main": 1,
+        "auxos_sys": 1,
+        "rune_core": 102,
+        "rune_cpu_boot": 236,
+        "rune_deflate": 11,
+        "rune_font": 562,
+        "rune_image": 95,
+        "rune_json": 50,
+        "rune_justify": 17,
+        "rune_motion": 18,
+        "rune_paint": 40,
+        "rune_sha": 8,
+        "rune_shape": 4,
+        "rune_text": 1177,
+        "rune_text_fonts": 340,
+        "rune_text_raster": 246,
+        "rune_text_types": 138,
+        "rune_unicode": 54,
+        "rune_vector": 3
+      },
+      "static_binary": true,
+      "undefined_symbol_count": 0
+    },
+    "vm_lines": [
+      "AUXOS_VM_PAGING status=pass kernel_wx=1 stack_guard_unmapped=1 user_isolation=1 nx=1 smep=1 smap=1",
+      "AUXOS_VM_FRAMES status=pass zeroed_reuse=pass double_free=rejected unusable_free=rejected leak=0",
+      "AUXOS_VM_USER pid=1 msg=supervisor_start",
+      "AUXOS_VM_USER pid=1 msg=supervisor_verified",
+      "AUXOS_VM_FAULT pid=2 vec=14 err=0x5 cr2=0x2000000 action=terminated",
+      "AUXOS_VM_USER pid=3 msg=worker_b_spawn_denied",
+      "AUXOS_VM_USER pid=3 msg=worker_b_done",
+      "AUXOS_VM_RECLAIM status=pass process_zero_checks=3 leak=0",
+      "AUXOS_VM_SCHED status=pass timer_preemption=observed thread_states=pass",
+      "AUXOS_VM_SUMMARY status=pass supervisor=user_mode processes=3 fault_contained=1 spawn_denied=1 reclamation=complete"
+    ]
+  },
+  "clean_inputs": true,
+  "command": [
+    "/opt/homebrew/opt/python@3.14/bin/python3.14",
+    "/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-port-clean/build/verify.py",
+    "verify-port",
+    "--out-dir",
+    "/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-port-clean/out-port"
+  ],
+  "dirty_inputs": [],
+  "environment": "qemu-emulated-x86_64",
+  "pins": {
+    "cargo_dependencies": {
+      "external_package_count": 0,
+      "lockfile_sha256": "a18569336d295c8d998818e88ac5912d7c14b26f02178b8e943d921c4b93f48f",
+      "package_count": 12
+    },
+    "darwin_linker": {
+      "cc_version": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+      "ld_project": "ld-27106.1",
+      "sdk_build_version": "26B118",
+      "sdk_version": "27.2"
+    },
+    "firmware_sha256": {
+      "edk2_i386_vars": "5d2ac383371b408398accee7ec27c8c09ea5b74a0de0ceea6513388b15be5d1e",
+      "edk2_x86_64_code": "33090cc07675baa5190d9f1e84bf5176b33bcbfa9bacac522961150cdb6dbb2a"
+    },
+    "handoff_sha256": {
+      "graph": "2bd548987a4bcdeac68cde117d3650c2da16a1d62aa03c3e46f47b87acd5248b",
+      "roadmap": "cc022a25f98047c03b00b5640622f03da71aeadfda2b5412c81925acfa282c7b"
+    },
+    "pins_manifest_sha256": "0e4d4f4566b60b7c84d59fdfc56a2b2eab03536f1661d6d52834e361f5c70c07",
+    "python": "3.14",
+    "qemu_version": "10.2.1",
+    "rust_host": {
+      "commit_hash": "58cf8f9c35b355199727627d07ae34a4e2846d67",
+      "host": "aarch64-apple-darwin",
+      "llvm_version": "23.1.1",
+      "release": "1.99.1",
+      "toolchain": "stable"
+    },
+    "rust_kernel_nightly": {
+      "commit_hash": "4d56d8a174171b8c8cdb218d8c633e3aa280b647",
+      "host": "aarch64-apple-darwin",
+      "llvm_version": "23.1.7",
+      "release": "1.102.0-nightly",
+      "toolchain": "nightly"
+    },
+    "source_date_epoch": 1760313600
+  },
+  "revision": "c3d2f105106911a48a1accc2fe70c9dd4c03cff4",
+  "status": "passed",
+  "steps": [
+    {
+      "log_file": "port-fmt-boot.log",
+      "log_sha256": "fa96ec0034f8618b48fa56786ebfbe6239e1f52157b0376a1df41a576238cf7b",
+      "name": "port_fmt_boot"
+    },
+    {
+      "log_file": "port-fmt-memory.log",
+      "log_sha256": "63599c621ab15e4f9017eb403d98652da2f90d68dcefcd8f85eec2a8daca45ff",
+      "name": "port_fmt_memory"
+    },
+    {
+      "log_file": "port-fmt-runtime.log",
+      "log_sha256": "4492c3e5bd9ecb750effda8dfe8142c585a6dcd4e36d7d79397785a9084cfd87",
+      "name": "port_fmt_runtime"
+    },
+    {
+      "log_file": "port-clippy-memory.log",
+      "log_sha256": "022129bcb79e8e72d246ee20008aa4ada2247b03d50ef4b3fcb44aa02c1574ce",
+      "name": "port_clippy_memory"
+    },
+    {
+      "log_file": "port-test-memory.log",
+      "log_sha256": "c1e9c84738577666f4418b78bca7f40619d4d16d9540f618f5f5546a373c8ba3",
+      "name": "port_test_memory"
+    },
+    {
+      "log_file": "port-clippy-kernel.log",
+      "log_sha256": "3ebd01acb5ec624a733266aa128f9381fe8cd58af05117dc9c4e18339ff1c165",
+      "name": "port_clippy_kernel"
+    },
+    {
+      "log_file": "port-qemu.log",
+      "log_sha256": "04b6b676a73f5a1c6fdbd98f5d56a7aa95cdf8385693fa6a49fbbc30b276d123",
+      "name": "port_qemu"
+    },
+    {
+      "log_file": "port-clippy-kernel-port.log",
+      "log_sha256": "fd9286303326ecd519e4a49246b6d9890578cc408540c9053e4d1a5314bfac20",
+      "name": "port_clippy_kernel_port"
+    },
+    {
+      "log_file": "port-clippy-runtime.log",
+      "log_sha256": "060f503cece7c02b885e3745442eedc1be0c7c338b919db9ab289f9d6af89043",
+      "name": "port_clippy_runtime"
+    }
+  ],
+  "task": "PORT"
+}

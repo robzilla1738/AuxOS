@@ -65,6 +65,14 @@
       "revision": "3f24086622daa8dafd1caec4200e4e1ea1eca758",
       "sha256": "af84b8ec8a7dee5329ac76e3aea6b68f0aeeb1c9e2cc559c766390436eeede25"
     },
+    "PORT": {
+      "artifact": "evidence/PORT/report.json",
+      "command": "python3 -B build/verify.py verify-port --out-dir <clean-clone>/out-port (recorded command in evidence/PORT/report.json)",
+      "environment": "macOS aarch64-apple-darwin; rustc stable 1.99.1 + pinned nightly; Python 3.14.6; QEMU; offline --locked; pinned Rune rev 4c14c01bdb1f54414f6956e2702d1a62677fbc49 + bytemuck 1.25.2 staged outside root workspace; 0 root external crates",
+      "review": "Independent clean-clone verification on c3d2f105106911a48a1accc2fe70c9dd4c03cff4 (fresh git clone, clean_inputs=true): protected build/verify.py verify-port passed pin gate, boot/memory/runtime fmt checks, auxos-kernel-memory clippy/tests, boot kernel clippy (default and port-runtime), runtime clippy (--no-deps -D warnings), and two cold QEMU UEFI boots of the opt-in port-runtime kernel embedding the unprivileged native Rune CPU text scene. Evidence recorded: AUXOS_PORT_ALLOC/SYNC/JSON/TEXT/CLOCK/FRAME/GPU_REJECT/RUNTIME/KERNEL status=pass, protected approval region clear, deterministic frame sha256 59131889d5d892a5423bdb962ded18b0b20dd55d83e0878bd06471f0215d7bea, host_drawing_service=0 and host_drawing_service_required=false, symbol audit 2603 defined/0 undefined/0 forbidden host symbols with 2199 linked runtime symbols by crate, static_binary=true, unprivileged pid=4 entry=0x40000000 stack_pages=512 frame_leak=0, and existing VM records unchanged.",
+      "revision": "c3d2f105106911a48a1accc2fe70c9dd4c03cff4",
+      "sha256": "81be36cf2d531974950cd1672f350cc14130a5920f690604b23b1623b8c4f2c7"
+    },
     "RUNE": {
       "artifact": "evidence/RUNE/report.json",
       "command": "python3 -B build/verify.py verify-rune --out-dir /tmp/final-vspec-out/RUNE",
