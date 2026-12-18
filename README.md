@@ -8,13 +8,14 @@ AuxOS is a standalone operating system built around a Rust capability microkerne
 
 | Path | Workspace / Role |
 | --- | --- |
-| `Cargo.toml`, `Cargo.lock` | Unified root Rust workspace (`build/fixture`, `boot/handoff`, `kernel/memory`, `spec/authority`, `spec/tasks`) with zero external crates (`external_crates_allowed = 0`) and strict workspace lints. |
+| `Cargo.toml`, `Cargo.lock` | Unified root Rust workspace (`build/fixture`, `boot/handoff`, `kernel/ipc`, `kernel/memory`, `spec/authority`, `spec/tasks`) with zero external crates (`external_crates_allowed = 0`) and strict workspace lints. |
 | `rust-toolchain.toml`, `.cargo/config.toml` | Offline toolchain channel selection and deterministic Cargo defaults. |
 | `planning/` | Verbatim design handoff (`AuxOS-Roadmap.md`, `auxos.graph.json`, `ready.py`, tests) and working evidence ledger (`state.json`). |
 | `build/` | Offline pin manifest (`pins.lock.json`), deterministic unsigned fixture crate (`build/fixture/`), single verification CLI (`verify.py`), and verifier tests (`build/tests/`). |
 | `platform/boards/` | Reference x86-64 workstation selection, silicon-diverse alternate, QEMU virtual target, and strict honesty validator (`BOARD`). |
 | `boot/` | Versioned UEFI handoff library (`boot/handoff/`, root workspace member), nested target workspace (`boot/Cargo.toml`: `boot/uefi-loader/` for `x86_64-unknown-uefi`, `boot/kernel/` for `x86_64-unknown-none`), and deterministic QEMU UEFI harnesses (`BOOT`, `VM`). Production kernel includes physical frames, W^X 4-level paging, user processes, LAPIC timer preemption, and fault containment. |
 | `kernel/memory/` | `#![forbid(unsafe_code)]` `no_std` page-table encoding and bounded physical-frame bitmap core with host unit tests (`VM`, root workspace member). |
+| `kernel/ipc/` | `#![forbid(unsafe_code)]` `no_std` fixed-capacity kernel IPC/authority state machine: bounded endpoints, notifications, interrupt routes, cancellation, atomic moves, model differential tests, and live kernel self-test (`IPC`, root workspace member). |
 | `spec/authority/` | Executable capability & authority state-machine model, invariant oracle, bounded BFS/10,000-history explorer, and negative fault fixtures (`SPEC`, root workspace member). |
 | `spec/tasks/` | Versioned `auxos.task.v1` JSON Schemas, canonical JSON, FIPS 180-4 stable IDs, and dual Rust/Python round-trip consumers (`TASK`, root workspace member). |
 | `ui/host/` | Excluded host workspace pinning upstream Rune (`rev 4c14c01b…`) for deterministic Grant Inspector CPU rasterization, semantic trees, and target binding audit (`RUNE`). Supports clean-machine offline builds via `AUXOS_VENDOR_DIR` (ADR-0004 Option B). |
@@ -25,7 +26,7 @@ AuxOS is a standalone operating system built around a Rust capability microkerne
 Requirements: pinned Rust toolchains (`stable` and `nightly`), Apple linker/SDK, Python 3.10+, and QEMU/EDK2 firmware as specified in [build/pins.lock.json](build/pins.lock.json). All verification commands run 100% offline.
 
 ```sh
-# Run the complete Release 0 aggregate suite (BASE, BOARD, BOOT, VM, SPEC, TASK, RUNE)
+# Run the complete Release 0 aggregate suite (BASE, BOARD, BOOT, VM, IPC, SPEC, TASK, RUNE)
 ./build/verify.py verify-r0
 
 # Run individual Release 0 task verifiers (isolated outputs under target/verify-out/<TASK>/)
@@ -33,6 +34,7 @@ Requirements: pinned Rust toolchains (`stable` and `nightly`), Apple linker/SDK,
 ./build/verify.py verify-board
 ./build/verify.py verify-boot
 ./build/verify.py verify-vm
+./build/verify.py verify-ipc
 ./build/verify.py verify-spec
 ./build/verify.py verify-task
 ./build/verify.py verify-rune
@@ -64,3 +66,4 @@ python3 -B planning/ready.py --show BASE
 - [docs/adr/ADR-0003-workspace-layout-and-evidence-ledger.md](docs/adr/ADR-0003-workspace-layout-and-evidence-ledger.md)
 - [docs/adr/ADR-0004-workspace-topology-and-offline-vendoring.md](docs/adr/ADR-0004-workspace-topology-and-offline-vendoring.md)
 - [docs/adr/ADR-0005-vm-frames-paging-and-preemption.md](docs/adr/ADR-0005-vm-frames-paging-and-preemption.md)
+- [docs/adr/ADR-0006-kernel-ipc-endpoints-notifications-interrupts.md](docs/adr/ADR-0006-kernel-ipc-endpoints-notifications-interrupts.md)

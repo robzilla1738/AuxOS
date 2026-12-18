@@ -105,6 +105,7 @@ class BaseVerificationTests(unittest.TestCase):
             "verify-task",
             "verify-rune",
             "verify-vm",
+            "verify-ipc",
             "verify-r0",
         ):
             self.assert_fails_before_cargo(bad_path, "pins.rust_host.commit_hash", subcommand)
@@ -198,7 +199,7 @@ class BaseVerificationTests(unittest.TestCase):
         empty_repo = self.work / "empty-repo"
         empty_repo.mkdir()
         pins, pin_report = verify.check_pins(PINS_FILE, REPO_ROOT)
-        for task_id in ("BOARD", "BOOT", "SPEC", "TASK", "RUNE", "VM"):
+        for task_id in ("BOARD", "BOOT", "SPEC", "TASK", "RUNE", "VM", "IPC"):
             with self.assertRaises(verify.VerificationError) as ctx:
                 verify.TASK_EXECUTORS[task_id](
                     pins,

@@ -19,6 +19,7 @@ pub(crate) fn run(
     paging::install_kernel_space(kernel_pml4, cpu.smep, cpu.smap);
     paging::selftest(layout).map_err(|err| err.as_str())?;
     let baseline = memory::selftest().map_err(|_| "frame_selftest")?;
+    crate::ipc::selftest()?;
     timer::init().map_err(|_| "timer_init")?;
     sched::init(baseline);
     sched::start_supervisor().map_err(|_| "supervisor_create")?;
@@ -30,6 +31,9 @@ pub(crate) fn run(
     );
     serial_println!(
         "AUXOS_VM_FRAMES status=pass zeroed_reuse=pass double_free=rejected unusable_free=rejected leak=0"
+    );
+    serial_println!(
+        "AUXOS_IPC_SELFTEST status=pass queue_full=rejected cancel_ownership=preserved receiver_death=rollback notification_wake=1 interrupt_route=1"
     );
 
     sched::run_until_no_runnable();

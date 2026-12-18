@@ -54,6 +54,7 @@ Every line emitted by the kernel or loader uses space-delimited `TAG key=value .
   - `AUXOS_MEMORY_SUMMARY regions=<n> usable_regions=<n> total_bytes=<u64> usable_bytes=<u64> acpi_bytes=<u64> reserved_bytes=<u64> kernel_bytes=<u64> fb_bytes=<u64> boot_reclaim_bytes=<u64>`
   - `AUXOS_MEMORY_REGION index=<n> base=<hex> len=<hex> kind=<kind>` (one per region)
   - `AUXOS_IDT_SELFTEST status=pass bp_hits=1`
+  - Kernel IPC integration self-test (production kernel): `AUXOS_IPC_SELFTEST status=pass queue_full=rejected cancel_ownership=preserved receiver_death=rollback notification_wake=1 interrupt_route=1`
   - VM sequence (production kernel, deterministic across cold boots):
     - `AUXOS_VM_PAGING status=pass kernel_wx=1 stack_guard_unmapped=1 user_isolation=1 nx=1 smep=1 smap=1`
     - `AUXOS_VM_FRAMES status=pass zeroed_reuse=pass double_free=rejected unusable_free=rejected leak=0`
@@ -114,6 +115,13 @@ python3 -B -O /Users/robert/Desktop/AuxOS/boot/qemu/run_vm_test.py \
 # 7. Unified pin-gated VM verifier (also includes auxos-kernel-memory tests/clippy/fmt)
 /Users/robert/Desktop/AuxOS/build/verify.py verify-vm \
   --out-dir /tmp/auxos-vm-verify
+
+# 8. IPC QEMU selftest and unified pin-gated IPC verifier
+python3 -B -O /Users/robert/Desktop/AuxOS/boot/qemu/run_ipc_test.py \
+  --target-dir /tmp/auxos-ipc-target \
+  --report /tmp/auxos-ipc-target/report.json
+/Users/robert/Desktop/AuxOS/build/verify.py verify-ipc \
+  --out-dir /tmp/auxos-ipc-verify
 ```
 
 ### QEMU Exit Codes (`isa-debug-exit`, `iobase=0xf4`, `iosize=0x04`)
@@ -172,7 +180,8 @@ Every `unsafe` block, `unsafe fn`, `unsafe extern "C"` declaration, and `global_
 | `kernel/src/uaccess.rs` | STAC/CLAC, user copy/write | Caller proves `[addr, addr+len)` has present user leaves with required permissions via the current PML4 before any copy; AC window is bounded and closed immediately. |
 | `kernel/src/user_blob.rs` | `global_asm!` embedded Ring-3 blobs | Position-independent instructions plus RIP-relative messages in `.rodata.user`, copied to RX user pages; only Ring-3 instructions, `int 0x80`, and user stack. |
 | `kernel/src/syscall.rs`, `process.rs`, `vm.rs`, `main.rs` | Exception vector dispatch, handoff/measurement reads, `_start` boot asm | Existing boot-boundary checks unchanged; syscall vector frame pointer is the live kernel-stack interrupt frame; VM orchestration uses single-core interrupts-disabled kernel state. |
-| `kernel/memory/src/lib.rs`, `handoff/src/sha256.rs`, `uefi-loader/src/elf.rs` | None | **Zero `unsafe` blocks.** (`kernel/memory` is `#![forbid(unsafe_code)]`.) |
+| `kernel/src/ipc.rs` | None | **Zero `unsafe` blocks.** Calls the `#![forbid(unsafe_code)]` `auxos-kernel-ipc` state machine during kernel bring-up. |
+| `kernel/memory/src/lib.rs`, `kernel/ipc/src/*.rs`, `handoff/src/sha256.rs`, `uefi-loader/src/elf.rs` | None | **Zero `unsafe` blocks.** (`kernel/memory` and `kernel/ipc` are `#![forbid(unsafe_code)]`; `kernel/ipc` dev-dependency on `auxos-authority-spec` is test-only for differential verification.) |
 
 ## Isolation of Test-Only Fault Scaffolding
 

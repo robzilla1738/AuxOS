@@ -31,6 +31,7 @@ BASE_BUILD_INPUTS = (
     "Cargo.lock",
     "rust-toolchain.toml",
     "boot/handoff",
+    "kernel/ipc",
     "kernel/memory",
     "spec/authority",
     "spec/tasks",
@@ -50,6 +51,7 @@ TASK_INPUTS = {
     "TASK": BASE_BUILD_INPUTS + ("spec/tasks",),
     "RUNE": BASE_BUILD_INPUTS + ("ui/host",),
     "VM": BASE_BUILD_INPUTS + ("boot",),
+    "IPC": BASE_BUILD_INPUTS + ("boot", "kernel/ipc"),
 }
 
 
@@ -602,6 +604,7 @@ def check_graph(repo_root: Path, state_path: Path, out_dir: Path) -> dict:
 ROOT_WORKSPACE_MEMBER_DIRS = (
     "build/fixture",
     "boot/handoff",
+    "kernel/ipc",
     "kernel/memory",
     "spec/authority",
     "spec/tasks",
@@ -1865,6 +1868,185 @@ def execute_verify_vm(
     return report
 
 
+def execute_verify_ipc(
+    pins: dict,
+    pin_report: dict,
+    repo_root: Path,
+    out_dir: Path,
+    invoked_command: list[str],
+) -> dict:
+    ipc_dir = repo_root / "kernel" / "ipc"
+    ipc_manifest = ipc_dir / "Cargo.toml"
+    ipc_contract_test = ipc_dir / "tests" / "ipc_contract.rs"
+    ipc_model_test = ipc_dir / "tests" / "model_agreement.rs"
+    boot_dir = repo_root / "boot"
+    boot_manifest = boot_dir / "Cargo.toml"
+    ipc_harness = boot_dir / "qemu" / "run_ipc_test.py"
+    root_manifest = repo_root / "Cargo.toml"
+    require_task_path(ipc_manifest, "IPC")
+    require_task_path(ipc_contract_test, "IPC")
+    require_task_path(ipc_model_test, "IPC")
+    require_task_path(boot_manifest, "IPC")
+    require_task_path(ipc_harness, "IPC")
+
+    source_state = git_source_state(repo_root, TASK_INPUTS["IPC"])
+    logs_dir = out_dir / "logs"
+    env = task_env(pins)
+    stable = pins["rust_host"]["toolchain"]
+    nightly = pins["rust_kernel_nightly"]["toolchain"]
+
+    with tempfile.TemporaryDirectory(prefix="auxos-ipc-verify-") as tmp:
+        tmp_root = Path(tmp)
+        target_dir = tmp_root / "target"
+        clippy_dir = tmp_root / "clippy"
+        qemu_dir = tmp_root / "qemu"
+        ipc_report_path = out_dir / "ipc-report.json"
+
+        fmt_ipc = run_checked(
+            [
+                "cargo",
+                f"+{stable}",
+                "fmt",
+                "--manifest-path",
+                str(root_manifest),
+                "-p",
+                "auxos-kernel-ipc",
+                "--",
+                "--check",
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "ipc-fmt.log",
+            label="IPC cargo fmt",
+        )
+        fmt_boot = run_checked(
+            [
+                "cargo",
+                f"+{stable}",
+                "fmt",
+                "--manifest-path",
+                str(boot_manifest),
+                "--all",
+                "--",
+                "--check",
+            ],
+            cwd=boot_dir,
+            env=env,
+            log_path=logs_dir / "ipc-fmt-boot.log",
+            label="IPC boot kernel cargo fmt",
+        )
+        clippy_ipc = run_checked(
+            [
+                "cargo",
+                f"+{stable}",
+                "clippy",
+                "--manifest-path",
+                str(root_manifest),
+                "-p",
+                "auxos-kernel-ipc",
+                "--all-targets",
+                "--offline",
+                "--locked",
+                "--target-dir",
+                str(clippy_dir),
+                "--",
+                "-D",
+                "warnings",
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "ipc-clippy.log",
+            label="IPC cargo clippy",
+        )
+        test_ipc = run_checked(
+            [
+                "cargo",
+                f"+{stable}",
+                "test",
+                "--manifest-path",
+                str(root_manifest),
+                "-p",
+                "auxos-kernel-ipc",
+                "--offline",
+                "--locked",
+                "--target-dir",
+                str(target_dir),
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "ipc-test.log",
+            label="IPC cargo test",
+        )
+        clippy_kernel = run_checked(
+            [
+                "cargo",
+                f"+{nightly}",
+                "clippy",
+                "--manifest-path",
+                str(boot_manifest),
+                "-p",
+                "auxos-boot-kernel",
+                "-Z",
+                "build-std=core,compiler_builtins",
+                "-Z",
+                "build-std-features=compiler-builtins-mem",
+                "--target",
+                "x86_64-unknown-none",
+                "--offline",
+                "--locked",
+                "--target-dir",
+                str(clippy_dir),
+                "--",
+                "-D",
+                "warnings",
+            ],
+            cwd=boot_dir,
+            env=env,
+            log_path=logs_dir / "ipc-clippy-kernel.log",
+            label="IPC boot kernel clippy",
+        )
+        qemu_res = run_checked(
+            [
+                sys.executable,
+                "-B",
+                "-O",
+                str(ipc_harness),
+                "--target-dir",
+                str(qemu_dir),
+                "--report",
+                str(ipc_report_path),
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "ipc-qemu.log",
+            label="IPC QEMU harness",
+        )
+
+    if not ipc_report_path.is_file():
+        raise VerificationError(f"IPC QEMU harness did not produce report: {ipc_report_path}")
+    ipc_payload = json.loads(ipc_report_path.read_text(encoding="utf-8"))
+    if ipc_payload.get("status") != "PASS":
+        raise VerificationError(f"IPC QEMU report did not pass: {ipc_payload!r}")
+
+    report = task_report_header("IPC", source_state, invoked_command, pin_report)
+    report["environment"] = ipc_payload.get("environment")
+    report["artifacts"] = {
+        "ipc_report": ipc_report_path.name,
+        "ipc_report_sha256": sha256_file(ipc_report_path),
+        "ipc_selftest_line": ipc_payload.get("ipc_selftest_line"),
+    }
+    report["steps"] = [
+        step_record("ipc_fmt", fmt_ipc),
+        step_record("ipc_fmt_boot", fmt_boot),
+        step_record("ipc_clippy", clippy_ipc),
+        step_record("ipc_test", test_ipc),
+        step_record("ipc_clippy_kernel", clippy_kernel),
+        step_record("ipc_qemu", qemu_res),
+    ]
+    write_json(out_dir / "report.json", report)
+    return report
+
+
 TASK_EXECUTORS = {
     "BASE": execute_verify_base,
     "BOARD": execute_verify_board,
@@ -1873,9 +2055,10 @@ TASK_EXECUTORS = {
     "TASK": execute_verify_task,
     "RUNE": execute_verify_rune,
     "VM": execute_verify_vm,
+    "IPC": execute_verify_ipc,
 }
 
-R0_TASK_ORDER = ("BASE", "BOARD", "BOOT", "VM", "SPEC", "TASK", "RUNE")
+R0_TASK_ORDER = ("BASE", "BOARD", "BOOT", "VM", "IPC", "SPEC", "TASK", "RUNE")
 
 
 def run_verify_task_by_id(
@@ -1935,6 +2118,7 @@ def build_parser() -> argparse.ArgumentParser:
         ("verify-task", "Run the pin-gated TASK verification suite and write isolated report", "TASK"),
         ("verify-rune", "Run the pin-gated RUNE verification suite and write isolated report", "RUNE"),
         ("verify-vm", "Run the pin-gated VM verification suite and write isolated report", "VM"),
+        ("verify-ipc", "Run the pin-gated IPC verification suite and write isolated report", "IPC"),
         ("verify-r0", "Run all Release 0 task verifiers in dependency order", "R0"),
     )
     for name, help_text, default_task_dir in pin_subcommands:
@@ -1971,6 +2155,7 @@ VERIFY_SUBCOMMAND_TO_TASK = {
     "verify-task": "TASK",
     "verify-rune": "RUNE",
     "verify-vm": "VM",
+    "verify-ipc": "IPC",
 }
 
 

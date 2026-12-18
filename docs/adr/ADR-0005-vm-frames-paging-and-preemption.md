@@ -23,11 +23,13 @@ leaking frames or prior user bytes into reallocated frames.
      (`used` + `usable`) with explicit errors for unaligned, out-of-range, duplicate
      usable marks, never-usable frees, double frees, and out-of-memory.
 2. **Physical frames (`boot/kernel/src/memory.rs`)**:
-   - Frames are taken only from `Usable` handoff regions below the 1 MiB legacy
-     reserved hole and within a 4 GiB direct-map window; other region kinds stay
-     unavailable. Every allocated frame and every freed frame is zeroed before reuse,
-     and the allocator self-test proves pattern → free → realloc yields all-zero bytes
-     while rejecting double free and never-usable frees.
+   - Frames are taken only from `Usable` handoff regions after excluding the first
+     1 MiB legacy hole (`0x0..0x10_0000`) and within a 4 GiB direct-map window; other
+     region kinds stay unavailable. Every allocated frame is zeroed, and freed frames
+     are zeroed immediately after the bitmap returns them to the pool (with single-core
+     interrupts disabled, so no allocation interleaves); the allocator self-test proves
+     pattern → free → realloc yields all-zero bytes while rejecting double free and
+     never-usable frees.
 3. **Four-level paging and privileges (`boot/kernel/src/paging.rs`)**:
    - Kernel mappings identity-map `.text` (R|X), `.rodata` (R), `.data`+`.bss`
      (R|W, NX), and `.stack` (R|W, NX), leaving the 4 KiB stack guard page unmapped.
@@ -51,8 +53,9 @@ leaking frames or prior user bytes into reallocated frames.
      TSS RSP0 updated at switches, and an assembly context switch that saves callee
      registers, stores RSP, loads the target CR3, restores the target stack, and returns
      through either the resumed kernel continuation or `auxos_thread_bootstrap`.
-   - The kernel runs with interrupts disabled; Ring-3 code runs with `IF=1`, `CS=0x2b`,
-     `DS/SS=0x33`, and zeroed GPRs on first entry.
+   - The kernel runs with interrupts disabled; Ring-3 code starts via `iretq` with
+     `IF=1`, `CS=0x2b`, `SS=0x33`, and zeroed GPRs. In 64-bit mode `DS/ES` remain flat and
+     are architecturally ignored for address translation.
 5. **User-mode supervisor and syscall contract (`user_blob.rs`, `syscall.rs`, `process.rs`)**:
    - Five syscalls: `SYS_LOG(1)`, `SYS_SPAWN(2)`, `SYS_WAIT(3)`, `SYS_EXIT(4)`,
      `SYS_CLOCK(5)`. Only the supervisor starts with `can_spawn`; workers receive
