@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "fixture": "auxos_registry_test_keys_v1",
+  "classification": "TEST_KEYS_ONLY_NOT_FOR_PRODUCTION",
+  "warning": "TEST KEYS ONLY: deterministic publisher signing keys, consumer ids, and package names for registry SDK, simulator, and conformance fixtures. Never deploy or reuse.",
+  "publishers": [
+    {
+      "publisher": "auxos-labs",
+      "signing_key_hex": "1111111111111111111111111111111111111111111111111111111111111111",
+      "role": "primary"
+    },
+    {
+      "publisher": "partner-skills",
+      "signing_key_hex": "2222222222222222222222222222222222222222222222222222222222222222",
+      "role": "partner"
+    }
+  ],
+  "consumers": [
+    "workstation-alpha",
+    "workstation-beta"
+  ],
+  "package": "notes-component",
+  "skill": "notes-skill",
+  "artifact_fixture": "runtime/components/fixtures/notes_action.wasm",
+  "artifact_sha256": "0c3985fe7552238644fd64567d51ff6922e48a67007fb781b0747534f3c291d6"
+}
