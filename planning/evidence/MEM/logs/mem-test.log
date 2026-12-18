@@ -1,0 +1,31 @@
+$ cargo +stable test --manifest-path /private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-mem-clean/Cargo.toml -p auxos-memory-service --offline --locked --target-dir /var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-mem-verify-3c55_7vd/target -- --nocapture
+exit_code=0
+--- stdout ---
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 2 tests
+test scoped_retrieval_correction_provenance_expiry_index_and_deletion ... ok
+MEM_DRILL status=pass workspaces=2 facts_created=4 corrections=2 deleted=1 expired=1 backup_objects=4 restored_facts=2 filtered_deleted=1 filtered_expired=1 retained_inaccessible_copies=2 deletion_records=1 index_rebuild=1 workspace_isolation=1
+test backup_restore_filters_deletions_and_reports_inaccessible_copies ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+--- stderr ---
+   Compiling auxos-boot-handoff v0.1.0 (/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-mem-clean/boot/handoff)
+   Compiling auxos-identity-service v0.1.0 (/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-mem-clean/services/identity)
+   Compiling auxos-block-service v0.1.0 (/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-mem-clean/services/block)
+   Compiling auxos-storage-service v0.1.0 (/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-mem-clean/services/storage)
+   Compiling auxos-memory-service v0.1.0 (/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-mem-clean/services/memory)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.70s
+     Running unittests src/lib.rs (/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-mem-verify-3c55_7vd/target/debug/deps/auxos_memory_service-ad025f518f1d8f78)
+     Running tests/memory_contract.rs (/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-mem-verify-3c55_7vd/target/debug/deps/memory_contract-7b1fb6fd74f6b1db)
+   Doc-tests auxos_memory_service

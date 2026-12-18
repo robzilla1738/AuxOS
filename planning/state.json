@@ -57,6 +57,14 @@
       "revision": "fb4e481c891f2ac83a01af32556167c6a3d899cb",
       "sha256": "e5896e6902ad167ebdf1861e216c84b1b3cef201ad9a3f8550a84977b3f94bc6"
     },
+    "MEM": {
+      "artifact": "evidence/MEM/report.json",
+      "command": "python3 -B build/verify.py verify-mem --out-dir <clean-clone>/out-mem (recorded command in evidence/MEM/report.json)",
+      "environment": "macOS aarch64-apple-darwin; rustc stable 1.99.1 (58cf8f9c3, LLVM 23.1.1); Python 3.14.6; offline --locked; 0 external crates",
+      "review": "Independent clean-clone verification on 3f24086622daa8dafd1caec4200e4e1ea1eca758 (fresh git clone, clean_inputs=true): protected build/verify.py verify-mem passed fmt, clippy -D warnings, and 2 integration tests (memory_contract) covering two-workspace scoped retrieval, four fact kinds with visible save rules, provenance/author/source, two corrections and correction history limits, monotonic expiry, derived index invalidation/rebuild, deletion records/tombstones with immediate retrieval blocking and cross-workspace denial, backup to STORE (4 facts = 12 chunks), export to a clean second STORE target, restore filtering with separate deleted/expired/retained inaccessible copy counts, stable-ID non-reuse, corrupt/unsupported backup records, deletion-log bounds, and marker MEM_DRILL status=pass workspaces=2 facts_created=4 corrections=2 deleted=1 expired=1 backup_objects=4 restored_facts=2 filtered_deleted=1 filtered_expired=1 retained_inaccessible_copies=2 deletion_records=1 index_rebuild=1 workspace_isolation=1.",
+      "revision": "3f24086622daa8dafd1caec4200e4e1ea1eca758",
+      "sha256": "af84b8ec8a7dee5329ac76e3aea6b68f0aeeb1c9e2cc559c766390436eeede25"
+    },
     "RUNE": {
       "artifact": "evidence/RUNE/report.json",
       "command": "python3 -B build/verify.py verify-rune --out-dir /tmp/final-vspec-out/RUNE",

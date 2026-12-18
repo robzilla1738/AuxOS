@@ -1,0 +1,10 @@
+$ cargo +stable clippy --manifest-path /private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-mem-clean/Cargo.toml -p auxos-memory-service --all-targets --offline --locked --target-dir /var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-mem-verify-3c55_7vd/clippy -- -D warnings
+exit_code=0
+--- stdout ---
+--- stderr ---
+    Checking auxos-boot-handoff v0.1.0 (/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-mem-clean/boot/handoff)
+    Checking auxos-identity-service v0.1.0 (/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-mem-clean/services/identity)
+    Checking auxos-block-service v0.1.0 (/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-mem-clean/services/block)
+    Checking auxos-storage-service v0.1.0 (/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-mem-clean/services/storage)
+    Checking auxos-memory-service v0.1.0 (/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-mem-clean/services/memory)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.57s
