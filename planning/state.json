@@ -41,6 +41,14 @@
       "revision": "57f578ab83a47f6900073746bef366399a9882c3",
       "sha256": "2e1dec6902524b64519c58131708568de9ad86cb78bc93dbcda00cf547476a91"
     },
+    "COMP": {
+      "artifact": "evidence/COMP/report.json",
+      "command": "python3 -B build/verify.py verify-comp --out-dir <clean-clone>/out-comp (recorded command in evidence/COMP/report.json)",
+      "environment": "macOS aarch64-apple-darwin; rustc stable 1.99.1 (58cf8f9c3, LLVM 23.1.1); Python 3.14.6; offline --locked; 0 external crates",
+      "review": "Independent clean-clone verification on 6782667271dc8e0d71bd8d5f1dc05d73da0cd435 (fresh git clone, clean_inputs=true): protected build/verify.py verify-comp passed fmt, clippy -D warnings, and 3 compositor contract tests covering fixed SystemPrompt/Recovery layers above untrusted surfaces (full-screen raised untrusted surface cannot cover or route input at prompt region), hardware-only secure attention and prompt approval/cancel with synthetic denials, stable-ID focus cycling, per-client/total pixel and surface/client quotas plus release on resize/destroy, workspace/system clipboard domain isolation and owner clearing, shell termination preserving unrelated surfaces and activating separate recovery UI with hardware recovery navigation and RestartShell action; asserted marker COMP_DRILL status=pass ...",
+      "revision": "6782667271dc8e0d71bd8d5f1dc05d73da0cd435",
+      "sha256": "419f22f8984ce66737ca27d85f026290b8280e99d04d2b0a3efa0f70858f53f9"
+    },
     "IPC": {
       "artifact": "evidence/IPC/report.json",
       "command": "python3 -B build/verify.py verify-ipc --out-dir <clean-clone>/out-ipc (recorded command in evidence/IPC/report.json)",

@@ -1,0 +1,29 @@
+$ cargo +stable test --manifest-path /private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-comp-clean/Cargo.toml -p auxos-compositor --offline --locked --target-dir /var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-comp-verify-cfdskae7/target -- --nocapture
+exit_code=0
+--- stdout ---
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 3 tests
+COMP_DRILL status=pass untrusted_cover=blocked synthetic_approval=denied secure_attention=hardware_only focus_cycles=2 surface_quotas=enforced clipboard_scoped=1 clipboard_cleared=1 shell_termination_recovery=usable recovery_action=restart_shell recovery_ui=separate
+test clipboard_is_domain_scoped_cleared_on_termination_and_recovery_ui_survives_shell ... ok
+test surface_quotas_and_client_limits_are_enforced_and_released ... ok
+test protected_prompt_cannot_be_covered_and_requires_hardware_input ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+--- stderr ---
+   Compiling auxos-surface-platform v0.1.0 (/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-comp-clean/ui/platform)
+   Compiling auxos-compositor v0.1.0 (/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-comp-clean/ui/compositor)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.47s
+     Running unittests src/lib.rs (/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-comp-verify-cfdskae7/target/debug/deps/auxos_compositor-1c0495f74ca009ea)
+     Running tests/compositor_contract.rs (/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-comp-verify-cfdskae7/target/debug/deps/compositor_contract-8ec549b89d1a0276)
+   Doc-tests auxos_compositor
