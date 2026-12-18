@@ -7,7 +7,7 @@
 #[cfg(test)]
 extern crate alloc;
 
-mod crypto;
+pub mod crypto;
 
 use core::fmt;
 

@@ -36,6 +36,7 @@ BASE_BUILD_INPUTS = (
     "kernel/memory",
     "services/block",
     "services/identity",
+    "services/storage",
     "services/supervisor",
     "spec/authority",
     "spec/tasks",
@@ -60,6 +61,7 @@ TASK_INPUTS = {
     "BLOCK": BASE_BUILD_INPUTS + ("services/block",),
     "SERV": BASE_BUILD_INPUTS + ("services/supervisor", "kernel/caps"),
     "KEYS": BASE_BUILD_INPUTS + ("services/identity",),
+    "STORE": BASE_BUILD_INPUTS + ("services/storage",),
 }
 
 
@@ -617,6 +619,7 @@ ROOT_WORKSPACE_MEMBER_DIRS = (
     "kernel/memory",
     "services/block",
     "services/identity",
+    "services/storage",
     "services/supervisor",
     "spec/authority",
     "spec/tasks",
@@ -2572,6 +2575,113 @@ def execute_verify_keys(
     return report
 
 
+def execute_verify_store(
+    pins: dict,
+    pin_report: dict,
+    repo_root: Path,
+    out_dir: Path,
+    invoked_command: list[str],
+) -> dict:
+    store_dir = repo_root / "services" / "storage"
+    store_manifest = store_dir / "Cargo.toml"
+    store_lib = store_dir / "src" / "lib.rs"
+    store_test = store_dir / "tests" / "storage_recovery.rs"
+    root_manifest = repo_root / "Cargo.toml"
+    require_task_path(store_manifest, "STORE")
+    require_task_path(store_lib, "STORE")
+    require_task_path(store_test, "STORE")
+
+    source_state = git_source_state(repo_root, TASK_INPUTS["STORE"])
+    logs_dir = out_dir / "logs"
+    env = task_env(pins)
+    stable = pins["rust_host"]["toolchain"]
+    drill_marker = "STORE_DRILL status=pass"
+
+    with tempfile.TemporaryDirectory(prefix="auxos-store-verify-") as tmp:
+        tmp_root = Path(tmp)
+        target_dir = tmp_root / "target"
+        clippy_dir = tmp_root / "clippy"
+
+        fmt_store = run_checked(
+            [
+                "cargo",
+                f"+{stable}",
+                "fmt",
+                "--manifest-path",
+                str(root_manifest),
+                "-p",
+                "auxos-storage-service",
+                "--",
+                "--check",
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "store-fmt.log",
+            label="STORE cargo fmt",
+        )
+        clippy_store = run_checked(
+            [
+                "cargo",
+                f"+{stable}",
+                "clippy",
+                "--manifest-path",
+                str(root_manifest),
+                "-p",
+                "auxos-storage-service",
+                "--all-targets",
+                "--offline",
+                "--locked",
+                "--target-dir",
+                str(clippy_dir),
+                "--",
+                "-D",
+                "warnings",
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "store-clippy.log",
+            label="STORE cargo clippy",
+        )
+        test_store = run_checked(
+            [
+                "cargo",
+                f"+{stable}",
+                "test",
+                "--manifest-path",
+                str(root_manifest),
+                "-p",
+                "auxos-storage-service",
+                "--offline",
+                "--locked",
+                "--target-dir",
+                str(target_dir),
+                "--",
+                "--nocapture",
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "store-test.log",
+            label="STORE cargo test",
+        )
+        log_text = (logs_dir / "store-test.log").read_text(encoding="utf-8")
+        if drill_marker not in log_text:
+            raise VerificationError("STORE drill summary marker missing from test log")
+
+    report = task_report_header("STORE", source_state, invoked_command, pin_report)
+    report["artifacts"] = {
+        "drill_marker": drill_marker,
+        "test_log": "logs/store-test.log",
+        "test_log_sha256": sha256_file(logs_dir / "store-test.log"),
+    }
+    report["steps"] = [
+        step_record("store_fmt", fmt_store),
+        step_record("store_clippy", clippy_store),
+        step_record("store_test", test_store),
+    ]
+    write_json(out_dir / "report.json", report)
+    return report
+
+
 TASK_EXECUTORS = {
     "BASE": execute_verify_base,
     "BOARD": execute_verify_board,
@@ -2585,6 +2695,7 @@ TASK_EXECUTORS = {
     "BLOCK": execute_verify_block,
     "SERV": execute_verify_serv,
     "KEYS": execute_verify_keys,
+    "STORE": execute_verify_store,
 }
 
 R0_TASK_ORDER = (
@@ -2597,6 +2708,7 @@ R0_TASK_ORDER = (
     "BLOCK",
     "SERV",
     "KEYS",
+    "STORE",
     "SPEC",
     "TASK",
     "RUNE",
@@ -2665,6 +2777,7 @@ def build_parser() -> argparse.ArgumentParser:
         ("verify-block", "Run the pin-gated BLOCK verification suite and write isolated report", "BLOCK"),
         ("verify-serv", "Run the pin-gated SERV verification suite and write isolated report", "SERV"),
         ("verify-keys", "Run the pin-gated KEYS verification suite and write isolated report", "KEYS"),
+        ("verify-store", "Run the pin-gated STORE verification suite and write isolated report", "STORE"),
         ("verify-r0", "Run all Release 0 task verifiers in dependency order", "R0"),
     )
     for name, help_text, default_task_dir in pin_subcommands:
@@ -2706,6 +2819,7 @@ VERIFY_SUBCOMMAND_TO_TASK = {
     "verify-block": "BLOCK",
     "verify-serv": "SERV",
     "verify-keys": "KEYS",
+    "verify-store": "STORE",
 }
 
 

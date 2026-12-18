@@ -3,14 +3,16 @@
 //! RFC 5869 HKDF-SHA256, RFC 8018 PBKDF2-HMAC-SHA256, RFC 8439 ChaCha20,
 //! and an Encrypt-then-MAC ChaCha20 + HMAC-SHA256 AEAD composition.
 
+use core::fmt;
+
 use auxos_boot_handoff::sha256::Sha256;
 
-pub(crate) const AEAD_KEY_BYTES: usize = 32;
-pub(crate) const NONCE_BYTES: usize = 12;
-pub(crate) const TAG_BYTES: usize = 32;
+pub const AEAD_KEY_BYTES: usize = 32;
+pub const NONCE_BYTES: usize = 12;
+pub const TAG_BYTES: usize = 32;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum CryptoError {
+pub enum CryptoError {
     OutputTooLong,
     InvalidParameters,
 }
@@ -56,7 +58,7 @@ impl HmacSha256 {
     }
 }
 
-pub(crate) fn hmac_sha256(key: &[u8], data: &[u8]) -> [u8; 32] {
+pub fn hmac_sha256(key: &[u8], data: &[u8]) -> [u8; 32] {
     let mut mac = HmacSha256::new(key);
     mac.update(data);
     mac.finalize()
@@ -76,12 +78,12 @@ pub(crate) fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
 }
 
 /// HKDF-Extract (RFC 5869).
-pub(crate) fn hkdf_extract(salt: &[u8], ikm: &[u8]) -> [u8; 32] {
+pub fn hkdf_extract(salt: &[u8], ikm: &[u8]) -> [u8; 32] {
     hmac_sha256(salt, ikm)
 }
 
 /// HKDF-Expand (RFC 5869), up to 255 * 32 bytes.
-pub(crate) fn hkdf_expand(prk: &[u8; 32], info: &[u8], out: &mut [u8]) -> Result<(), CryptoError> {
+pub fn hkdf_expand(prk: &[u8; 32], info: &[u8], out: &mut [u8]) -> Result<(), CryptoError> {
     let blocks = out.len().div_ceil(32);
     if blocks > 255 {
         return Err(CryptoError::OutputTooLong);
@@ -110,7 +112,7 @@ pub(crate) fn hkdf_expand(prk: &[u8; 32], info: &[u8], out: &mut [u8]) -> Result
 }
 
 /// PBKDF2-HMAC-SHA256 (RFC 8018).
-pub(crate) fn pbkdf2_hmac_sha256(
+pub fn pbkdf2_hmac_sha256(
     password: &[u8],
     salt: &[u8],
     iterations: u32,
@@ -167,7 +169,7 @@ fn quarter_round(state: &mut [u32; 16], a: usize, b: usize, c: usize, d: usize) 
 }
 
 /// ChaCha20 64-byte keystream block (RFC 8439 §2.3).
-pub(crate) fn chacha20_block(key: &[u8; 32], counter: u32, nonce: &[u8; 12]) -> [u8; 64] {
+pub fn chacha20_block(key: &[u8; 32], counter: u32, nonce: &[u8; 12]) -> [u8; 64] {
     let mut initial = [0u32; 16];
     initial[0] = 0x61707865;
     initial[1] = 0x3320646e;
@@ -218,12 +220,7 @@ pub(crate) fn chacha20_block(key: &[u8; 32], counter: u32, nonce: &[u8; 12]) -> 
 }
 
 /// XOR `data` with the ChaCha20 keystream starting at `initial_counter`.
-pub(crate) fn chacha20_xor(
-    key: &[u8; 32],
-    nonce: &[u8; 12],
-    initial_counter: u32,
-    data: &mut [u8],
-) {
+pub fn chacha20_xor(key: &[u8; 32], nonce: &[u8; 12], initial_counter: u32, data: &mut [u8]) {
     let mut offset = 0usize;
     let mut counter = initial_counter;
     while offset < data.len() {
@@ -245,7 +242,7 @@ fn derive_mac_key(key: &[u8; 32]) -> [u8; 32] {
 }
 
 /// Encrypt-then-MAC AEAD: ChaCha20 encryption + HMAC-SHA256 over AAD/nonce/ciphertext.
-pub(crate) fn aead_seal(
+pub fn aead_seal(
     key: &[u8; 32],
     nonce: &[u8; 12],
     aad: &[u8],
@@ -269,7 +266,7 @@ pub(crate) fn aead_seal(
 }
 
 /// Verify and decrypt an Encrypt-then-MAC AEAD ciphertext.
-pub(crate) fn aead_open(
+pub fn aead_open(
     key: &[u8; 32],
     nonce: &[u8; 12],
     aad: &[u8],
@@ -296,7 +293,7 @@ pub(crate) fn aead_open(
 }
 
 /// ChaCha20-based CSPRNG seeded from 48 bytes of caller-supplied trusted entropy.
-pub(crate) struct ChaChaRng {
+pub struct ChaChaRng {
     key: [u8; 32],
     nonce: [u8; 12],
     counter: u32,
@@ -304,8 +301,14 @@ pub(crate) struct ChaChaRng {
     offset: usize,
 }
 
+impl fmt::Debug for ChaChaRng {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("ChaChaRng(redacted)")
+    }
+}
+
 impl ChaChaRng {
-    pub(crate) fn from_entropy_seed(seed: &[u8; 48]) -> Self {
+    pub fn from_entropy_seed(seed: &[u8; 48]) -> Self {
         let prk = hkdf_extract(b"AUXOS-IDENTITY-RNG-V1", seed);
         let mut key = [0u8; 32];
         let mut nonce = [0u8; 12];
@@ -320,7 +323,7 @@ impl ChaChaRng {
         }
     }
 
-    pub(crate) fn fill_bytes(&mut self, out: &mut [u8]) {
+    pub fn fill_bytes(&mut self, out: &mut [u8]) {
         let mut written = 0usize;
         while written < out.len() {
             if self.offset >= 64 {
