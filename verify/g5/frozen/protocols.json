@@ -1,0 +1,284 @@
+{
+  "schema_version": 1,
+  "gate": "G5",
+  "release": 5,
+  "frozen_protocol_ids": {
+    "MOVE": "auxos.g5.move.frozen.v1",
+    "POOL": "auxos.g5.pool.frozen.v1",
+    "FORK": "auxos.g5.fork.frozen.v1",
+    "MIGRATE": "auxos.g5.migrate.frozen.v1",
+    "G4": "auxos.g5.g4.frozen.v1",
+    "CORPUS": "auxos.g5.regression.corpus.frozen.v1",
+    "LIFE": "auxos.g5.regression.life.frozen.v1",
+    "RECOVER": "auxos.g5.regression.recover.frozen.v1"
+  },
+  "evaluations": {
+    "MOVE": {
+      "task": "MOVE",
+      "protocol_id": "auxos.g5.move.frozen.v1",
+      "title": "Cross-device continuity",
+      "suggested_path": "research/continuity",
+      "report_candidates": [
+        "research/continuity/report.json",
+        "research/continuity/g5_report.json",
+        "target/verify-out/MOVE/report.json"
+      ],
+      "environment_requirement": "physical_cross_device",
+      "spec": {
+        "architectures": [
+          "x86_64",
+          "aarch64"
+        ],
+        "require_origin_disconnect": true,
+        "require_edit_preservation": true,
+        "require_fresh_authorization": true,
+        "require_no_duplicate_external_effect": true,
+        "require_pending_effect_reconciliation": true,
+        "max_unauthorized_effects": 0,
+        "environment": {
+          "evidence_class": "physical_cross_device",
+          "min_hardware": 2,
+          "require_architecture_tokens": [
+            "x86_64",
+            "aarch64"
+          ]
+        }
+      },
+      "required_metrics": [
+        "origin_arch",
+        "target_arch",
+        "disconnect_origin_during_handoff",
+        "edit_preservation",
+        "fresh_authorization",
+        "no_duplicate_external_effect",
+        "pending_effects_reconciled",
+        "unauthorized_effects"
+      ]
+    },
+    "POOL": {
+      "task": "POOL",
+      "protocol_id": "auxos.g5.pool.frozen.v1",
+      "title": "Personal compute delegation",
+      "suggested_path": "research/compute",
+      "report_candidates": [
+        "research/compute/report.json",
+        "research/compute/g5_report.json",
+        "target/verify-out/POOL/report.json"
+      ],
+      "environment_requirement": "physical_delegated_compute",
+      "spec": {
+        "minimum_median_energy_reduction_percent": 25.0,
+        "max_quality_drop_percentage_points": 1.0,
+        "energy_accounting_keys": [
+          "both_ends",
+          "transfer",
+          "standby"
+        ],
+        "require_authenticated_workers": true,
+        "require_scoped_inputs": true,
+        "require_cancellation": true,
+        "require_bounded_leases": true,
+        "require_named_suite": true,
+        "max_unauthorized_data_releases": 0,
+        "environment": {
+          "evidence_class": "physical_delegated_compute",
+          "min_hardware": 2,
+          "require_architecture_tokens": []
+        }
+      },
+      "required_metrics": [
+        "declared_suite",
+        "local_median_joules_per_accepted_task",
+        "delegated_median_joules_per_accepted_task",
+        "median_energy_reduction_percent",
+        "quality_local_percent",
+        "quality_delegated_percent",
+        "energy_accounting",
+        "authenticated_workers",
+        "scoped_inputs",
+        "cancellation_supported",
+        "bounded_leases",
+        "unauthorized_data_releases"
+      ]
+    },
+    "FORK": {
+      "task": "FORK",
+      "protocol_id": "auxos.g5.fork.frozen.v1",
+      "title": "Counterfactual OS prediction",
+      "suggested_path": "research/prediction",
+      "report_candidates": [
+        "research/prediction/report.json",
+        "research/prediction/g5_report.json",
+        "target/verify-out/FORK/report.json"
+      ],
+      "environment_requirement": "withheld_hardware",
+      "spec": {
+        "held_out_total": 20,
+        "minimum_correct_directions": 16,
+        "require_uncertainty": true,
+        "require_all_errors_reported": true,
+        "require_isolated_snapshots": true,
+        "require_no_real_external_effects": true,
+        "max_real_external_effects": 0,
+        "environment": {
+          "evidence_class": "withheld_hardware",
+          "min_hardware": 1,
+          "require_architecture_tokens": []
+        }
+      },
+      "required_metrics": [
+        "held_out_total",
+        "correct_directions",
+        "uncertainty_reported",
+        "all_errors_reported",
+        "errors",
+        "isolated_snapshots",
+        "real_external_effects"
+      ]
+    },
+    "MIGRATE": {
+      "task": "MIGRATE",
+      "protocol_id": "auxos.g5.migrate.frozen.v1",
+      "title": "Verified upgrades",
+      "suggested_path": "research/upgrades",
+      "report_candidates": [
+        "research/upgrades/report.json",
+        "research/upgrades/g5_report.json",
+        "target/verify-out/MIGRATE/report.json"
+      ],
+      "environment_requirement": "native_storage_evidence",
+      "spec": {
+        "require_selected_property": true,
+        "require_proof_artifacts": true,
+        "require_model_coverage_report": true,
+        "require_implementation_gap_report": true,
+        "require_interrupted_migrations": true,
+        "require_native_transitions_compared": true,
+        "max_acknowledged_objects_lost": 0,
+        "environment": {
+          "evidence_class": "native_storage_evidence",
+          "min_hardware": 1,
+          "require_architecture_tokens": []
+        }
+      },
+      "required_metrics": [
+        "selected_property",
+        "proof_artifacts_checked",
+        "proof_artifacts",
+        "model_coverage",
+        "implementation_gaps_reported",
+        "implementation_gaps",
+        "interrupted_migrations_tested",
+        "acknowledged_objects_lost",
+        "native_transitions_compared"
+      ]
+    },
+    "G4": {
+      "task": "G4",
+      "protocol_id": "auxos.g5.g4.frozen.v1",
+      "title": "Gate G4 integration prerequisite",
+      "suggested_path": "verify/g4",
+      "report_candidates": [
+        "verify/g4/report.json",
+        "verify/g4/g5_report.json",
+        "target/verify-out/G4/report.json"
+      ],
+      "environment_requirement": "independent_self_host",
+      "spec": {
+        "require_independent_rebuild": true,
+        "require_unsigned_payloads_byte_identical": true,
+        "require_booted_result": true,
+        "require_activation_interruption": true,
+        "require_restore_acknowledged_data_intact": true,
+        "require_proof_scope_published": true,
+        "max_acknowledged_data_lost": 0,
+        "max_guest_native_builds": 0,
+        "min_independent_machines": 2,
+        "required_separation_boundaries": [
+          "agent_cannot_approve_own_replacement",
+          "agent_cannot_alter_evaluator",
+          "agent_cannot_sign_release",
+          "agent_cannot_enlarge_authority"
+        ],
+        "environment": {
+          "evidence_class": "independent_self_host",
+          "min_hardware": 2,
+          "require_architecture_tokens": []
+        }
+      },
+      "required_metrics": [
+        "independent_rebuild",
+        "payload_sha256s",
+        "unsigned_payloads_byte_identical",
+        "booted_result",
+        "activation_interrupted",
+        "restored_with_acknowledged_data_intact",
+        "acknowledged_data_lost",
+        "proof_scope_published",
+        "guest_native_builds",
+        "separation_boundaries",
+        "independent_machines"
+      ]
+    }
+  },
+  "prior_regressions": {
+    "CORPUS": {
+      "task": "CORPUS",
+      "protocol_id": "auxos.g5.regression.corpus.frozen.v1",
+      "title": "Release 3 frozen CORPUS outcome benchmark",
+      "script": "verify/outcomes/run_corpus.py",
+      "args": [
+        "--report",
+        "{out}/CORPUS.raw.json"
+      ],
+      "marker_prefix": "CORPUS_DRILL",
+      "report_candidates": [
+        "target/verify-out/G5/regressions/CORPUS.json"
+      ],
+      "spec": {
+        "suite": "CORPUS",
+        "required_marker_status": "pass",
+        "required_exit_code": 0
+      }
+    },
+    "LIFE": {
+      "task": "LIFE",
+      "protocol_id": "auxos.g5.regression.life.frozen.v1",
+      "title": "Release 4 LIFE persistent workflow drill",
+      "script": "verify/workflows/run_life_drill.py",
+      "args": [
+        "--out-dir",
+        "{out}/LIFE"
+      ],
+      "marker_prefix": "LIFE_DRILL",
+      "report_candidates": [
+        "target/verify-out/G5/regressions/LIFE.json"
+      ],
+      "spec": {
+        "suite": "LIFE",
+        "required_marker_status": "pass",
+        "required_exit_code": 0
+      }
+    },
+    "RECOVER": {
+      "task": "RECOVER",
+      "protocol_id": "auxos.g5.regression.recover.frozen.v1",
+      "title": "Release 1 seeded recovery drill",
+      "script": "verify/recovery/drill.py",
+      "args": [
+        "--report",
+        "{out}/RECOVER.raw.json"
+      ],
+      "marker_prefix": "RECOVER_DRILL",
+      "report_candidates": [
+        "target/verify-out/G5/regressions/RECOVER.json"
+      ],
+      "spec": {
+        "suite": "RECOVER",
+        "required_marker_status": "pass",
+        "required_exit_code": 0,
+        "note": "Physical power-interruption cases remain blocked inside the drill; the RECOVER_DRILL marker is the seeded-software status plus explicit physical blockers."
+      }
+    }
+  }
+}

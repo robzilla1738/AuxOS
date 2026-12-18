@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "environment_id": "g5-worktree-offline-2026-12-18",
+  "capture": "isolated worktree; no physical cross-device hardware, no physical energy-measurement pair, no withheld physical hardware, and no independent clean-machine self-host run",
+  "prerequisites": {
+    "physical_cross_device": {
+      "status": "blocked",
+      "reason": "No physical x86_64 and aarch64 device pair with a disconnect-mid-handoff path is attached to this environment.",
+      "required_by": [
+        "MOVE"
+      ]
+    },
+    "physical_delegated_compute": {
+      "status": "blocked",
+      "reason": "No authenticated permitted physical worker machines or both-ends/transfer/standby energy measurement fixture are available.",
+      "required_by": [
+        "POOL"
+      ]
+    },
+    "withheld_hardware": {
+      "status": "blocked",
+      "reason": "No withheld physical hardware is available to measure held-out counterfactual predictions.",
+      "required_by": [
+        "FORK"
+      ]
+    },
+    "independent_self_host": {
+      "status": "blocked",
+      "reason": "No independently rebuilt self-hosted release plus a second clean machine are available; verify/g4 is not present in this worktree.",
+      "required_by": [
+        "G4"
+      ]
+    },
+    "native_storage_evidence": {
+      "status": "available",
+      "reason": "Native storage service and proof-checking tooling exist in the release tree; a MIGRATE component report with proof artifacts and interrupted-migration evidence is still required.",
+      "required_by": [
+        "MIGRATE"
+      ]
+    }
+  }
+}
