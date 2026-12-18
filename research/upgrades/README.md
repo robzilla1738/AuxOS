@@ -191,7 +191,7 @@ MIGRATE_DRILL status=pass_model scope=software_model hardware=not_tested crash_c
 `recheck.py` standalone prints:
 
 ```
-MIGRATE_PROOF status=pass obligations=8 pinned_definitions=6 proof_artifacts=1 model_valid_transitions=22 model_violations=0 z3=5.5.0 z3_checked=1 gaps=2
+MIGRATE_PROOF status=pass_model scope=software_model hardware=not_tested obligations=8 pinned_definitions=6 proof_artifacts=1 model_valid_transitions=22 model_violations=0 z3=5.5.0 z3_checked=1 gaps=2
 ```
 
 Tests are deterministic: `SimDisk` has no randomness or wall-clock dependence, all object

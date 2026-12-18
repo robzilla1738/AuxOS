@@ -27,8 +27,8 @@ revocation, and a trusted capture indicator derived from authoritative state.
   enforces bounded tables (`MAX_DEVICES=8`, `MAX_GRANTS=16`, `MAX_ACTIVE_CAPTURES=4`).
   Recording requires an explicit record-scoped grant; a live-only grant returns
   `RecordingNotGranted`. Zero session/device IDs and non-future expiries are rejected.
-- **Capture and screen sharing**: `CaptureBackend` is the production boundary implemented
-  by native camera/screen drivers. Before invoking the backend the service verifies an
+- **Capture and screen sharing**: `CaptureBackend` is the intended production boundary for future
+  native camera/screen drivers. Before invoking the backend the service verifies an
   active capture exists for the grant and that the requested kind (camera or screen
   sharing) matches the grant scope; denials return an error without invoking the backend
   or touching caller buffers. Only a successful nonzero bounded frame write advances the

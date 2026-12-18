@@ -457,7 +457,10 @@ fn physical_declared_bundle_still_requires_independent_review() -> TestResult {
     let report = verify_bundle(&bundle.path);
     assert!(report.is_valid());
     assert_eq!(report.status, ReportStatus::ValidatedPhysicalBundle);
-    assert_eq!(report.physical_evidence, PhysicalEvidence::Present);
+    assert_eq!(
+        report.physical_evidence,
+        PhysicalEvidence::DeclaredUnverified
+    );
     assert_eq!(
         report.physical_qualification,
         PhysicalQualification::IndependentReviewRequired
@@ -470,6 +473,7 @@ fn physical_declared_bundle_still_requires_independent_review() -> TestResult {
     );
     let text = report.render_text();
     assert!(text.contains("status=validated_physical_bundle"));
+    assert!(text.contains("physical_evidence=declared_unverified"));
     assert!(!text.contains("physical_qualification=blocked"));
     Ok(())
 }
@@ -659,7 +663,7 @@ fn failed_physical_declared_bundle_stays_blocked() -> TestResult {
     let text = report.render_text();
     assert!(text.contains("bundle_kind=physical"));
     assert!(text.contains("physical_qualification=blocked"));
-    assert!(!text.contains("physical_evidence=present"));
+    assert!(!text.contains("physical_evidence=declared_unverified"));
     assert!(!text.contains("status=validated_physical_bundle"));
     Ok(())
 }

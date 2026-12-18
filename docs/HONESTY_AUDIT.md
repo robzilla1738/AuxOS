@@ -211,3 +211,48 @@ MEDIA sentence to future/intended tense.
 4. **Harden standalone marker labels (Low):** NET/UPDATE scope tokens, MIGRATE_PROOF
    scope/hardware tokens, and GPU simulated counter-source naming; consider narrowing
    METAL's pre-review `physical_evidence=present` label (F2).
+
+## Post-Audit Remediation (post-wave-3 working tree)
+
+This audit is preserved as a historical snapshot of revision `0872e80`. Subsequent
+integration addressed each finding without converting any blocked physical task into a
+ledger pass:
+
+- **F1 (G3 evidence ingress):** `verify/g3/run_g3.py` now requires a claimed physical pass
+  row to carry `evidence_kind=physical_measurement`, a canonical non-placeholder
+  `board_id`, a relative contained `artifact_path` to an existing file under the results
+  directory, and a matching `artifact_sha256`. Simulation/emulation/QEMU/synthetic/fixture/
+  mock tokens in evidence, board IDs, or paths are rejected; invalid rows downgrade to
+  `blocked` with `invalid_evidence_provenance:<reason>`. Regression tests cover synthetic/
+  emulated input, tampered/missing artifacts, path traversal, and valid-provenance full
+  status.
+- **F2 (METAL pre-review label):** `PhysicalEvidence::Present` was renamed to
+  `DeclaredUnverified` and now renders `physical_evidence=declared_unverified` (JSON and
+  text) with `physical_qualification=independent_review_required` and the independent-review
+  blocker intact.
+- **F3 (stale absence claims):** `verify/g0`, `verify/g1`, `verify/g5`, `verify/recovery`,
+  and ADR-0027 now describe the existing harnesses/crates accurately; RECOVER reports
+  `services_update=not_integrated` with `update=not_integrated` in its regression marker,
+  G1 documents `kernel/devices`/`drivers/native` as simulated-only crates not integrated
+  into its matrix, G5 notes `verify/g4` exists but no G4 report is present, and G0/README
+  task-verifier counts were updated to 64 (including the NPU/RADIO aliases).
+- **F4 (workspace/docs drift):** root `README.md` covers `drivers/radio`, wave-2/3
+  surfaces, all 64 aggregate verifiers, `verify-visual`, and ADR-0063; `ui/theme` and
+  `ui/desktop` READMEs now state current root-workspace membership and locked verification
+  commands; `services/media` marks `CaptureBackend` as an intended future native-driver
+  boundary.
+- **F5 (marker provenance labels):** `NET_DRILL` adds
+  `qualification=software_fixture physical_network=blocked`; `UPDATE_DRILL` adds
+  `qualification=software_fixture physical_update=blocked`; `MIGRATE_PROOF` marker and JSON
+  report use `status=pass_model scope=software_model hardware=not_tested`; the GPU driver
+  adds `CounterSource::Simulated`, defaults simulated device fixtures to `simulated`, and
+  reserves `measured` for future hardware backends. The `services/update` review change
+  refreshed the MIGRATE pinned definition hash and proof recheck passed with pinned Z3.
+- **Post-audit RADIO implementation:** `drivers/radio` now provides a deterministic
+  simulated Wi-Fi/Bluetooth protocol with `RADIO_DRILL status=pass_simulated ...
+  physical_radios=blocked`; no native controller, firmware, credential hardware, or
+  physical qualification is claimed, and `RADIO` remains outside `planning/state.json` as
+  not passed until real hardware evidence is independently verified.
+
+Ledger status remains 26/64 clean-clone verified tasks; all physical blockers remain
+explicit and unpassed.

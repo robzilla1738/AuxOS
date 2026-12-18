@@ -82,7 +82,7 @@ fn check_bounded_queue_and_accounting() {
         assert_eq!(receipt.memory_cleared_bytes, input.len() as u64);
         assert_eq!(
             receipt.counters,
-            CounterSources::uniform(CounterSource::Measured)
+            CounterSources::uniform(CounterSource::Simulated)
         );
         assert!(gpu.simulated_device_memory().iter().all(|byte| *byte == 0));
         expected_queue_wait += receipt.residency_cycles;
@@ -620,7 +620,7 @@ fn check_reference_and_error_bounds() {
     assert_eq!(report.queue_wait_measured_cycles, 0);
     assert_eq!(
         report.counters,
-        CounterSources::uniform(CounterSource::Measured)
+        CounterSources::uniform(CounterSource::Simulated)
     );
     assert!(report.simulated_ok());
     assert_eq!(report.status(), "pass_simulated");
@@ -638,11 +638,11 @@ fn check_reference_and_error_bounds() {
     assert!(text.contains("device_id=sim-gpu-exclusive-v1"));
     assert!(text.contains("exclusive=1 unsafe_to_share=1"));
     assert!(text.contains("result_match=1"));
-    assert!(text.contains("engine_error_bound_cycles=4 engine_bound_ok=1 engine_source=measured"));
-    assert!(text.contains("transfer_in_bound_ok=1 transfer_source=measured"));
-    assert!(text.contains("transfer_out_bound_ok=1 transfer_source=measured"));
-    assert!(text.contains("residency_bound_ok=1 residency_source=measured"));
-    assert!(text.contains("queue_wait_source=measured"));
+    assert!(text.contains("engine_error_bound_cycles=4 engine_bound_ok=1 engine_source=simulated"));
+    assert!(text.contains("transfer_in_bound_ok=1 transfer_source=simulated"));
+    assert!(text.contains("transfer_out_bound_ok=1 transfer_source=simulated"));
+    assert!(text.contains("residency_bound_ok=1 residency_source=simulated"));
+    assert!(text.contains("queue_wait_source=simulated"));
     assert!(text.contains("status=pass_simulated physical_qualification=blocked"));
     assert!(!text.contains("physical_qualification=qualified"));
 

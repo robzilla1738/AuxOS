@@ -56,6 +56,36 @@ def copy_outcomes_tree(root: Path) -> Path:
     return destination / "frozen"
 
 
+def write_physical_rows(
+    root: Path,
+    rows: list[dict] | None = None,
+    *,
+    filename: str = "physical.json",
+) -> Path:
+    path = root / filename
+    if rows is None:
+        artifact_name = "physical-measurement.log"
+        artifact = root / artifact_name
+        artifact.write_text(
+            "deterministic unit fixture physical measurement record\n", encoding="utf-8"
+        )
+        digest = run_g3.sha256_hex(artifact.read_bytes())
+        rows = [
+            {
+                "id": row["id"],
+                "status": "pass",
+                "evidence": f"measured physical hardware record for {row['id']}",
+                "evidence_kind": "physical_measurement",
+                "board_id": "auxos-physical-testbench-1",
+                "artifact_path": artifact_name,
+                "artifact_sha256": digest,
+            }
+            for row in run_g3.PHYSICAL_ROWS
+        ]
+    path.write_text(json.dumps({"rows": rows}), encoding="utf-8")
+    return path
+
+
 class CorpusCompareTests(unittest.TestCase):
     def test_frozen_comparison_meets_acceptance_thresholds(self) -> None:
         report = get_corpus_report()
@@ -447,63 +477,101 @@ class RunG3HarnessTests(unittest.TestCase):
             self.assertFalse(report["full_g3_claimed"])
             self.assertTrue(report["failures"])
 
-    def test_physical_rows_require_all_evidence_and_surface_failures(self) -> None:
+    def test_physical_rows_require_verified_provenance_and_surface_failures(self) -> None:
         with tempfile.TemporaryDirectory(prefix="auxos-g3-physical-") as tmp:
             root = Path(tmp)
-            path = root / "physical.json"
-            all_pass = {
-                "rows": [
-                    {
-                        "id": row["id"],
-                        "status": "pass",
-                        "evidence": f"synthetic unit fixture evidence for {row['id']}",
-                    }
-                    for row in run_g3.PHYSICAL_ROWS
-                ]
-            }
-            path.write_text(json.dumps(all_pass), encoding="utf-8")
+            path = write_physical_rows(root)
             physical = run_g3.evaluate_physical(path)
             self.assertEqual(physical["status"], "pass")
             self.assertEqual(physical["rows_passed"], len(run_g3.PHYSICAL_ROWS))
             self.assertEqual(physical["rows_blocked"], 0)
+            self.assertTrue(all(row["evidence_verified"] for row in physical["rows"]))
+            self.assertTrue(all(row["evidence_kind"] == "physical_measurement" for row in physical["rows"]))
 
-            all_pass["rows"][-1]["evidence"] = ""
-            path.write_text(json.dumps(all_pass), encoding="utf-8")
+            payload = json.loads(path.read_text(encoding="utf-8"))
+            payload["rows"][-1]["evidence"] = ""
+            path.write_text(json.dumps(payload), encoding="utf-8")
             physical = run_g3.evaluate_physical(path)
             self.assertEqual(physical["status"], "blocked")
             self.assertEqual(physical["rows_blocked"], 1)
             self.assertEqual(physical["rows_passed"], len(run_g3.PHYSICAL_ROWS) - 1)
+            self.assertIn("invalid_evidence_provenance:missing_evidence", physical["rows"][-1]["blocker"])
 
-            all_pass["rows"][-1]["status"] = "fail"
-            path.write_text(json.dumps(all_pass), encoding="utf-8")
+            payload = json.loads(write_physical_rows(root).read_text(encoding="utf-8"))
+            payload["rows"][-1]["status"] = "fail"
+            path.write_text(json.dumps(payload), encoding="utf-8")
             physical = run_g3.evaluate_physical(path)
             self.assertEqual(physical["status"], "fail")
             self.assertEqual(physical["rows_failed"], 1)
 
-    def test_all_physical_rows_with_evidence_allow_full_status(self) -> None:
-        # Synthetic unit fixture only: the default CLI remains incomplete/blocked.
-        with tempfile.TemporaryDirectory(prefix="auxos-g3-physical-full-") as tmp:
-            path = Path(tmp) / "physical.json"
-            path.write_text(
-                json.dumps(
-                    {
-                        "rows": [
-                            {
-                                "id": row["id"],
-                                "status": "pass",
-                                "evidence": f"synthetic unit fixture evidence for {row['id']}",
-                            }
-                            for row in run_g3.PHYSICAL_ROWS
-                        ]
-                    }
+    def test_physical_provenance_rejects_tampered_missing_and_unsafe_artifacts(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="auxos-g3-provenance-") as tmp:
+            root = Path(tmp)
+            base = json.loads(write_physical_rows(root).read_text(encoding="utf-8"))
+            cases = [
+                ("bad_sha", {"artifact_sha256": "0" * 64}, "artifact_sha256_mismatch"),
+                ("missing_artifact", {"artifact_path": "missing.log"}, "artifact_missing"),
+                ("absolute_path", {"artifact_path": "/etc/hosts"}, "invalid_artifact_path"),
+                ("traversal", {"artifact_path": "../outside.log"}, "invalid_artifact_path"),
+                ("missing_board", {"board_id": ""}, "invalid_board_id"),
+                ("synthetic_board", {"board_id": "qemu-emulated-board"}, "simulation_token_in_board_id"),
+                ("bad_kind", {"evidence_kind": "caller_attested"}, "invalid_evidence_kind"),
+                ("synthetic_evidence", {"evidence": "synthetic fixture run log"}, "simulation_token_in_evidence"),
+                ("qemu_evidence", {"evidence": "captured under QEMU emulation"}, "simulation_token_in_evidence"),
+                (
+                    "fixture_path",
+                    {"artifact_path": "fixture.log"},
+                    "simulation_token_in_artifact_path",
                 ),
-                encoding="utf-8",
-            )
+            ]
+            for name, overrides, reason in cases:
+                with self.subTest(case=name):
+                    payload = copy.deepcopy(base)
+                    payload["rows"][0].update(overrides)
+                    case_path = root / f"{name}.json"
+                    case_path.write_text(json.dumps(payload), encoding="utf-8")
+                    physical = run_g3.evaluate_physical(case_path)
+                    self.assertEqual(physical["rows"][0]["status"], "blocked")
+                    self.assertEqual(physical["rows_passed"], len(run_g3.PHYSICAL_ROWS) - 1)
+                    self.assertEqual(physical["status"], "blocked")
+                    self.assertIn(reason, physical["rows"][0]["blocker"])
+                    self.assertEqual(physical["rows"][0]["provenance_rejection"], reason)
+
+    def test_all_physical_rows_with_verified_provenance_allow_full_status(self) -> None:
+        # Deterministic unit fixture only: the default CLI remains incomplete/blocked.
+        with tempfile.TemporaryDirectory(prefix="auxos-g3-physical-full-") as tmp:
+            path = write_physical_rows(Path(tmp))
             report = run_g3.run_g3(physical_results=path)
             self.assertEqual(report["status"], "pass")
             self.assertTrue(report["full_g3_claimed"])
             self.assertEqual(report["physical"]["physical_desktop"], "pass")
             self.assertEqual(report["physical"]["rows_blocked"], 0)
+
+    def test_synthetic_or_emulated_evidence_cannot_claim_full_g3(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="auxos-g3-synthetic-") as tmp:
+            root = Path(tmp)
+            synthetic_rows = [
+                {
+                    "id": row["id"],
+                    "status": "pass",
+                    "evidence": f"synthetic unit fixture evidence for {row['id']}",
+                    "evidence_kind": "physical_measurement",
+                    "board_id": "auxos-physical-testbench-1",
+                    "artifact_path": "physical-measurement.log",
+                    "artifact_sha256": "0" * 64,
+                }
+                for row in run_g3.PHYSICAL_ROWS
+            ]
+            path = write_physical_rows(root, synthetic_rows, filename="synthetic.json")
+            physical = run_g3.evaluate_physical(path)
+            self.assertEqual(physical["status"], "blocked")
+            self.assertEqual(physical["rows_passed"], 0)
+            self.assertEqual(physical["rows_blocked"], len(run_g3.PHYSICAL_ROWS))
+            self.assertTrue(all(not row["evidence_verified"] for row in physical["rows"]))
+            report = run_g3.run_g3(physical_results=path)
+            self.assertEqual(report["status"], "incomplete")
+            self.assertFalse(report["full_g3_claimed"])
+            self.assertEqual(report["physical"]["physical_desktop"], "blocked")
 
     def test_duplicate_physical_rows_and_marker_counts_are_rejected(self) -> None:
         with tempfile.TemporaryDirectory(prefix="auxos-g3-dup-") as tmp:
@@ -547,21 +615,9 @@ class RunG3HarnessTests(unittest.TestCase):
 
     def test_partial_physical_results_stay_incomplete(self) -> None:
         with tempfile.TemporaryDirectory(prefix="auxos-g3-partial-") as tmp:
-            path = Path(tmp) / "partial.json"
-            path.write_text(
-                json.dumps(
-                    {
-                        "rows": [
-                            {
-                                "id": run_g3.PHYSICAL_ROWS[0]["id"],
-                                "status": "pass",
-                                "evidence": "synthetic partial fixture",
-                            }
-                        ]
-                    }
-                ),
-                encoding="utf-8",
-            )
+            root = Path(tmp)
+            all_rows = json.loads(write_physical_rows(root).read_text(encoding="utf-8"))["rows"]
+            path = write_physical_rows(root, [all_rows[0]], filename="partial.json")
             report = run_g3.run_g3(physical_results=path)
             self.assertEqual(report["status"], "incomplete")
             self.assertFalse(report["full_g3_claimed"])
@@ -570,7 +626,6 @@ class RunG3HarnessTests(unittest.TestCase):
                 report["physical"]["rows_blocked"], len(run_g3.PHYSICAL_ROWS) - 1
             )
             self.assertEqual(report["physical"]["physical_desktop"], "blocked")
-
 
 if __name__ == "__main__":
     unittest.main()

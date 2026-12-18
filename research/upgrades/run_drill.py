@@ -110,7 +110,7 @@ def main() -> int:
     ):
         fail("native_scenario_retention_or_completion_failed")
 
-    if proof.get("task") != "MIGRATE" or proof.get("status") != "PASS":
+    if proof.get("task") != "MIGRATE" or proof.get("status") != "pass_model":
         fail("proof_report_not_pass")
     if proof.get("proof_rechecked") is not True:
         fail("proof_not_rechecked")

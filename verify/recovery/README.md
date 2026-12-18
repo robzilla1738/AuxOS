@@ -17,8 +17,9 @@ drills across flush/activation boundaries.
     deletion/expiry-filtered `restore_from_storage`.
 - **1,000 seeded activation/rollback scenarios against a software A/B update model**
   (`model.py`): image staging, boot-metadata commit, boot confirmation, rollback, rollback
-  floor, and follow-up updates. `services/update` is absent from this worktree, so this
-  is explicitly **`update_model=software_only services_update=absent`**.
+  floor, and follow-up updates. `services/update` exists in the workspace but is not
+  integrated into this seeded Rust drill, so this is explicitly
+  **`update_model=software_only services_update=not_integrated`**.
 - Every scenario injects power loss **before, during, or after** flush/activation
   boundaries, with unflushed sectors either dropped, fully applied, or partially torn.
   Every scenario checks:
@@ -66,7 +67,7 @@ The authoritative run prints deterministic single-line markers, including:
 
 ```text
 RECOVER_RUST_DRILL status=pass scenarios=9000 ...
-RECOVER_RUST_REGRESSION status=pass tests=8 block=pass storage=pass memory=pass update=absent
+RECOVER_RUST_REGRESSION status=pass tests=8 block=pass storage=pass memory=pass update=not_integrated
 RECOVER_CORRUPT_MEDIA status=pass cases=19 explicit=19 silent_mounts=0 fallback_complete=5 failures=0
 RECOVER_UPDATE_REJECTION status=pass cases=6 rejected=6 activated=0 failures=0
 RECOVER_PHYSICAL status=blocked physical_power_interruption=blocked cases=8 passed=0 blocked=8 reason=no_physical_hardware
@@ -88,20 +89,22 @@ All 8 physical cases are `BLOCKED` with `cases_passed=0`:
 | `PHYS-PWR-02` | Power loss at storage data/manifest and root commit flushes | No physical NVMe device; only software `SimDisk` |
 | `PHYS-PWR-03` | Power loss during storage merge/rename and recovery follow-up | No physical supervised block driver or device pass-through |
 | `PHYS-PWR-04` | Power loss during multi-object memory backup/export restore | No physical storage hardware; only software model |
-| `PHYS-PWR-05` | Power loss while staging, activating, and first-booting A/B slots | No physical boot firmware/board and `services/update` is absent |
+| `PHYS-PWR-05` | Power loss while staging, activating, and first-booting A/B slots | No physical boot firmware/board; `services/update` exists as software contracts but is not integrated into this physical drill |
 | `PHYS-PWR-06` | Repeated hardware power-cut loop with media torn sector writes | No physical hardware power-cut loop or controller fault injection |
 | `PHYS-COR-01` | Physical media bit rot on both root slots or update slot pair | No physical media fault-injection fixture |
-| `PHYS-ROLL-01` | Hardware rollback/freshness enforcement across power interruption | No TPM/freshness counter or verified-boot hardware; `UPDATE` absent |
+| `PHYS-ROLL-01` | Hardware rollback/freshness enforcement across power interruption | No TPM/freshness counter or verified-boot hardware; UPDATE hardware/firmware integration absent |
 
 These cases require a named physical target board, a supervised native NVMe/block driver,
-verified boot/A/B firmware, real power-cut and media-fault rigs, and the real
-`services/update`; none of those exist in this environment.
+verified boot/A/B firmware, real power-cut and media-fault rigs, and integration with the
+real `services/update` contracts; those hardware dependencies do not exist in this
+environment.
 
 ## Explicit Non-Claims / Limits
 
 - This suite does **not** claim a physical power-interruption pass or a PASS for roadmap
-  `UPDATE`; `services/update`, verified boot, and firmware A/B selection are not present
-  in this worktree. The A/B update checks are a software contract model only.
+  `UPDATE`; `services/update` is not integrated into this seeded drill, and physical
+  verified boot/firmware A/B selection are not present. The A/B update checks are a
+  software contract model only.
 - The Rust 9,000 scenarios use the real block/storage/memory crates over a deterministic
   torn-write `SimDisk`, not real storage hardware or a kernel block driver.
 - `model.py` uses stdlib hashing/HMAC tags to model checksummed state and fail-closed key
@@ -113,8 +116,8 @@ verified boot/A/B firmware, real power-cut and media-fault rigs, and the real
 ## Temporary Scaffolding / Removal Plan
 
 This directory is a Release 1 verification harness and contains no production code.
-When `services/update`, the supervised native block/NVMe driver, verified boot, and a
-physical power-cut/media-fault rig land:
+When this drill integrates `services/update` and the supervised native block/NVMe driver,
+verified boot, and a physical power-cut/media-fault rig land:
 
 1. Replace the software-only A/B model scenarios with seeded scenarios against the real
    `services/update` contract (same flush/activation-boundary accounting and invariants).

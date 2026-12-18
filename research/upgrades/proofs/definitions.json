@@ -177,7 +177,7 @@
     "research/upgrades/src/native.rs": "55d252b5eec3a61eba6d82257b541721f297e1873c751fb14c10ad1d20ce0ece",
     "services/block/src/lib.rs": "3e0bb405e31bceab60ed91f81ca7853a2abdf7bb3b24ea6e166d8d2be39d4e29",
     "services/storage/src/lib.rs": "df2c70271516b13f0e7966d3a9b64ecb2375c5daab6fb46332f89e6f3d14cc41",
-    "services/update/src/lib.rs": "78717783afbef3d70bc6c87e4d1030b0bcf090f7e0e5e0ff0b08b910fd1e38c0"
+    "services/update/src/lib.rs": "25851f932c72b786d7fd58fbb94f552037d7ae9f9085833e16339d128784afab"
   },
   "proof_files": {
     "migration.smt2": {

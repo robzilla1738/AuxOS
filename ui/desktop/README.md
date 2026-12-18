@@ -230,16 +230,15 @@ toggle reduced motion, toggle RTL, cycle contrast, request protected approval.
 
 ## Verification
 
-`ui/theme` and `ui/desktop` are members of the root workspace. This change adds the
-`auxos-theme` path dependency to `ui/desktop/Cargo.toml`; the shared workspace `Cargo.lock` picks
-up that edge when refreshed (the showcase change itself touches only `ui/desktop` files). Run:
+`ui/theme` and `ui/desktop` are members of the root workspace, and the root `Cargo.lock` records
+the `auxos-theme` path dependency from `ui/desktop/Cargo.toml`. Run:
 
 ```sh
 cargo +stable fmt -p auxos-desktop-showcase --check
-cargo +stable clippy -p auxos-desktop-showcase --all-targets --offline -- -D warnings
-cargo +stable test -p auxos-desktop-showcase --offline -- --nocapture
-cargo +stable run -p auxos-desktop-showcase --bin auxos-desktop-render --offline -- --check
-cargo +stable test -p auxos-theme --offline -- --nocapture
+cargo +stable clippy -p auxos-desktop-showcase --all-targets --offline --locked -- -D warnings
+cargo +stable test -p auxos-desktop-showcase --offline --locked -- --nocapture
+cargo +stable run -p auxos-desktop-showcase --bin auxos-desktop-render --offline --locked -- --check
+cargo +stable test -p auxos-theme --offline --locked -- --nocapture
 python3 -B ui/theme/tools/render_preview.py --check
 python3 -c "import xml.etree.ElementTree as ET; [ET.parse(p) for p in ('ui/desktop/fixtures/auxos_desktop.svg','ui/desktop/fixtures/auxos_desktop_light.svg','ui/desktop/fixtures/auxos_desktop_high_contrast.svg')]; print('xml_ok')"
 ```

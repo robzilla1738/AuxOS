@@ -8,8 +8,9 @@ agreement, and report the exact Gate 0 pass/fail/blocked matrix.
 ## Honest Current Status
 
 **Gate 0 is not passed in this environment.** Physical METAL serial evidence is genuinely
-**BLOCKED**: there is no physical board attached, `platform/bringup/` is absent, and no
-physical METAL serial evidence report is present. The harness therefore reports
+**BLOCKED**: there is no physical board attached, `platform/bringup/` provides only
+synthetic fixture verification (`physical_evidence=missing`), and no physical METAL serial
+evidence report is present. The harness therefore reports
 `physical_serial=blocked` and never claims a physical pass.
 
 - A cold-boot subset smaller than 100 is always `incomplete` and is never counted as a
@@ -52,8 +53,8 @@ Scope behavior:
   (`verify-task`, `verify-block`) plus the SURFACE boot demonstration, cold boot subset,
   and CAPS/IPC 10,000-history model tests. The `release0_full_suite` row remains
   `incomplete` because the full `verify-r0` suite was not requested.
-- `--release0-scope full` invokes `build/verify.py verify-r0`, which reruns all 26 Release 0
-  task verifiers in dependency order, and marks `release0_full_suite` from its report.
+- `--release0-scope full` invokes `build/verify.py verify-r0`, which reruns all 64 task
+  verifiers in dependency order, and marks `release0_full_suite` from its report.
   The harness still runs its own cold-boot loop/model checks for exact acceptance counts.
 
 ## Reproduction
@@ -133,7 +134,8 @@ board) reports `physical_serial=blocked`, not a pass.
 ## Blockers
 
 1. **Physical METAL serial evidence — BLOCKED.** No physical AuxOS board is attached in
-   this environment; `platform/bringup/` is absent and no physical METAL serial/firmware/
+   this environment; `platform/bringup/` exists as an evidence verifier with synthetic
+   fixtures only (`physical_evidence=missing`) and no physical METAL serial/firmware/
    board-revision evidence exists. Gate 0 remains open.
 2. **100 cold VM boots.** Default and smoke runs execute only the requested subset
    (`--cold-boots N`) and report `incomplete` unless `N >= 100` boots actually run and pass

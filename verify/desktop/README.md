@@ -48,7 +48,7 @@ software probe can satisfy a physical row.
 
 | Device row | Required | Covered by workflows | Blocker | Current status |
 | --- | --- | --- | --- | --- |
-| `wifi` | yes | browser, conferencing, multi-user switching | No physical Wi-Fi/Bluetooth radio hardware and `drivers/radio` is absent; RADIO physical qualification is blocked. | **blocked** |
+| `wifi` | yes | browser, conferencing, multi-user switching | No physical Wi-Fi/Bluetooth radio hardware; `drivers/radio` is a simulated-only software protocol fixture with `physical_radios=blocked`; RADIO physical qualification is blocked. | **blocked** |
 | `audio` | yes | conferencing, multi-user switching, accessibility | No physical audio devices; MEDIA evidence is simulated with `physical_media=blocked`. | **blocked** |
 | `camera` | yes | conferencing | No physical camera device; MEDIA evidence is simulated with `physical_media=blocked`. | **blocked** |
 | `resume` | yes | conferencing, external display, multi-user switching, offline recovery | No physical AuxOS target; POWER evidence is simulated with `physical_suspend=blocked physical_hardware=absent`. | **blocked** |
@@ -128,7 +128,7 @@ test binaries. The deterministic report marker is printed on stdout; reruns prod
 same `transcript_sha256`:
 
 ```
-DESK_DRILL status=incomplete physical_daily_driver=blocked daily_driver_claim=rejected configuration=auxos-daily-driver-ref-1 software_status=pass software_passes=8 software_failures=0 devices_pass=0 devices_fail=0 devices_blocked=7 workflows_pass=0 workflows_fail=0 workflows_blocked=8 physical_rows_required=7 physical_rows_passed=0 physical_rows_blocked=7 physical_rows_missing=0 physical_rows_invalid_evidence=0 daily_driver_supported=0 software_SHELL=pass software_ACCESS=pass software_VIEWS=pass software_COMPAT=pass software_MEDIA=pass software_POWER=pass software_RECOVER=pass software_STORE=pass device_wifi=blocked device_audio=blocked device_camera=blocked device_resume=blocked device_display_reconnect=blocked device_removable_media=blocked device_restored_files=blocked workflow_browser=blocked workflow_conferencing=blocked workflow_external_display=blocked workflow_removable_media=blocked workflow_multi_user_switching=blocked workflow_accessibility=blocked workflow_backup=blocked workflow_offline_recovery=blocked transcript_sha256=33a8f4ec076f9d6137e2bcc517d94ad10c239ffd0dcff3e300ac1cbcb149a535
+DESK_DRILL status=incomplete physical_daily_driver=blocked daily_driver_claim=rejected configuration=auxos-daily-driver-ref-1 software_status=pass software_passes=8 software_failures=0 devices_pass=0 devices_fail=0 devices_blocked=7 workflows_pass=0 workflows_fail=0 workflows_blocked=8 physical_rows_required=7 physical_rows_passed=0 physical_rows_blocked=7 physical_rows_missing=0 physical_rows_invalid_evidence=0 daily_driver_supported=0 software_SHELL=pass software_ACCESS=pass software_VIEWS=pass software_COMPAT=pass software_MEDIA=pass software_POWER=pass software_RECOVER=pass software_STORE=pass device_wifi=blocked device_audio=blocked device_camera=blocked device_resume=blocked device_display_reconnect=blocked device_removable_media=blocked device_restored_files=blocked workflow_browser=blocked workflow_conferencing=blocked workflow_external_display=blocked workflow_removable_media=blocked workflow_multi_user_switching=blocked workflow_accessibility=blocked workflow_backup=blocked workflow_offline_recovery=blocked transcript_sha256=1505500021f3cbdf6140f1403a12d14adfe3ac7bc47519a6ca1e7a0356360dbb
 ```
 
 Exit codes: `0` = software qualification completed and the report is honest (daily-driver
@@ -145,7 +145,8 @@ plus that all physical devices/workflows stay blocked and `claim_daily_driver_su
 
 - No physical AuxOS workstation/target hardware is present in this environment.
 - No physical Wi-Fi/Bluetooth radio, audio input/output, camera, external display/GPU,
-  removable media, or physical storage device is attached; `drivers/radio` is absent.
+  removable media, or physical storage device is attached; `drivers/radio` covers only the
+  simulated software protocol with `physical_radios=blocked`.
 - Real suspend/resume and power-loss behavior cannot be tested; POWER is `pass_simulated`
   with `physical_suspend=blocked physical_hardware=absent`, and RECOVER explicitly reports
   `physical_power_interruption=blocked physical_critical_cases_passed=0`.

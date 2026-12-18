@@ -127,7 +127,9 @@ impl fmt::Debug for Identity {
 /// How a counter value is obtained. An unavailable counter is an unknown cost, never zero.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CounterSource {
-    /// Read from a device counter (in this crate, a simulated device counter).
+    /// Software simulation fixture counter (deterministic in-crate model, not hardware).
+    Simulated,
+    /// Read from a physical device counter (reserved for future hardware backends).
     Measured,
     /// Derived from a driver estimate; must be labelled as estimated.
     Estimated,
@@ -138,6 +140,7 @@ pub enum CounterSource {
 impl CounterSource {
     pub const fn as_str(self) -> &'static str {
         match self {
+            Self::Simulated => "simulated",
             Self::Measured => "measured",
             Self::Estimated => "estimated",
             Self::Unavailable => "unavailable",
@@ -217,7 +220,7 @@ impl DeviceProfile {
             preemption_supported: true,
             reset_supported: true,
             memory_clear_supported: true,
-            counters: CounterSources::uniform(CounterSource::Measured),
+            counters: CounterSources::uniform(CounterSource::Simulated),
         }
     }
 
@@ -230,7 +233,7 @@ impl DeviceProfile {
             preemption_supported: true,
             reset_supported: true,
             memory_clear_supported: true,
-            counters: CounterSources::uniform(CounterSource::Measured),
+            counters: CounterSources::uniform(CounterSource::Simulated),
         }
     }
 

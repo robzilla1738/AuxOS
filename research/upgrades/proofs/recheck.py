@@ -602,7 +602,8 @@ def main() -> int:
     report = {
         "task": "MIGRATE",
         "schema_version": 1,
-        "status": "PASS",
+        "status": "pass_model",
+        "hardware": "not_tested",
         "scope": manifest["scope"],
         "scope_label": "software_model",
         "pinned_definition_hashes": checked["source_hashes"],
@@ -624,7 +625,7 @@ def main() -> int:
     if not args.quiet:
         z3_label = manifest["z3"]["version"] if z3_report["checked"] else "unavailable"
         print(
-            f"MIGRATE_PROOF status=pass obligations={checked['total_obligations']} "
+            f"MIGRATE_PROOF status=pass_model scope=software_model hardware=not_tested obligations={checked['total_obligations']} "
             f"pinned_definitions={len(checked['source_hashes'])} "
             f"proof_artifacts={len(checked['proof_hashes'])} "
             f"model_valid_transitions={model_report['valid_transitions_checked']} "

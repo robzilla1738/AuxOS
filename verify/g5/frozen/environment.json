@@ -26,7 +26,7 @@
     },
     "independent_self_host": {
       "status": "blocked",
-      "reason": "No independently rebuilt self-hosted release plus a second clean machine are available; verify/g4 is not present in this worktree.",
+      "reason": "No independently rebuilt self-hosted release plus a second clean machine are available; verify/g4 harness exists in this worktree but no G4 report is present.",
       "required_by": [
         "G4"
       ]

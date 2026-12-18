@@ -142,7 +142,7 @@ and explicit hardware/implementation limits.
   - `python3 -B research/upgrades/run_drill.py --out-dir target/verify-out/MIGRATE`
   - `python3 -B research/upgrades/proofs/recheck.py --report target/verify-out/MIGRATE/proof-recheck.json`
 - `recheck.py` standalone marker:
-  `MIGRATE_PROOF status=pass obligations=8 pinned_definitions=6 proof_artifacts=1 model_valid_transitions=22 model_violations=0 z3=5.5.0 z3_checked=1 gaps=2`.
+  `MIGRATE_PROOF status=pass_model scope=software_model hardware=not_tested obligations=8 pinned_definitions=6 proof_artifacts=1 model_valid_transitions=22 model_violations=0 z3=5.5.0 z3_checked=1 gaps=2`.
 - Tests cover deterministic report/trace stability, acknowledged retention, gap
   evidence, and independent pin/model checking.
 - Intended integrated entry point (wave-2 verification wiring): `./build/verify.py verify-migrate`.

@@ -1,12 +1,14 @@
 # AuxOS Implementation Status
 
-> **Status snapshot:** working tree at commit `0872e80` (2026-12-18), from static
-> inspection of the checked-in crates, harnesses, ADRs, READMEs, `planning/auxos.graph.json`,
-> `planning/state.json`, and `build/verify.py`, plus targeted deterministic checks
-> (`build/verify.py check-graph`, theme preview `--check`, SVG XML parsing, and ledger
-> evidence hash verification). This document is status documentation only: it does **not**
-> modify planning files and is **not** evidence for a ledger pass. See
-> [VERIFICATION_MATRIX.md](VERIFICATION_MATRIX.md) for the full 64-task matrix.
+> **Status snapshot:** post-wave-3 working tree (2026-12-18), after integration of the
+> `RADIO` software protocol, 64-task verifier subcommands, independent review fixes, and
+> the Ink & Lumen desktop theme. Derived from static inspection of the checked-in crates,
+> harnesses, ADRs, READMEs, `planning/auxos.graph.json`, `planning/state.json`, and
+> `build/verify.py`, plus targeted deterministic checks (`build/verify.py check-graph`,
+> theme/desktop preview `--check`, SVG XML parsing, and ledger evidence hash verification).
+> This document is status documentation only: it does **not** modify planning files and is
+> **not** evidence for a ledger pass. See [VERIFICATION_MATRIX.md](VERIFICATION_MATRIX.md)
+> for the full 64-task matrix.
 
 ## 1. Status at a Glance
 
@@ -14,8 +16,8 @@
 | --- | --- |
 | Total roadmap tasks in `planning/auxos.graph.json` | **64** across Releases 0–5 |
 | Tasks with clean-clone verified ledger entries (`planning/state.json` `passed`) | **26 / 64 (40.6%)** |
-| Tasks with implemented software components and/or software verification harnesses, but **not** ledger-passed | **37** |
-| Tasks with no implementation in this tree | **1** (`RADIO`) |
+| Tasks with implemented software components and/or software verification harnesses, but **not** ledger-passed | **38** |
+| Tasks with no implementation in this tree | **0** (all 64 tasks have software components, fixtures, or harnesses; physical qualification blockers remain) |
 | Tasks currently `ready` in the dependency graph | **1** (`METAL`; all others await prerequisites or gate evidence) |
 | Tracks with explicit physical/emulation blockers | `METAL`, `DMA`, `IO`, `GPU`, `NPROBE`, `NPU`, `RENDER`, `PLACE`, `RADIO`, `POWER`, `MEDIA`, `DESK`, `FLEET`, `MOVE`, `POOL`, `FORK`, `MIGRATE`, and gates `G0`–`G5` (plus `RECOVER` physical cases and `BOARD` candidate qualification) |
 
@@ -45,19 +47,23 @@ therefore **implemented-but-not-ledger-passed**, not graph-ready passes.
    `BASE`, `BLOCK`, `BOARD`, `BOOT`, `BUDGET`, `CAPS`, `COMP`, `CORPUS`, `DIRECT`, `HOST`,
    `IPC`, `KEYS`, `LOCAL`, `MEM`, `PORT`, `PROOF`, `RUNE`, `SERV`, `SHELL`, `SMP`, `SPEC`,
    `STORE`, `SURFACE`, `TASK`, `VM`, `WASM`.
-2. **Implemented software component / verification harness, not ledger-passed (37 tasks).**
+2. **Implemented software component / verification harness, not ledger-passed (38 tasks).**
    These have code and/or deterministic harnesses with explicit simulated/model/fixture
    labels where applicable, but lack an independent clean-revision ledger entry and/or are
    graph-blocked behind `METAL`/gates or physical prerequisites. Software markers such as
    `DMA_DRILL status=pass_simulated`, `IO_DRILL status=pass_simulated`,
-   `GPU_DRILL status=pass_simulated`, `MOVE_DRILL status=pass_simulated`,
-   `POOL_DRILL status=pass_simulated`, `FORK_DRILL status=pass_simulated`, or
-   `MIGRATE_DRILL status=pass_model` are **not** physical acceptance and **not** ledger
-   passes. Gate markers `G0_DRILL`–`G5_DRILL` report `incomplete`, `blocked`, `partial`,
-   or `g2_passed=0` where prerequisites are missing.
-3. **No implementation (1 task).** `RADIO` has no `drivers/radio` crate, test, or harness in
-   this tree; its physical Wi-Fi/Bluetooth requirements are unstarted and blocked. `DESK`
-   explicitly records the missing `drivers/radio` as its Wi-Fi blocker.
+   `GPU_DRILL status=pass_simulated`, `RADIO_DRILL status=pass_simulated`,
+   `MOVE_DRILL status=pass_simulated`, `POOL_DRILL status=pass_simulated`,
+   `FORK_DRILL status=pass_simulated`, or `MIGRATE_DRILL status=pass_model` are **not**
+   physical acceptance and **not** ledger passes. Gate markers `G0_DRILL`–`G5_DRILL` report
+   `incomplete`, `blocked`, `partial`, or `g2_passed=0` where prerequisites are missing.
+3. **No unimplemented task remains (0 tasks).** `RADIO` now has a deterministic simulated
+   Wi-Fi/Bluetooth software protocol in `drivers/radio` (`RADIO_DRILL status=pass_simulated
+   qualification=simulated_fixture ... physical_radios=blocked`), covering consent tickets,
+   principal-scoped sealed fixture credentials, bounded rejoin/session resume,
+   unpair/forget, radio-off cleanup, and account separation. It is not a native radio driver
+   and has no hardware evidence; `DESK` continues to block its Wi-Fi row on physical
+   qualification.
 
 ### 1.2 What ledger passes do and do not claim
 
@@ -65,9 +71,10 @@ therefore **implemented-but-not-ledger-passed**, not graph-ready passes.
   and evidence at the recorded revision (each entry's revision and hash are pinned in
   `planning/state.json`). Several entries predate the latest integrations (for example
   `BASE`, `BOOT`, `SPEC`, `TASK`, `RUNE` were recorded at `6cd168a`; `BLOCK` at `3bab934`;
-  and later wave tasks at their own revisions). The current HEAD `0872e80` includes newer
-  commits (wave-2 service/driver/UI/runtime crates, visual theme, desktop showcase,
-  research workspaces, and gates) not yet represented by new ledger entries.
+  and later wave tasks at their own revisions). The current post-wave-3 working tree
+  includes newer commits (wave-2/wave-3 service/driver/UI/runtime crates, RADIO software
+  protocol, 64 task verifier subcommands, visual theme/desktop showcase, research
+  workspaces, and gates) not yet represented by new ledger entries.
 - Ledger passes for platform-facing tasks do **not** establish physical hardware
   qualification:
   - `BOARD` selects and validates candidate workstation matrices; all physical workstation
@@ -149,7 +156,7 @@ Devices, platform qualification, and research/gates
   BOARD (candidate workstation matrices) -> METAL (bring-up evidence verifier, blocked)
     -> DMA (simulated PCI/IOMMU model) -> IO (simulated native driver supervisor)
     -> GPU (simulated queue/reset/accounting) -> NPROBE/NPU (simulated probe/matrix)
-    -> POWER (simulated suspend/wake) | RADIO (absent)
+    -> POWER (simulated suspend/wake) | RADIO (simulated Wi-Fi/Bluetooth protocol)
     -> FLEET (portable x86_64/AArch64 qualification contract) | DESK (daily-driver matrix)
   COMPILER (host trust chain + successor seed, self-host blocked)
   CORPUS (frozen benchmark) | LIFE (workflow fault injection)
@@ -186,7 +193,10 @@ Devices, platform qualification, and research/gates
   reset quarantine; `IO` (`drivers/native`) simulates NVMe, USB, wired NIC, display, and
   power-off supervision; `GPU` and `NPROBE`/`NPU` provide bounded simulated protocols and
   capability matrices; `POWER` provides a simulated transactional suspend/wake state
-  machine; `RADIO` is absent. `FLEET` defines portable x86_64/AArch64 qualification
+  machine; `RADIO` provides a simulated Wi-Fi/Bluetooth protocol fixture with per-user
+  discovery consent, sealed fixture credentials, bounded rejoin/session resume,
+  unpair/forget, radio-off cleanup, and account separation while physical radios remain
+  blocked. `FLEET` defines portable x86_64/AArch64 qualification
   schemas and reports `second_physical=blocked aarch64_serial=blocked`; `DESK` runs eight
   software probes and marks all seven physical device rows and eight workflows blocked,
   rejecting any daily-driver claim.
@@ -203,11 +213,11 @@ Devices, platform qualification, and research/gates
   desktop SVG showcase (Section 3). The visual layer is documentation/headless test
   evidence, not a display server or physical qualification.
 - **Verification and gates.** `build/verify.py` is the single pinned entry point, running
-  a pre-compile pin gate before invoking Cargo/Python. It exposes 47 task verifiers plus
-  `verify-r0` (all 47 software task verifiers), `check-pins`, `repro-build`, `test`, and
-  `check-graph`. Standalone harnesses cover the remaining 17 task IDs (`METAL`, `DMA`,
-  `IO`, `RADIO`, `DESK`, `FLEET`, `G0`–`G5`, `COMPILER`, `MOVE`, `POOL`, `FORK`,
-  `MIGRATE`). `G0`–`G5` enforce honest status matrices; none is passed here and their
+  a pre-compile pin gate before invoking Cargo/Python. It exposes a task verifier
+  subcommand for every one of the 64 task IDs (`TASK_EXECUTORS`/`VERIFY_SUBCOMMAND_TO_TASK`),
+  plus `verify-r0` (runs all 64 task verifiers in dependency order), `verify-visual`
+  (deterministic theme + desktop preview checks), `check-pins`, `repro-build`, `test`, and
+  `check-graph`. `G0`–`G5` enforce honest status matrices; none is passed here and their
   markers explicitly record blockers/missing reports. `CORPUS` is the frozen 100-task
   benchmark (ledger-passed); `LIFE` is a software workflow fault-seeding drill.
 - **Research prototypes (Release 5).** `MOVE` (`research/continuity`) implements typed
@@ -229,7 +239,7 @@ Devices, platform qualification, and research/gates
 ### 2.3 Workspace topology and integration notes
 
 - Root `Cargo.toml` is the zero-external-crate workspace for host-buildable crates:
-  fixture, boot handoff, drivers (`gpu`, `native`, `npu`), kernel (`caps`, `devices`,
+  fixture, boot handoff, drivers (`gpu`, `native`, `npu`, `radio`), kernel (`caps`, `devices`,
   `ipc`, `memory`, `smp`), `platform/power`, runtime (`components`, `guests`, `models`),
   `sdk/registry`, all 17 `services/*` crates, `spec/*`, `toolchain/host`, and UI crates
   (`accessibility`, `compositor`, `desktop`, `generated`, `graphics`, `platform`, `shell`,
@@ -240,13 +250,12 @@ Devices, platform qualification, and research/gates
   `platform/qualification` is Python, `research/{compute,continuity,upgrades}` own nested
   Rust workspaces, `research/prediction` is Python, and `ui/host` is a standalone pinned
   Rune host workspace.
-- **Historical README caveat:** several task READMEs written during isolated task
-  development still say a sibling path is absent (for example `verify/recovery/README.md`
-  and `verify/g1/README.md` discussing `services/update` or `drivers/native`, and
-  `verify/g5/README.md` calling `verify/g4` absent). The integrated tree now contains
-  those directories; `planning/auxos.graph.json`, `build/verify.py`, and the actual files
-  are authoritative for this status snapshot. Some gate READMEs also describe the then-current
-  gate harness state; current markers/statuses are as recorded in the matrix.
+- **Documentation consistency:** task READMEs and ADRs document local contracts and
+  explicit simulation/physical blockers. Historical stale absence wording in G0/G1/G5,
+  RECOVER, and the METAL pre-review evidence label has been corrected, and
+  `planning/auxos.graph.json`, `build/verify.py`, and the checked-in files remain
+  authoritative for this status snapshot. [HONESTY_AUDIT.md](HONESTY_AUDIT.md) preserves the
+  independent claims audit snapshot at revision `0872e80` plus the remediation items.
 
 ## 3. "Beautiful OS" Visual Design
 
@@ -297,9 +306,9 @@ generated offline from the same token source.
   cargo +stable test -p auxos-theme --offline --locked -- --nocapture
   cargo +stable clippy -p auxos-theme --all-targets --offline --locked -- -D warnings
   ```
-- **Current limitation:** `ui/theme` is a standalone design-token/style-resolution crate;
-  per its README, it is not yet wired into `ui/compositor`, `ui/shell`, or
-  `ui/accessibility` (migration steps are documented in its removal/migration plan).
+- **Current limitation:** `ui/theme` is a root workspace crate wired into `ui/desktop`; it is
+  not yet wired into `ui/compositor`, `ui/shell`, or `ui/accessibility` (migration steps are
+  documented in its removal/migration plan).
 
 ![AuxOS Ink & Lumen style guide preview](../ui/theme/fixtures/style_guide.svg)
 
@@ -308,8 +317,9 @@ generated offline from the same token source.
 - Composes the real semantic crates (`auxos-shell`, `auxos-compositor`,
   `auxos-generated-ui`, `auxos-accessibility`, `auxos-graphics`,
   `auxos-surface-platform`) into one 1440×900 scene (exact 2.25× projection of the
-  canonical 640×400 logical surface) with its own aligned Ink & Lumen token palette
-  (`src/theme.rs`).
+  canonical 640×400 logical surface), resolving colors, typography, spacing, radii,
+  elevation shadows, and motion from the shared `auxos-theme` Ink & Lumen tokens through
+  `src/theme.rs` (`dark`, `light`, and `high-contrast` appearances).
 - **Scene:** top bar with workspace switcher (`Studio · 1/2`), command palette trigger,
   mesh/battery/clock/notification pills; **Files & Editor**, **Terminal**, **Notes &
   Assistant** (live compiled generated Rune view), **System Monitor**, **Control
@@ -326,9 +336,11 @@ generated offline from the same token source.
   synchronized `AccessibilitySession` with live announcements, modal focus trap,
   protected-confirmation subtree, logical/physical rect mapping under RTL/scale, WCAG
   contrast palettes, and protected-layout validation through `auxos-graphics`.
-- **Deterministic preview:** `ui/desktop/fixtures/auxos_desktop.svg` (1440×900, 46,526
-  bytes), rendered by `render_svg` / `showcase_svg` and checked by the
-  `auxos-desktop-render` binary. Contract suite prints:
+- **Deterministic previews:** `ui/desktop/fixtures/auxos_desktop.svg` (1440×900 dark,
+  45,122 bytes) plus light (`auxos_desktop_light.svg`) and high-contrast
+  (`auxos_desktop_high_contrast.svg`) variants, generated by `render_svg` / `showcase_svg`
+  and verified by the `auxos-desktop-render` binary (`--check` covers all three). Contract
+  suite prints:
   `DESKTOP_SHOWCASE_DRILL status=pass scene=1 focus_order=1 protected_prompt=1 accessibility=1 rtl_scale_motion=1 keyboard=1 deterministic_render=1`.
 - **View / regenerate / verify:**
   ```sh
@@ -339,6 +351,7 @@ generated offline from the same token source.
   cargo +stable run -p auxos-desktop-showcase --bin auxos-desktop-render --offline --locked -- --write
   cargo +stable run -p auxos-desktop-showcase --bin auxos-desktop-render --offline --locked -- --check
   cargo +stable run -p auxos-desktop-showcase --bin auxos-desktop-render --offline --locked -- --stdout
+  cargo +stable run -p auxos-desktop-showcase --bin auxos-desktop-render --offline --locked -- --appearance light --check
 
   # Contract tests:
   cargo +stable test -p auxos-desktop-showcase --offline --locked -- --nocapture
@@ -353,26 +366,25 @@ generated offline from the same token source.
 ## 4. Known Limitations and Documentation Assumptions
 
 - **Ledger vs current HEAD:** the ledger's 26 entries were verified at their recorded
-  revisions; HEAD `0872e80` contains subsequent integrations (including wave-2 crates and
+  revisions; the post-wave-3 working tree contains subsequent integrations (wave-2/wave-3
+  crates, RADIO software protocol, 64 task verifier subcommands, review fixes, and the
   theme/desktop showcase). No new independent clean-clone ledger entries were added for
   this status snapshot. Existing entries were not re-run or re-signed here; only evidence
   file presence/hash consistency and graph readiness were checked.
-- **Simulation honesty:** `GPU`, `NPROBE`/`NPU`, `DMA`, `IO`, `POWER`, `MEDIA`, `RENDER`,
-  `PLACE`, `MOVE`, `POOL`, `FORK`, `MIGRATE`, `RECOVER` (physical cases), `CORPUS`/`LIFE`
-  workflow simulations, and gate harnesses carry explicit simulated/blocked labels.
+- **Simulation honesty:** `GPU`, `NPROBE`/`NPU`, `DMA`, `IO`, `RADIO`, `POWER`, `MEDIA`,
+  `RENDER`, `PLACE`, `MOVE`, `POOL`, `FORK`, `MIGRATE`, `RECOVER` (physical cases),
+  `CORPUS`/`LIFE` workflow simulations, and gate harnesses carry explicit simulated/blocked
+  labels.
   Passing software/unit markers never establishes physical qualification, real energy,
   real inference, real boot firmware, or production signing.
 - **Test-only material:** HMAC test keys and deterministic fixture keys appear in
   `services/identity`, `services/update`, `services/evolution`, `sdk/registry`,
   `runtime/models`, and recovery/activation models. They are labeled test-only and must
   not enter production builds or be treated as production custody.
-- **No build/verify changes:** `build/verify.py` currently has 47 task subcommands. Tasks
-  without a subcommand use direct README/harness commands; a concurrent verification wave
-  may add more subcommands later. Check `./build/verify.py --help` before assuming a name.
-- **Stale isolated README narrative:** some task-scope READMEs describe sibling paths as
-  absent; where they conflict with the current tree, this status follows the checked-in
-  files, `planning/auxos.graph.json`, and `build/verify.py`. Exact commands/markers per
-  task are in [VERIFICATION_MATRIX.md](VERIFICATION_MATRIX.md).
+- **Verification subcommands:** `build/verify.py` exposes subcommands for all 64 task IDs
+  plus `verify-r0` (runs all 64 task verifiers), `verify-visual` (theme/desktop previews),
+  `check-pins`, `repro-build`, `test`, and `check-graph`. Exact commands/markers per task
+  are in [VERIFICATION_MATRIX.md](VERIFICATION_MATRIX.md).
 - **Preview and docs are not verification evidence:** this file and the visual previews
   are documentation artifacts. Ledger updates remain reserved for independent
   clean-revision verification under the repository's evidence rules.
@@ -428,9 +440,9 @@ the physical device chain. Recommended order:
    - Measure real interaction latency, energy (both ends/transfers/standby for `POOL`),
      and render acceleration/recovery for `PLACE`/`RENDER`.
 4. **Radio and power/media daily-driver hardware (`RADIO`, `POWER`, `MEDIA`, `ACCESS`, `DESK`).**
-   - Implement `drivers/radio` (currently absent) for Wi-Fi/Bluetooth pairing, protected
-     per-user credentials, link-loss rejoin/resume, unpairing, radio-off, and account
-     separation on real hardware.
+   - Implement native Wi-Fi/Bluetooth controllers behind the simulated `drivers/radio`
+     protocol for pairing, protected per-user credentials, link-loss rejoin/resume,
+     unpairing, radio-off, and account separation on real hardware.
    - Exercise 100 physical suspend/wake cycles under mixed load with real EC/ACPI
      battery/thermal sensors, locked-session unlock gating, no revived grants, restored
      device mappings/mounts/input, and preserved edits.

@@ -1816,7 +1816,7 @@ pub fn verify_bundle(bundle_dir: &Path) -> MetalReport {
                 ),
                 BundleKind::Physical => (
                     ReportStatus::ValidatedPhysicalBundle,
-                    PhysicalEvidence::Present,
+                    PhysicalEvidence::DeclaredUnverified,
                     PhysicalQualification::IndependentReviewRequired,
                     vec![INDEPENDENT_REVIEW_BLOCKER.to_owned()],
                 ),

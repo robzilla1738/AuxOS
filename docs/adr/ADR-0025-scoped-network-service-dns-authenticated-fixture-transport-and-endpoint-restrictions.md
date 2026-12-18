@@ -87,7 +87,7 @@ explicitly labeled software fixture.
   `cargo +stable clippy -p auxos-network-service --all-targets --offline --locked -- -D warnings`,
   and `cargo +stable test -p auxos-network-service --offline --locked -- --nocapture`
   exercise the contract suite printing marker:
-  `NET_DRILL status=pass authorized_exchange=pass undeclared_destination_denial=pass bad_certificate_denial=pass time_uncertainty_denial=pass monotonic_regression_denial=pass missing_grant_denial=pass`.
+  `NET_DRILL status=pass qualification=software_fixture physical_network=blocked authorized_exchange=pass undeclared_destination_denial=pass bad_certificate_denial=pass time_uncertainty_denial=pass monotonic_regression_denial=pass missing_grant_denial=pass`.
 - `./build/verify.py verify-net --out-dir target/verify-out/NET` runs the pin-gated NET
   verification suite (integration wiring in the root verifier).
 - Hardware/live-network qualification remains explicitly unverified and blocked; no

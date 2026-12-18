@@ -151,14 +151,13 @@ This crate models only the protocol/state-machine layer:
 
 ## Verification
 
-Temporarily add `"drivers/radio"` to the root `Cargo.toml` `[workspace] members`, refresh
-`Cargo.lock` offline, run the checks, then revert the root manifest/lock so only
-`drivers/radio/` is committed:
+`drivers/radio` is a member of the root workspace. From the repository root:
 
 ```sh
 cargo +stable fmt -p auxos-radio-service -- --check
 cargo +stable clippy -p auxos-radio-service --all-targets --offline --locked -- -D warnings
 cargo +stable test -p auxos-radio-service --offline --locked -- --nocapture
+./build/verify.py verify-radio --out-dir target/verify-out/RADIO
 ```
 
 Contract tests print:

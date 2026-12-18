@@ -78,6 +78,7 @@ dependencies = [
  "auxos-graphics",
  "auxos-shell",
  "auxos-surface-platform",
+ "auxos-theme",
 ]
 
 [[package]]
@@ -216,6 +217,10 @@ version = "0.1.0"
 
 [[package]]
 name = "auxos-power-service"
+version = "0.1.0"
+
+[[package]]
+name = "auxos-radio-service"
 version = "0.1.0"
 
 [[package]]

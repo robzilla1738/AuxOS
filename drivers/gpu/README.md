@@ -78,11 +78,12 @@ not be recorded as a physical GPU pass.
 - **FIFO queue wait**: `residency_cycles = engine_cycles + transfer_bytes` (1 cycle per
   transferred byte each direction); a job's `queue_wait_cycles` equals the sum of residency
   of jobs queued ahead of it. `device_clock_cycles` advances only by completed residency.
-- **Counter labels**: every counter carries a `CounterSource` of `Measured`, `Estimated`, or
-  `Unavailable`. If any required source is `Unavailable`, admission fails with
-  `CounterUnavailable`; an absent counter is never recorded as zero. Receipts and reports
-  preserve the label; the simulated fixture reports `measured` for its simulated device
-  counters (and the whole report is still labelled `simulated_fixture`).
+- **Counter labels**: every counter carries a `CounterSource` of `Simulated`, `Measured`,
+  `Estimated`, or `Unavailable`. The simulated device fixture defaults to `Simulated`
+  (never `measured`); `Measured` is reserved for future hardware backends. If any required
+  source is `Unavailable`, admission fails with `CounterUnavailable`; an absent counter is
+  never recorded as zero. Receipts and reports preserve the label; the whole report remains
+  labelled `simulated_fixture` with `physical_qualification=blocked`.
 - **Reset/quarantine safety**: reset cancels queued work and clears ownership; only
   `ConfirmedClean` returns the device to `Ready`. Unconfirmed completion or failed memory
   clearing transitions to terminal `Quarantined`, rejecting submissions, binding, further
@@ -112,7 +113,7 @@ buffer smaller than output yields `BufferTooSmall`):
 GPU_REFERENCE_REPORT version=1 qualification=simulated_fixture physical_qualification=blocked reason=no_qualified_physical_gpu
 device_id=<id> exclusive=<0|1> unsafe_to_share=<0|1> generation=<n> job_id=<n>
 result_match=<0|1> output_digest=0x<16 hex digits> output_len=<n> memory_cleared_bytes=<n>
-engine_measured_cycles=<n> engine_reference_cycles=<n> engine_abs_error_cycles=<n> engine_error_bound_cycles=4 engine_bound_ok=<0|1> engine_source=<measured|estimated|unavailable>
+engine_measured_cycles=<n> engine_reference_cycles=<n> engine_abs_error_cycles=<n> engine_error_bound_cycles=4 engine_bound_ok=<0|1> engine_source=<simulated|measured|estimated|unavailable>
 transfer_in_measured_bytes=<n> transfer_in_reference_bytes=<n> transfer_in_abs_error_bytes=<n> transfer_in_error_bound_bytes=0 transfer_in_bound_ok=<0|1> transfer_source=<source>
 transfer_out_measured_bytes=<n> transfer_out_reference_bytes=<n> transfer_out_abs_error_bytes=<n> transfer_out_error_bound_bytes=0 transfer_out_bound_ok=<0|1> transfer_source=<source>
 residency_measured_cycles=<n> residency_reference_cycles=<n> residency_abs_error_cycles=<n> residency_error_bound_cycles=4 residency_bound_ok=<0|1> residency_source=<source>

@@ -1182,7 +1182,8 @@ fn update_drill() {
     scenario_corrupt_payload_and_offline_recovery();
     let (crash_plans, crash_cases, activation_boundaries) = scenario_interruptions();
     println!(
-        "UPDATE_DRILL status=pass crash_plans={crash_plans} crash_cases={crash_cases} \
+        "UPDATE_DRILL status=pass qualification=software_fixture physical_update=blocked \
+         crash_plans={crash_plans} crash_cases={crash_cases} \
          activation_boundaries={activation_boundaries} stale_metadata=1 corrupt_payload=1 \
          offline_recovery=1 key_rotation=1 compatible_rollback=1 rejected_rollback=1 \
          rejected_version_never_active=1 fixture={CLASSIFICATION}"

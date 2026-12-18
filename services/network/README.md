@@ -118,9 +118,9 @@ cargo +stable test -p auxos-network-service --offline -- --nocapture
 The drill test prints:
 
 ```
-NET_DRILL status=pass authorized_exchange=pass undeclared_destination_denial=pass \
-bad_certificate_denial=pass time_uncertainty_denial=pass monotonic_regression_denial=pass \
-missing_grant_denial=pass
+NET_DRILL status=pass qualification=software_fixture physical_network=blocked \
+authorized_exchange=pass undeclared_destination_denial=pass bad_certificate_denial=pass \
+time_uncertainty_denial=pass monotonic_regression_denial=pass missing_grant_denial=pass
 ```
 
 ## Removal / Migration Plan

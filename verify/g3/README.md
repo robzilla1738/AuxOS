@@ -112,11 +112,17 @@ All 14 required physical/desktop rows are reported individually in `physical.row
 14. `scorecard.recovery_r1_physical_power_cut`
 
 A future `--physical-results` JSON file may supply rows with `id`, `status` (`pass`/`fail`),
-`evidence` (nonempty string), and optional `blocker`. A row becomes `pass` only with explicit
-evidence; any missing row or missing evidence keeps the row blocked and the gate `incomplete`.
-Any failed row makes the gate `fail`. Only when every required row is available and passes
-does the report set `status=pass` / `full_g3_claimed=true`; this harness does not provide such
-evidence and must not be treated as a physical/desktop qualification.
+`evidence` (nonempty description), optional `blocker`, and machine-checkable provenance for a
+claimed `pass`: `evidence_kind` must be `physical_measurement`, `board_id` must be a canonical
+named board identifier, `artifact_path` must be a relative contained path to an existing
+artifact file under the results file directory, and `artifact_sha256` must equal that file's
+SHA-256. Evidence text, board IDs, and artifact paths containing simulation/emulation/QEMU/
+synthetic/fixture/mock tokens are rejected. Missing or invalid provenance downgrades the row to
+`blocked` with `invalid_evidence_provenance:<reason>` and never sets `pass`; any failed row
+makes the gate `fail`; missing rows or any invalid/blocked row keep the gate `incomplete`. Only
+when every required row passes with validated provenance does the report set `status=pass` /
+`full_g3_claimed=true`; this harness does not provide such evidence and must not be treated as a
+physical/desktop qualification.
 
 ## Scope, Assumptions, and Limits
 
@@ -143,9 +149,9 @@ evidence and must not be treated as a physical/desktop qualification.
   pending-effect reconciliation before ownership transfer) and the Release 1 DIRECT offline
   manual path in an in-memory/persisted deterministic model; it is not a substitute for live
   service IPC/UI qualification.
-- **No shared-file or production changes**: only files under `verify/g3/` are added; root
-  workspace, `build/verify.py`, and `planning/` are untouched. This harness does not write
-  `planning/state.json`; independent clean-revision verification must record any ledger pass.
+- **No production changes**: G3 logic lives under `verify/g3/` and `build/verify.py` exposes
+  the `verify-g3` wrapper; this harness does not modify `planning/state.json` or production
+  crates. Independent clean-revision verification must record any ledger pass.
 
 ## Temporary Scaffolding / Removal Plan
 
@@ -167,7 +173,7 @@ power-cut rigs, and live model/desktop workflows land:
    imported-approval, pending-effect transfer gate, no-blind-resend, and manual-without-
    inference assertions.
 3. Run the physical/desktop/interaction/compute/recovery rows on named qualified hardware,
-   publish evidence via `--physical-results` or the release report, and only then allow
-   `status=pass` / `full_g3_claimed=true`. Keep the deterministic blocked-row reporting until
-   independent physical evidence exists, and remove this README's blocker warning only after
-   that independent verification.
+   publish evidence via `--physical-results` with bound artifact hashes/board provenance (or
+   the release report), and only then allow `status=pass` / `full_g3_claimed=true`. Keep the
+   deterministic blocked-row reporting until independent physical evidence exists, and remove
+   this README's blocker warning only after that independent verification.

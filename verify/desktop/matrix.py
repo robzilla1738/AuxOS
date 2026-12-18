@@ -33,8 +33,9 @@ PHYSICAL_DEVICES: tuple[dict[str, Any], ...] = (
         "id": "wifi",
         "name": "Real Wi-Fi radio: link loss, rejoin, and resume",
         "blocker": (
-            "no physical Wi-Fi/Bluetooth radio hardware and drivers/radio is "
-            "absent; RADIO physical qualification is blocked"
+            "no physical Wi-Fi/Bluetooth radio hardware; drivers/radio is a "
+            "simulated-only software protocol fixture with physical_radios=blocked; "
+            "RADIO physical qualification is blocked"
         ),
     },
     {

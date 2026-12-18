@@ -312,7 +312,7 @@ class CorruptAndPhysicalTests(unittest.TestCase):
                     },
                     "physical": report,
                     "update_model": "software_only",
-                    "services_update": "absent",
+                    "services_update": "not_integrated",
                     "totals": {
                         "scenarios": 0,
                         "lost_acknowledged_writes": 0,

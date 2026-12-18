@@ -20,14 +20,17 @@ pass deterministically, while physical and VM desktop acceptance remain blocked 
 missing:
 
 - **Physical target: blocked/missing.** No physical AuxOS reference workstation
-  (Lenovo ThinkStation P3 Tiny Gen 2) or physical serial evidence is attached;
-  `verify/g0` and physical `METAL` evidence are absent.
-- **Native display driver: blocked/missing.** `drivers/native` is absent and no
-  physical display/EDID/scanout hardware exists; only the software shell/compositor
-  models and an emulated QEMU `SURFACE` fixture exist.
-- **Native NIC driver: blocked/missing.** `drivers/native` is absent, `kernel/devices`
-  is absent, and no physical wired NIC, DMA/IOMMU mapping, or interrupt routing is
-  available; `NET` is an offline software fixture only.
+  (Lenovo ThinkStation P3 Tiny Gen 2) or physical serial evidence is attached; the
+  `verify/g0` harness exists but has no physical `METAL` evidence or accepted G0 report.
+- **Native display driver: blocked/missing.** `drivers/native` exists only as a
+  simulated supervision protocol fixture with `physical_devices=blocked`; no physical
+  display/EDID/scanout hardware or native display driver integration exists. Only the
+  software shell/compositor models and an emulated QEMU `SURFACE` fixture exist.
+- **Native NIC driver: blocked/missing.** `drivers/native` and `kernel/devices` exist
+  as simulated protocol fixtures only (`physical_devices=blocked`,
+  `physical_isolation=blocked`), not integrated G1 hardware drivers; no physical wired
+  NIC, DMA/IOMMU mapping, or interrupt routing is available. `NET` is an offline
+  software fixture only.
 - **Other physical drivers and hardware: blocked/missing.** No native NVMe, xHCI/HID
   input, power-off, or IOMMU driver; no physical power-cut/media-fault rig; no
   verified-boot A/B firmware, hardware TPM/freshness counter, or production
@@ -36,10 +39,11 @@ missing:
   is `emulated_only`; per-task `BOOT`/`SMP`/`SURFACE` QEMU fixtures exist, but no
   end-to-end QEMU harness binds `SHELL` + `STORE` + `DIRECT` + `UPDATE` to emulated
   display/input/NVMe/NIC devices. G1 does not claim a VM desktop workflow pass.
-- **Release 1 implementation gaps: missing.** `SMP`, `SERV`, `KEYS`, `STORE`, `NET`,
-  `UPDATE`, `COMP`, `SHELL`, `DIRECT`, and `RECOVER` have passing software fixtures;
-  `DMA` (`kernel/devices`) and `IO` (`drivers/native`) have no implementation in this
-  worktree and are recorded as `missing` in the Release 1 matrix.
+- **Release 1 matrix gaps: missing fixture results.** `SMP`, `SERV`, `KEYS`, `STORE`,
+  `NET`, `UPDATE`, `COMP`, `SHELL`, `DIRECT`, and `RECOVER` have passing software
+  fixtures; `DMA` (`kernel/devices`) and `IO` (`drivers/native`) exist only as
+  simulated-only protocol crates not integrated into G1 and are recorded as `missing`
+  software fixture results in the Release 1 matrix.
 - **Test fixtures are not production material.** `KEYS` and `UPDATE` fixture checks
   classify their test keys as `*_ONLY_NOT_FOR_PRODUCTION`.
 
@@ -72,8 +76,9 @@ No fixture source, root workspace file, or planning ledger is modified.
 
 `COMP` (`auxos-compositor`), `SERV` (`auxos-supervisor-service`), and `SMP`
 (`auxos-kernel-smp` host model agreement) also run and populate the complete
-Release 1 matrix. `DMA` and `IO` are recorded as `missing` because `kernel/devices`
-and `drivers/native` are absent. The report's `release1_matrix` always contains all
+Release 1 matrix. `DMA` and `IO` are recorded as `missing` because G1 has no integrated
+fixture result for the simulated-only `kernel/devices`/`drivers/native` crates; their
+physical qualification remains blocked. The report's `release1_matrix` always contains all
 13 graph tasks (`SMP`, `DMA`, `IO`, `SERV`, `KEYS`, `STORE`, `NET`, `UPDATE`, `COMP`,
 `SHELL`, `DIRECT`, `RECOVER`, `G1`) and is checked against `planning/auxos.graph.json`
 by the unit tests.
@@ -159,10 +164,11 @@ on-demand Rust workflow/recovery packages live in system temp directories.
    workflow statuses stay `blocked`. Passing host fixtures cannot change this.
 2. **No QEMU end-to-end desktop workflow.** `vm_matrix` and each workflow's
    `vm_path` stay `missing`; only per-task QEMU fixtures exist outside this harness.
-3. **No Release 1 driver implementation for `DMA`/`IO`.** `kernel/devices` and
-   `drivers/native` are absent; no DMA isolation or native driver claim is made.
-4. **No G0 gate evidence.** `verify/g0` is absent and physical serial evidence is
-   missing; `prerequisites.G0` is `missing`.
+3. **No integrated Release 1 hardware driver fixture for `DMA`/`IO`.** `kernel/devices`
+   and `drivers/native` exist as simulated-only protocol crates but are not integrated
+   into G1; no DMA isolation or native driver claim is made.
+4. **No G0 gate evidence.** `verify/g0` harness exists but no accepted G0 report or
+   physical serial evidence is present; `prerequisites.G0` is `missing`.
 5. **Software models are not hardware/security qualification.** `SimDisk` and
    in-memory corruption model the crash/fallback contracts of the real crates, not
    physical power loss, torn NVMe caches, TPM freshness, or production signing keys.

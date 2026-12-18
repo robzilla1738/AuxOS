@@ -157,7 +157,7 @@ The CLI and library emit a deterministic report in key=value text or JSON:
 Fixture bundles pass deterministic checks as `status=pass_fixture`,
 `physical_evidence=missing`, `physical_qualification=blocked`. A self-declared
 `bundle_kind=physical` bundle that passes is reported as `status=validated_physical_bundle`,
-`physical_evidence=present`, `physical_qualification=independent_review_required` with
+`physical_evidence=declared_unverified`, `physical_qualification=independent_review_required` with
 blocker `independent_physical_review_required`; the verifier still never marks METAL
 complete or authenticates physical provenance by itself.
 
@@ -265,7 +265,7 @@ behavior.
    designated evidence location; do not mutate sealed files.
 6. **Run the verifier**: `cargo run --manifest-path platform/bringup/Cargo.toml --
    verify <bundle-dir> --format json`. A structurally valid physical bundle reports
-   `status=validated_physical_bundle`, `physical_evidence=present`, and
+   `status=validated_physical_bundle`, `physical_evidence=declared_unverified`, and
    `physical_qualification=independent_review_required`; this is still not METAL
    completion.
 7. **Independent review**: on a clean revision, an independent reviewer inspects raw

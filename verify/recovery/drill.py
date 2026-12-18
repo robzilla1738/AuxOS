@@ -7,8 +7,9 @@ Runs 10,000 deterministic seeded interruption scenarios by default:
   ``services/storage``, and ``services/memory`` crates through
   ``rust_drill.rs`` compiled into a temporary offline Cargo package.
 * 1,000 A/B activation/rollback interruption scenarios against the software
-  update model in ``model.py`` because ``services/update`` is absent from this
-  worktree.
+  update model in ``model.py``; the real ``services/update`` crate exists in the
+  workspace but is not integrated into this seeded Rust drill, so the marker is
+  explicitly ``update_model=software_only services_update=not_integrated``.
 
 It also runs the existing Rust regression tests for block/storage/memory, an
 explicit corrupt-media/rejection suite, and reports physical power-interruption
@@ -92,7 +93,7 @@ PHYSICAL_CASES: tuple[dict[str, str], ...] = (
     {
         "id": "PHYS-PWR-05",
         "title": "Power loss while staging, activating, and first-booting A/B slots",
-        "blocker": "no physical boot firmware/board and services/update is absent",
+        "blocker": "no physical boot firmware/board; services/update exists as software contracts but is not integrated into this physical drill",
     },
     {
         "id": "PHYS-PWR-06",
@@ -107,7 +108,7 @@ PHYSICAL_CASES: tuple[dict[str, str], ...] = (
     {
         "id": "PHYS-ROLL-01",
         "title": "Hardware rollback/freshness enforcement across power interruption",
-        "blocker": "no TPM/freshness counter or verified-boot hardware; UPDATE absent",
+        "blocker": "no TPM/freshness counter or verified-boot hardware; UPDATE hardware/firmware integration absent",
     },
 )
 
@@ -835,7 +836,7 @@ def physical_report() -> dict[str, Any]:
         "causes": [
             "no physical AuxOS target hardware in this environment",
             "no supervised native NVMe/block driver, only virtual SimDisk and models",
-            "services/update, verified boot, and A/B bootloader activation are absent",
+            "services/update is not integrated into this drill, and physical verified boot/A/B bootloader activation are absent",
             "no TPM/freshness counter or rollback hardware",
             "no relay-switched power-cut or media fault-injection rig",
         ],
@@ -918,7 +919,7 @@ def run_drill(
         "rust_harness": {
             "source": "verify/recovery/rust_drill.rs",
             "services": ["services/block", "services/storage", "services/memory"],
-            "services_update": "absent",
+            "services_update": "not_integrated",
         },
         "rust_drill": None,
         "rust_regression": None,
@@ -927,7 +928,7 @@ def run_drill(
         "update_rejection": run_update_rejection_suite(),
         "physical": physical_report(),
         "update_model": "software_only",
-        "services_update": "absent",
+        "services_update": "not_integrated",
     }
     if not skip_rust:
         report["rust_drill"] = run_rust_drill(total, seed)
@@ -984,7 +985,7 @@ def format_markers(report: dict[str, Any]) -> list[str]:
             f"status={regression['status']} tests={regression['tests_passed']} "
             f"block={'pass' if markers['block'] else 'fail'} "
             f"storage={'pass' if markers['storage'] else 'fail'} "
-            f"memory={'pass' if markers['memory'] else 'fail'} update=absent"
+            f"memory={'pass' if markers['memory'] else 'fail'} update=not_integrated"
         )
     else:
         lines.append("RECOVER_RUST_REGRESSION status=skipped")

@@ -11,9 +11,10 @@ This module models three things without external dependencies:
   restore, mirroring the crash boundaries of ``services/storage``.
 * A software-only A/B update activation model (dual image slots, double-buffered
   boot metadata, stage/metadata/confirm flush boundaries, rollback floor and
-  emergency fallback). ``services/update`` does not exist in this worktree, so
-  this model verifies the recovery contract but is not a substitute for the
-  real updater or physical boot firmware.
+  emergency fallback). The real ``services/update`` crate exists in the
+  workspace but is not integrated into this seeded drill, so this model verifies
+  the recovery contract but is not a substitute for the real updater or physical
+  boot firmware.
 """
 
 from __future__ import annotations
@@ -876,7 +877,7 @@ class StorageServiceModel:
 
 
 # ---------------------------------------------------------------------------
-# Software-only A/B update activation model (services/update is absent)
+# Software-only A/B update activation model (services/update is not integrated)
 # ---------------------------------------------------------------------------
 
 UPDATE_SECTORS = 20

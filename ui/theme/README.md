@@ -137,9 +137,9 @@ let _ = shadow;
 
 ### Workspace integration
 
-`ui/theme` is a member of the root `Cargo.toml` `[workspace] members`; consumers such as
-`ui/desktop/Cargo.toml` add `auxos-theme = { path = "../theme" }` and refresh `Cargo.lock` when
-integrating shared workspace files. The crate has no external dependencies and no build script.
+`ui/theme` is a member of the root `Cargo.toml` `[workspace] members`, and `ui/desktop/Cargo.toml`
+depends on it through `auxos-theme = { path = "../theme" }` with the root `Cargo.lock` updated.
+The crate has no external dependencies and no build script.
 
 ## Preview generator
 
@@ -351,7 +351,7 @@ State overrides:
 
 ## Verification
 
-Once `ui/theme` is listed in root workspace members:
+From the repository root (root workspace member):
 
 ```sh
 cargo +stable fmt -p auxos-theme -- --check
@@ -410,9 +410,9 @@ Test coverage (`tests/theme_contract.rs`, `tests/token_manifest.rs`):
 
 ## Migration and removal plan
 
-1. **Integrate workspace membership.** Add `ui/theme` to root `Cargo.toml` members and refresh
-   `Cargo.lock` in the integration change; run the verification commands above plus the existing
-   UI crate tests to confirm no lockfile/name conflicts (`auxos-theme` has no dependencies).
+1. **Complete broader consumer migration.** `ui/theme` is already a root workspace member and is
+   wired into `ui/desktop`; migrate the remaining consumers below one at a time and run the
+   verification commands above plus dependent UI crate tests after each change.
 2. **Migrate the shell/compositor.** Replace hard-coded surface/border/text/radius/shadow values
    in `ui/compositor` and `ui/shell` with `Theme::resolve` / `Palette` / `Metric` lookups, one
    component role at a time. Keep existing behavior tests; add screenshot/geometry checks that

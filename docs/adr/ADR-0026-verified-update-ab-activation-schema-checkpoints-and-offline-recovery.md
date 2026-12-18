@@ -100,7 +100,7 @@ against deterministic software fixtures with blockers stated explicitly.
   `cargo +stable clippy -p auxos-update-service --all-targets --offline --locked -- -D warnings`,
   and `cargo +stable test -p auxos-update-service --offline --locked -- --nocapture`
   exercise the deterministic drill printing
-  `UPDATE_DRILL status=pass crash_plans=16 crash_cases=16 activation_boundaries=4 stale_metadata=1 corrupt_payload=1 offline_recovery=1 key_rotation=1 compatible_rollback=1 rejected_rollback=1 rejected_version_never_active=1 fixture=TEST_SIGNING_KEYS_ONLY_NOT_FOR_PRODUCTION`.
+  `UPDATE_DRILL status=pass qualification=software_fixture physical_update=blocked crash_plans=16 crash_cases=16 activation_boundaries=4 stale_metadata=1 corrupt_payload=1 offline_recovery=1 key_rotation=1 compatible_rollback=1 rejected_rollback=1 rejected_version_never_active=1 fixture=TEST_SIGNING_KEYS_ONLY_NOT_FOR_PRODUCTION`.
 - `./build/verify.py verify-update --out-dir target/verify-out/UPDATE` runs the pin-gated
   UPDATE verification suite (integration wiring in the root verifier).
 - Hardware/firmware/power-cut and asymmetric-signing qualification remains blocked and

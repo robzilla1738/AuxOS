@@ -137,7 +137,7 @@ UPDATE_FIXTURE_CHECK status=pass classification=TEST_SIGNING_KEYS_ONLY_NOT_FOR_P
 The deterministic drill prints:
 
 ```
-UPDATE_DRILL status=pass crash_plans=16 crash_cases=16 activation_boundaries=4 stale_metadata=1 corrupt_payload=1 offline_recovery=1 key_rotation=1 compatible_rollback=1 rejected_rollback=1 rejected_version_never_active=1 fixture=TEST_SIGNING_KEYS_ONLY_NOT_FOR_PRODUCTION
+UPDATE_DRILL status=pass qualification=software_fixture physical_update=blocked crash_plans=16 crash_cases=16 activation_boundaries=4 stale_metadata=1 corrupt_payload=1 offline_recovery=1 key_rotation=1 compatible_rollback=1 rejected_rollback=1 rejected_version_never_active=1 fixture=TEST_SIGNING_KEYS_ONLY_NOT_FOR_PRODUCTION
 ```
 
 Coverage: full stage+activate crash matrix over all 8 flush boundaries (16 plans: before/after

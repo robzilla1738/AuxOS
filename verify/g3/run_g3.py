@@ -17,6 +17,7 @@ from __future__ import annotations
 import argparse
 import json
 from pathlib import Path
+import re
 import sys
 from typing import Any
 
@@ -106,6 +107,94 @@ PHYSICAL_ROWS: tuple[dict[str, str], ...] = (
 )
 
 
+_SIMULATION_TOKENS: tuple[str, ...] = (
+    "simulat",
+    "emulat",
+    "qemu",
+    "synthetic",
+    "fixture",
+    "mock",
+    "fake",
+    "software_model",
+    "model_only",
+    "not_physical",
+    "virtual_machine",
+)
+_BOARD_ID_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
+_SHA256_PATTERN = re.compile(r"^[0-9a-f]{64}$")
+_MAX_EVIDENCE_ARTIFACT_BYTES = 64 * 1024 * 1024
+
+
+def _contains_simulation_token(value: str) -> bool:
+    lowered = value.lower()
+    return any(token in lowered for token in _SIMULATION_TOKENS)
+
+
+def _validate_physical_provenance(
+    entry: dict[str, Any], results_path: Path
+) -> tuple[bool, str, dict[str, str]]:
+    """Validate machine-checkable provenance for a claimed physical pass row."""
+    evidence_value = entry.get("evidence")
+    if not isinstance(evidence_value, str) or not evidence_value.strip():
+        return False, "missing_evidence", {}
+    evidence = evidence_value.strip()
+    if len(evidence) > 4096:
+        return False, "evidence_too_long", {}
+    if _contains_simulation_token(evidence):
+        return False, "simulation_token_in_evidence", {}
+
+    evidence_kind = entry.get("evidence_kind")
+    if not isinstance(evidence_kind, str) or evidence_kind.strip().lower() != "physical_measurement":
+        return False, "invalid_evidence_kind", {}
+
+    board_id = entry.get("board_id")
+    if not isinstance(board_id, str) or not _BOARD_ID_PATTERN.match(board_id):
+        return False, "invalid_board_id", {}
+    if _contains_simulation_token(board_id):
+        return False, "simulation_token_in_board_id", {}
+
+    artifact_path = entry.get("artifact_path")
+    if not isinstance(artifact_path, str) or not artifact_path or len(artifact_path) > 512:
+        return False, "invalid_artifact_path", {}
+    if (
+        artifact_path != artifact_path.strip()
+        or "\\" in artifact_path
+        or artifact_path.startswith("/")
+        or any(part in ("", ".", "..") for part in artifact_path.split("/"))
+    ):
+        return False, "invalid_artifact_path", {}
+    if _contains_simulation_token(artifact_path):
+        return False, "simulation_token_in_artifact_path", {}
+
+    artifact_sha256 = entry.get("artifact_sha256")
+    if not isinstance(artifact_sha256, str) or not _SHA256_PATTERN.match(artifact_sha256):
+        return False, "invalid_artifact_sha256", {}
+
+    base_dir = results_path.parent.resolve()
+    candidate = (base_dir / artifact_path).resolve()
+    if not candidate.is_relative_to(base_dir):
+        return False, "artifact_outside_results_directory", {}
+    if not candidate.is_file():
+        return False, "artifact_missing", {}
+    try:
+        size = candidate.stat().st_size
+        if size > _MAX_EVIDENCE_ARTIFACT_BYTES:
+            return False, "artifact_too_large", {}
+        data = candidate.read_bytes()
+    except OSError:
+        return False, "artifact_unreadable", {}
+    if sha256_hex(data) != artifact_sha256:
+        return False, "artifact_sha256_mismatch", {}
+
+    return True, "", {
+        "evidence": evidence,
+        "evidence_kind": "physical_measurement",
+        "board_id": board_id,
+        "artifact_path": artifact_path,
+        "artifact_sha256": artifact_sha256,
+    }
+
+
 def _load_physical_entries(path: Path | None) -> dict[str, dict[str, Any]]:
     if path is None:
         return {}
@@ -133,7 +222,7 @@ def _load_physical_entries(path: Path | None) -> dict[str, dict[str, Any]]:
 def evaluate_physical(
     path: Path | None = None,
 ) -> dict[str, Any]:
-    """Evaluate required physical/desktop rows; missing rows remain blocked by default."""
+    """Evaluate required physical/desktop rows; missing or unverified rows stay blocked."""
     supplied = _load_physical_entries(path)
     rows: list[dict[str, Any]] = []
     passed = 0
@@ -145,15 +234,33 @@ def evaluate_physical(
         status = "blocked"
         evidence = ""
         blocker = required["blocker"]
+        provenance: dict[str, str] = {}
+        provenance_reason = ""
         if entry is not None:
-            raw_status = str(entry.get("status", "blocked")).lower()
+            raw_status_value = entry.get("status", "blocked")
+            raw_status = (
+                raw_status_value.strip().lower()
+                if isinstance(raw_status_value, str)
+                else "blocked"
+            )
             evidence_value = entry.get("evidence")
             evidence = evidence_value.strip() if isinstance(evidence_value, str) else ""
             entry_blocker = entry.get("blocker")
             if isinstance(entry_blocker, str) and entry_blocker.strip():
                 blocker = entry_blocker.strip()
-            if raw_status in ("pass", "passed") and evidence:
-                status = "pass"
+            if raw_status in ("pass", "passed"):
+                if path is None:
+                    blocker = "invalid_evidence_provenance:missing_results_file"
+                else:
+                    valid, reason, details = _validate_physical_provenance(entry, path)
+                    if valid:
+                        status = "pass"
+                        evidence = details["evidence"]
+                        provenance = details
+                        blocker = ""
+                    else:
+                        provenance_reason = reason
+                        blocker = f"invalid_evidence_provenance:{reason}"
             elif raw_status in ("fail", "failed"):
                 status = "fail"
             else:
@@ -164,15 +271,19 @@ def evaluate_physical(
             failed += 1
         else:
             blocked += 1
-        rows.append(
-            {
-                "id": row_id,
-                "title": required["title"],
-                "status": status,
-                "evidence": evidence if status == "pass" else "",
-                "blocker": "" if status == "pass" else blocker,
-            }
-        )
+        row: dict[str, Any] = {
+            "id": row_id,
+            "title": required["title"],
+            "status": status,
+            "evidence": evidence if status == "pass" else "",
+            "blocker": "" if status == "pass" else blocker,
+            "evidence_verified": status == "pass",
+        }
+        if status == "pass":
+            row.update(provenance)
+        elif provenance_reason:
+            row["provenance_rejection"] = provenance_reason
+        rows.append(row)
     if failed:
         overall = "fail"
     elif passed == len(PHYSICAL_ROWS):
@@ -189,7 +300,6 @@ def evaluate_physical(
         "results_file_provided": path is not None,
         "rows": rows,
     }
-
 
 def _stale_approval_ok(project: dict[str, Any]) -> bool:
     stale = project["stale_approval"]

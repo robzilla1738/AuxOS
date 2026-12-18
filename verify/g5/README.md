@@ -8,7 +8,7 @@ on an independently rebuilt release.
 This directory is a **validator and final gate harness**, not an implementation of the
 four research components. It loads frozen protocols, collects structured reports from
 `research/continuity`, `research/compute`, `research/prediction`, `research/upgrades`,
-and `verify/g4` (or marks them missing), checks protocol IDs/digests and acceptance
+and the `verify/g4` report paths (or marks missing reports as `missing`), checks protocol IDs/digests and acceptance
 thresholds, reruns or collects prior regressions, preserves open failed claims with
 reproducible counterexamples, and emits an honest incomplete/pass/fail report.
 
@@ -31,7 +31,7 @@ The harness exits non-zero unless `status=pass`.
 | `physical_cross_device` | `MOVE` | `blocked` | No physical x86_64 + aarch64 device pair with disconnect-mid-handoff path |
 | `physical_delegated_compute` | `POOL` | `blocked` | No authenticated permitted physical worker machines or both-ends/transfer/standby energy fixture |
 | `withheld_hardware` | `FORK` | `blocked` | No withheld physical hardware for held-out predictions |
-| `independent_self_host` | `G4` | `blocked` | No independently rebuilt self-hosted release plus second clean machine; `verify/g4` is absent |
+| `independent_self_host` | `G4` | `blocked` | No independently rebuilt self-hosted release plus second clean machine; `verify/g4` harness exists but no G4 report is present |
 | `native_storage_evidence` | `MIGRATE` | `available` | Local native storage service and proof tooling exist; a MIGRATE report is still required |
 
 A component report claiming `status=pass` is downgraded to `status=blocked` when its
@@ -255,15 +255,16 @@ timestamps).
 - `--run-regressions` invokes existing suites as subprocesses with a timeout; prior
   regression results are only as honest as those suites, including RECOVER's blocked
   physical cases.
-- This harness does not modify crates, `build/verify.py`, or `planning/state.json`;
-  independent verification records any ledger pass.
+- G5 logic lives under `verify/g5/` and `build/verify.py` exposes the `verify-g5` wrapper;
+  this harness does not modify crates or `planning/state.json`, and independent verification
+  records any ledger pass.
 
 ## Temporary Scaffolding / Removal Plan
 
 This directory is a Release 5 verification coordinator and contains no production
-code. When the four research components and `verify/g4` land and physical cross-device,
-delegated-compute, withheld-hardware, and independent clean-machine self-host
-environments exist:
+code. When authoritative reports for the four research components and `verify/g4` exist and
+physical cross-device, delegated-compute, withheld-hardware, and independent clean-machine
+self-host environments exist:
 
 1. Replace `frozen/environment.json` with independently captured prerequisite
    evidence on the named physical hardware/self-host configuration.

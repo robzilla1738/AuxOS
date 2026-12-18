@@ -8,7 +8,7 @@ AuxOS is a standalone operating system built around a Rust capability microkerne
 
 | Path | Workspace / Role |
 | --- | --- |
-| `Cargo.toml`, `Cargo.lock` | Unified root Rust workspace (`boot/handoff`, `build/fixture`, `drivers/gpu`, `drivers/native`, `drivers/npu`, `kernel/caps`, `kernel/devices`, `kernel/ipc`, `kernel/memory`, `kernel/smp`, `platform/power`, `runtime/components`, `runtime/guests`, `runtime/models`, `sdk/registry`, `services/accounting`, `services/actions`, `services/agents`, `services/block`, `services/collaboration`, `services/effects`, `services/evidence`, `services/evolution`, `services/identity`, `services/intent`, `services/media`, `services/memory`, `services/network`, `services/placement`, `services/storage`, `services/supervisor`, `services/update`, `spec/authority`, `spec/tasks`, `toolchain/host`, `ui/accessibility`, `ui/compositor`, `ui/desktop`, `ui/generated`, `ui/graphics`, `ui/platform`, `ui/shell`, `ui/theme`) with zero external crates (`external_crates_allowed = 0`) and strict workspace lints. Nested standalone workspaces (`boot/`, `platform/bringup/`, `research/compute/`, `research/continuity/`, `research/upgrades/`) and `ui/host` are excluded from the root workspace. |
+| `Cargo.toml`, `Cargo.lock` | Unified root Rust workspace (`boot/handoff`, `build/fixture`, `drivers/gpu`, `drivers/native`, `drivers/npu`, `drivers/radio`, `kernel/caps`, `kernel/devices`, `kernel/ipc`, `kernel/memory`, `kernel/smp`, `platform/power`, `runtime/components`, `runtime/guests`, `runtime/models`, `sdk/registry`, `services/accounting`, `services/actions`, `services/agents`, `services/block`, `services/collaboration`, `services/effects`, `services/evidence`, `services/evolution`, `services/identity`, `services/intent`, `services/media`, `services/memory`, `services/network`, `services/placement`, `services/storage`, `services/supervisor`, `services/update`, `spec/authority`, `spec/tasks`, `toolchain/host`, `ui/accessibility`, `ui/compositor`, `ui/desktop`, `ui/generated`, `ui/graphics`, `ui/platform`, `ui/shell`, `ui/theme`) with zero external crates (`external_crates_allowed = 0`) and strict workspace lints. Nested standalone workspaces (`boot/`, `platform/bringup/`, `research/compute/`, `research/continuity/`, `research/upgrades/`) and `ui/host` are excluded from the root workspace. |
 | `rust-toolchain.toml`, `.cargo/config.toml` | Offline toolchain channel selection and deterministic Cargo defaults. |
 | `planning/` | Verbatim design handoff (`AuxOS-Roadmap.md`, `auxos.graph.json`, `ready.py`, tests) and working evidence ledger (`state.json`). |
 | `build/` | Offline pin manifest (`pins.lock.json`), deterministic unsigned fixture crate (`build/fixture/`), single verification CLI (`verify.py`), and verifier tests (`build/tests/`). |
@@ -18,6 +18,7 @@ AuxOS is a standalone operating system built around a Rust capability microkerne
 | `platform/qualification/` | Python stdlib-only FLEET portable board qualification matrix and AArch64 PSCI/MMIO interface schemas: per-configuration evidence manifests with bound SHA-256 artifacts, emulated-reference labeling, strict `--require-qualified` mode, and explicit `second_physical=blocked aarch64_serial=blocked` drill (`FLEET`). |
 | `drivers/gpu/` | `#![forbid(unsafe_code)]` `no_std` simulated GPU protocol fixture: bounded FIFO queue, reservation/charge accounting, reset/quarantine, memory clearing, exclusive safety classes, reference error bounds, and explicit `simulated_fixture` / physical qualification blocked reporting (`GPU`, root workspace member). |
 | `drivers/npu/` | `#![forbid(unsafe_code)]` `no_std` NPROBE/NPU software surface: candidate capability matrix aligned to `platform/boards`, simulation-only protocol fixture for firmware/model/ops/memory/teardown/reset, unavailable-counter honesty, and physical qualification blocked (`NPROBE`/`NPU`, root workspace member). |
+| `drivers/radio/` | `#![forbid(unsafe_code)]` `no_std` simulated radio protocol: deterministic Wi-Fi/Bluetooth catalog, per-user discovery consent, principal-scoped sealed credential vault, link-loss bounded rejoin/session resume, unpair/forget, radio power-off cleanup, and explicit `physical_radios=blocked` (`RADIO`, root workspace member). |
 | `drivers/native/` | `#![forbid(unsafe_code)]` `no_std` native-driver supervision protocol: bounded restart/quarantine policy, generation-tagged handles, deterministic clock/deadline faults, reclamation accounting, simulated NVMe/USB/wired-net/display/orderly-power-off fixtures, and explicit `physical_devices=blocked` (`IO`, root workspace member). |
 | `boot/` | Versioned UEFI handoff library (`boot/handoff/`, root workspace member), nested target workspace (`boot/Cargo.toml`: `boot/uefi-loader/` for `x86_64-unknown-uefi`, `boot/kernel/` for `x86_64-unknown-none`), and deterministic QEMU UEFI harnesses (`BOOT`, `VM`, `IPC`, `CAPS`, `SMP`, `PORT`, `SURFACE`). Production kernel includes physical frames, W^X 4-level paging, user processes, LAPIC timer preemption, ACPI MADT SMP AP bring-up and multicore scheduling, cross-core TLB shootdown, fault containment, live IPC/CAPS self-tests, and opt-in `port-runtime`/`surface-runtime` features embedding the native PORT scene or SURFACE grant inspector + unrelated peer (`SYS_CLOCK_NS`/`SYS_MAP_ANON`). |
 | `runtime/auxos/` | Isolated PORT/SURFACE userspace runtime (`x86_64-auxos-user` target, VM-backed allocator, single-threaded sync, monotonic clock, bundled Inter text/Windfoil, Rune CPU paint path, `procwatch` bridge, native grant inspector scene) plus offline pinned Rune staging tool and cold-QEMU verifiers. Root workspace stays zero-dependency. |
@@ -80,14 +81,14 @@ AuxOS is a standalone operating system built around a Rust capability microkerne
 ## Visual Previews
 
 - ["Ink & Lumen" style guide preview](ui/theme/fixtures/style_guide.svg) — deterministic 1800×2140 SVG generated from `ui/theme/fixtures/tokens.json`: dark desktop hero, typography/spacing/radius/elevation/motion specimens, full 49-role palette atlas, light/high-contrast windows, and WCAG contrast table.
-- [AuxOS desktop showcase preview](ui/desktop/fixtures/auxos_desktop.svg) — deterministic 1440×900 SVG integrated desktop: top bar, Files & Editor, Terminal, Notes & Assistant, System Monitor, Control Center, and the system-owned protected approval band.
+- [AuxOS desktop showcase preview](ui/desktop/fixtures/auxos_desktop.svg) — deterministic 1440×900 SVG integrated desktop (plus light and high-contrast variants `auxos_desktop_light.svg`/`auxos_desktop_high_contrast.svg`): top bar, Files & Editor, Terminal, Notes & Assistant, System Monitor, Control Center, and the system-owned protected approval band.
 
 ## Quickstart Verification
 
 Requirements: pinned Rust toolchains (`stable` and `nightly`), Apple linker/SDK, Python 3.10+, and QEMU/EDK2 firmware as specified in [build/pins.lock.json](build/pins.lock.json). All verification commands run 100% offline.
 
 ```sh
-# Run the complete aggregate suite (BASE, BOARD, BOOT, VM, PORT, IPC, CAPS, SMP, SURFACE, COMP, DIRECT, SHELL, CORPUS, WASM, HOST, BLOCK, SERV, BUDGET, PROOF, LOCAL, KEYS, STORE, MEM, SPEC, TASK, RUNE, NET, UPDATE, RECOVER, EFFECT, AUDIT, AGENT, VIEWS, PLAN, SHARE, GPU, NPROBE, RENDER, PLACE, POWER, MEDIA, ACCESS, COMPAT, REGISTRY, PATCH, LIFE, METAL, G0, DMA, IO, G1, G2, DESK, G3, COMPILER, FLEET, G4, MOVE, POOL, FORK, MIGRATE, G5)
+# Run the complete aggregate suite (BASE, BOARD, BOOT, VM, IPC, CAPS, SMP, SURFACE, BLOCK, SERV, BUDGET, PROOF, LOCAL, COMP, DIRECT, SHELL, CORPUS, WASM, HOST, KEYS, STORE, MEM, SPEC, TASK, RUNE, PORT, NET, UPDATE, RECOVER, EFFECT, AUDIT, AGENT, VIEWS, PLAN, SHARE, GPU, NPROBE, NPU, RADIO, RENDER, PLACE, POWER, MEDIA, ACCESS, COMPAT, REGISTRY, PATCH, LIFE, METAL, DMA, IO, MOVE, POOL, FORK, MIGRATE, COMPILER, FLEET, DESK, G0, G1, G2, G3, G4, G5)
 ./build/verify.py verify-r0
 
 # Run individual task verifiers (isolated outputs under target/verify-out/<TASK>/)
@@ -130,6 +131,8 @@ Requirements: pinned Rust toolchains (`stable` and `nightly`), Apple linker/SDK,
 ./build/verify.py verify-share
 ./build/verify.py verify-gpu
 ./build/verify.py verify-nprobe
+./build/verify.py verify-npu
+./build/verify.py verify-radio
 ./build/verify.py verify-render
 ./build/verify.py verify-place
 ./build/verify.py verify-power
@@ -140,7 +143,7 @@ Requirements: pinned Rust toolchains (`stable` and `nightly`), Apple linker/SDK,
 ./build/verify.py verify-patch
 ./build/verify.py verify-life
 
-# Wave-2 task and gate verifiers (expected subcommand names; wave-2 integrator owns final wiring)
+# Wave-2 task and gate verifiers (wired in build/verify.py; all 64 task IDs have verifiers)
 ./build/verify.py verify-metal
 ./build/verify.py verify-dma
 ./build/verify.py verify-io
@@ -185,6 +188,9 @@ python3 -B planning/ready.py --show BASE
 - [AGENTS.md](AGENTS.md) — Engineering rules, trust boundaries, and evidence discipline
 - [CONTRIBUTING.md](CONTRIBUTING.md) — Task dispatch, ADR workflow, and review standards
 - [SECURITY.md](SECURITY.md) — Security reporting path, TCB scope, and release blockers
+- [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md) — Implementation status, architecture overview, and "Beautiful OS" visual design notes
+- [docs/VERIFICATION_MATRIX.md](docs/VERIFICATION_MATRIX.md) — Complete 64-task verification matrix and blocker map
+- [docs/HONESTY_AUDIT.md](docs/HONESTY_AUDIT.md) — Independent claims audit snapshot and post-audit remediation
 - [docs/adr/ADR-0001-reproducible-workspace-and-pinning.md](docs/adr/ADR-0001-reproducible-workspace-and-pinning.md)
 - [docs/adr/ADR-0002-capability-microkernel-trust-boundaries.md](docs/adr/ADR-0002-capability-microkernel-trust-boundaries.md)
 - [docs/adr/ADR-0003-workspace-layout-and-evidence-ledger.md](docs/adr/ADR-0003-workspace-layout-and-evidence-ledger.md)
@@ -247,3 +253,4 @@ python3 -B planning/ready.py --show BASE
 - [docs/adr/ADR-0060-migrate-storage-migration-property-model-smt-proofs-native-trace-gaps-and-limits.md](docs/adr/ADR-0060-migrate-storage-migration-property-model-smt-proofs-native-trace-gaps-and-limits.md)
 - [docs/adr/ADR-0061-auxos-ink-and-lumen-visual-theme-system-semantic-tokens-contrast-motion-and-preview.md](docs/adr/ADR-0061-auxos-ink-and-lumen-visual-theme-system-semantic-tokens-contrast-motion-and-preview.md)
 - [docs/adr/ADR-0062-auxos-desktop-showcase-integrated-keyboard-scene-accessibility-protected-band-and-svg-preview.md](docs/adr/ADR-0062-auxos-desktop-showcase-integrated-keyboard-scene-accessibility-protected-band-and-svg-preview.md)
+- [docs/adr/ADR-0063-simulated-wifi-bluetooth-radio-protocol-credentials-power-control-and-physical-blocker.md](docs/adr/ADR-0063-simulated-wifi-bluetooth-radio-protocol-credentials-power-control-and-physical-blocker.md)

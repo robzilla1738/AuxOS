@@ -31,7 +31,7 @@ tested without hardware and firmware.
    - 1,000 additional seeded activation/rollback scenarios cover staging, boot-metadata
      commit, boot confirmation, rollback, rollback floor, and follow-up updates. This arm
      is an independent Python software A/B update model (`model.py`); the harness reports
-     `update_model=software_only services_update=absent` and does not stand in for
+     `update_model=software_only services_update=not_integrated` and does not stand in for
      `services/update`'s Rust contract suite.
 2. **Regression, corruption, and rejection suites**:
    - Runs existing offline Rust regression suites for `auxos-block-service`,

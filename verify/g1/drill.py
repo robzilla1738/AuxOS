@@ -170,23 +170,25 @@ RELEASE1_TASK_META: dict[str, dict[str, Any]] = {
     "DMA": {
         "requires": ["METAL", "SMP"],
         "suggested_path": "kernel/devices",
-        "software_source": None,
-        "implementation_status": "missing",
-        "missing_path": "kernel/devices",
+        "software_source": "kernel/devices simulated protocol fixture exists; not integrated into G1",
+        "implementation_status": "simulated_fixture_not_integrated",
+        "missing_path": "verify/g1 integrated fixture for kernel/devices",
         "blocker": (
-            "kernel/devices implementation is absent; no PCI discovery, IOMMU domains, "
-            "interrupt isolation, device reset quarantine, or physical VT-d/AMD-Vi hardware"
+            "kernel/devices exists as a simulated-only protocol fixture (physical_isolation=blocked) "
+            "but is not integrated into the G1 software matrix; no physical PCI discovery, IOMMU "
+            "domains, interrupt isolation, device reset quarantine, or VT-d/AMD-Vi hardware"
         ),
     },
     "IO": {
         "requires": ["DMA", "BLOCK"],
         "suggested_path": "drivers/native",
-        "software_source": None,
-        "implementation_status": "missing",
-        "missing_path": "drivers/native",
+        "software_source": "drivers/native simulated protocol fixture exists; not integrated into G1",
+        "implementation_status": "simulated_fixture_not_integrated",
+        "missing_path": "verify/g1 integrated fixture for drivers/native",
         "blocker": (
-            "drivers/native implementation is absent; no supervised NVMe, USB input, wired "
-            "NIC, display scanout, or power-off driver and no physical peripherals"
+            "drivers/native exists as a simulated-only protocol fixture (physical_devices=blocked) "
+            "but is not integrated into the G1 software matrix; no supervised physical NVMe, USB "
+            "input, wired NIC, display scanout, or power-off driver and no physical peripherals"
         ),
     },
     "SERV": {
@@ -277,7 +279,8 @@ RELEASE1_TASK_META: dict[str, dict[str, Any]] = {
         "software_source": "verify/g1 clean/upgraded/recovered software workflow drill",
         "blocker": (
             "physical target/display/NIC drivers are blocked/missing and the QEMU VM desktop "
-            "workflow path is missing; G0 physical evidence is absent; G1 remains incomplete"
+            "workflow path is missing; the verify/g0 harness exists but no G0 report or physical "
+            "serial evidence is present; G1 remains incomplete"
         ),
     },
 }
@@ -309,7 +312,7 @@ PHYSICAL_CASES: tuple[dict[str, Any], ...] = (
         ),
         "status": "blocked",
         "implementation": "missing",
-        "missing": ["drivers/native display driver", "physical_display_panel"],
+        "missing": ["native display driver integration", "physical_display_panel"],
         "blocker": (
             "display driver path is missing and no physical display is attached; only the "
             "software shell/compositor models and emulated QEMU SURFACE fixture exist"
@@ -325,7 +328,7 @@ PHYSICAL_CASES: tuple[dict[str, Any], ...] = (
         ),
         "status": "blocked",
         "implementation": "missing",
-        "missing": ["drivers/native wired NIC driver", "physical_NIC", "DMA/IOMMU mapping"],
+        "missing": ["native wired NIC driver integration", "physical_NIC", "DMA/IOMMU mapping"],
         "blocker": (
             "NIC driver and DMA/IOMMU mapping are missing and no physical NIC is available; "
             "NET evidence is an offline software fixture only"
@@ -341,7 +344,7 @@ PHYSICAL_CASES: tuple[dict[str, Any], ...] = (
         ),
         "status": "blocked",
         "implementation": "missing",
-        "missing": ["drivers/native NVMe driver", "physical_NVMe", "power-cut flush rig"],
+        "missing": ["native NVMe driver integration", "physical_NVMe", "power-cut flush rig"],
         "blocker": (
             "native NVMe driver and physical storage are missing; STORE/RECOVER use software "
             "SimDisk fixtures only"
@@ -357,7 +360,7 @@ PHYSICAL_CASES: tuple[dict[str, Any], ...] = (
         ),
         "status": "blocked",
         "implementation": "missing",
-        "missing": ["drivers/native xHCI/HID input driver", "physical_USB_input"],
+        "missing": ["native xHCI/HID input driver integration", "physical_USB_input"],
         "blocker": (
             "xHCI/HID driver is missing and no physical keyboard/pointer is attached; SHELL "
             "uses scripted keyboard events only"
@@ -373,10 +376,10 @@ PHYSICAL_CASES: tuple[dict[str, Any], ...] = (
         ),
         "status": "blocked",
         "implementation": "missing",
-        "missing": ["kernel/devices", "physical_IOMMU_hardware"],
+        "missing": ["integrated kernel/devices IOMMU fixture", "physical_IOMMU_hardware"],
         "blocker": (
-            "kernel/devices implementation is absent and no physical IOMMU/VT-d hardware is "
-            "available; no DMA isolation claim is made"
+            "kernel/devices exists as a simulated-only protocol fixture not integrated into G1, "
+            "and no physical IOMMU/VT-d hardware is available; no DMA isolation claim is made"
         ),
         "passed": False,
     },
@@ -875,8 +878,8 @@ def build_prerequisites(fixtures: dict[str, dict[str, Any]]) -> dict[str, dict[s
         "G0": {
             "status": "missing",
             "blocker": (
-                "verify/g0 is absent and physical target/display/NIC drivers plus physical "
-                "serial evidence are blocked/missing"
+                "verify/g0 harness exists but no G0 report is present; physical target/display/NIC "
+                "drivers and physical serial evidence remain blocked/missing"
             ),
         }
     }

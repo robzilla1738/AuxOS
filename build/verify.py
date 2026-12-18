@@ -35,6 +35,7 @@ BASE_BUILD_INPUTS = (
     "drivers/gpu",
     "drivers/native",
     "drivers/npu",
+    "drivers/radio",
     "kernel/caps",
     "kernel/devices",
     "kernel/ipc",
@@ -120,6 +121,7 @@ TASK_INPUTS = {
     "GPU": BASE_BUILD_INPUTS + ("drivers/gpu",),
     "NPROBE": BASE_BUILD_INPUTS + ("drivers/npu", "platform/boards"),
     "NPU": BASE_BUILD_INPUTS + ("drivers/npu", "platform/boards"),
+    "RADIO": BASE_BUILD_INPUTS + ("drivers/radio",),
     "RENDER": BASE_BUILD_INPUTS + ("ui/graphics",),
     "PLACE": BASE_BUILD_INPUTS + ("services/placement",),
     "POWER": BASE_BUILD_INPUTS + ("platform/power",),
@@ -700,6 +702,7 @@ ROOT_WORKSPACE_MEMBER_DIRS = (
     "drivers/gpu",
     "drivers/native",
     "drivers/npu",
+    "drivers/radio",
     "kernel/caps",
     "kernel/devices",
     "kernel/ipc",
@@ -4854,10 +4857,10 @@ WAVE1_RUST_TASK_SPECS = {
         "package": "auxos-network-service",
         "test": "tests/net_drill.rs",
         "marker": (
-            "NET_DRILL status=pass authorized_exchange=pass "
-            "undeclared_destination_denial=pass bad_certificate_denial=pass "
-            "time_uncertainty_denial=pass monotonic_regression_denial=pass "
-            "missing_grant_denial=pass"
+            "NET_DRILL status=pass qualification=software_fixture physical_network=blocked "
+            "authorized_exchange=pass undeclared_destination_denial=pass "
+            "bad_certificate_denial=pass time_uncertainty_denial=pass "
+            "monotonic_regression_denial=pass missing_grant_denial=pass"
         ),
         "physical_status": "blocked",
         "hardware_status": "blocked",
@@ -4868,9 +4871,9 @@ WAVE1_RUST_TASK_SPECS = {
         "package": "auxos-update-service",
         "test": "tests/update_drill.rs",
         "marker": (
-            "UPDATE_DRILL status=pass crash_plans=16 crash_cases=16 "
-            "activation_boundaries=4 stale_metadata=1 corrupt_payload=1 "
-            "offline_recovery=1 key_rotation=1 compatible_rollback=1 "
+            "UPDATE_DRILL status=pass qualification=software_fixture physical_update=blocked "
+            "crash_plans=16 crash_cases=16 activation_boundaries=4 stale_metadata=1 "
+            "corrupt_payload=1 offline_recovery=1 key_rotation=1 compatible_rollback=1 "
             "rejected_rollback=1 rejected_version_never_active=1 "
             "fixture=TEST_SIGNING_KEYS_ONLY_NOT_FOR_PRODUCTION"
         ),
@@ -5013,6 +5016,21 @@ WAVE1_RUST_TASK_SPECS = {
             "physical_qualification=blocked simulation_only=1",
         ),
         "extra_paths": ("capability-matrix.json",),
+        "physical_status": "blocked",
+        "hardware_status": "blocked",
+        "qualification": "simulation_only",
+    },
+    "RADIO": {
+        "dir": "drivers/radio",
+        "package": "auxos-radio-service",
+        "test": "tests/radio_drill.rs",
+        "marker": (
+            "RADIO_DRILL status=pass_simulated qualification=simulated_fixture "
+            "mode=software_simulation_only physical_radios=blocked task=RADIO "
+            "blocker=no_physical_radio_hardware wifi_rejoin=1 bounded_retry=1 "
+            "wifi_unpair_rejoin=1 bt_unpair_rejoin=1 radio_off_clears_links=1 "
+            "account_separation=1 protected_credentials=1 discovery_consent=1"
+        ),
         "physical_status": "blocked",
         "hardware_status": "blocked",
         "qualification": "simulation_only",
@@ -5336,7 +5354,7 @@ RECOVER_DRILL_PREFIX = (
 )
 RECOVER_REGRESSION_MARKER = (
     "RECOVER_RUST_REGRESSION status=pass tests=8 "
-    "block=pass storage=pass memory=pass update=absent"
+    "block=pass storage=pass memory=pass update=not_integrated"
 )
 LIFE_DRILL_MARKER = (
     "LIFE_DRILL status=pass transitions=42 fault_seeds=84 "
@@ -5655,7 +5673,7 @@ DESK_DRILL_MARKER = (
     "workflow_external_display=blocked workflow_removable_media=blocked "
     "workflow_multi_user_switching=blocked workflow_accessibility=blocked "
     "workflow_backup=blocked workflow_offline_recovery=blocked "
-    "transcript_sha256=33a8f4ec076f9d6137e2bcc517d94ad10c239ffd0dcff3e300ac1cbcb149a535"
+    "transcript_sha256=1505500021f3cbdf6140f1403a12d14adfe3ac7bc47519a6ca1e7a0356360dbb"
 )
 THEME_DRILL_MARKER = (
     "THEME_DRILL status=pass appearance=dark,light,high_contrast palettes=3 tokens=49 "
@@ -6307,7 +6325,7 @@ def execute_verify_migrate(
         raise VerificationError("MIGRATE native report did not match expected software model")
     if (
         proof.get("task") != "MIGRATE"
-        or proof.get("status") != "PASS"
+        or proof.get("status") != "pass_model"
         or proof.get("scope_label") != "software_model"
         or proof.get("proof_rechecked") is not True
         or proof.get("proof_obligations") != 8
@@ -7271,6 +7289,7 @@ TASK_EXECUTORS = {
     "GPU": _make_wave1_rust_executor("GPU"),
     "NPROBE": _make_wave1_rust_executor("NPROBE"),
     "NPU": _make_wave1_rust_executor("NPU"),
+    "RADIO": _make_wave1_rust_executor("RADIO"),
     "RENDER": _make_wave1_rust_executor("RENDER"),
     "PLACE": _make_wave1_rust_executor("PLACE"),
     "POWER": _make_wave1_rust_executor("POWER"),
@@ -7337,6 +7356,7 @@ R0_TASK_ORDER = (
     "GPU",
     "NPROBE",
     "NPU",
+    "RADIO",
     "RENDER",
     "PLACE",
     "POWER",
@@ -7453,6 +7473,7 @@ def build_parser() -> argparse.ArgumentParser:
         ("verify-gpu", "Run the pin-gated GPU simulated protocol verification suite", "GPU"),
         ("verify-nprobe", "Run the pin-gated NPROBE software NPU probe and capability matrix suite", "NPROBE"),
         ("verify-npu", "Run the pin-gated NPU simulated protocol and capability matrix suite", "NPU"),
+        ("verify-radio", "Run the pin-gated RADIO simulated Wi-Fi/Bluetooth protocol suite", "RADIO"),
         ("verify-render", "Run the pin-gated RENDER software fallback presentation verification suite", "RENDER"),
         ("verify-place", "Run the pin-gated PLACE simulated placement suite verification", "PLACE"),
         ("verify-power", "Run the pin-gated POWER simulated suspend/wake verification suite", "POWER"),
@@ -7557,6 +7578,7 @@ VERIFY_SUBCOMMAND_TO_TASK = {
     "verify-gpu": "GPU",
     "verify-nprobe": "NPROBE",
     "verify-npu": "NPU",
+    "verify-radio": "RADIO",
     "verify-render": "RENDER",
     "verify-place": "PLACE",
     "verify-power": "POWER",

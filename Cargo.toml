@@ -6,6 +6,7 @@ members = [
     "drivers/gpu",
     "drivers/native",
     "drivers/npu",
+    "drivers/radio",
     "kernel/caps",
     "kernel/devices",
     "kernel/ipc",

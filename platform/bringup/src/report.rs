@@ -89,8 +89,9 @@ impl ReportStatus {
 pub enum PhysicalEvidence {
     /// Fixture-only or failed records; no accepted physical capture is present.
     Missing,
-    /// A bundle declared physical passed deterministic checks (provenance still needs review).
-    Present,
+    /// A bundle self-declared as physical passed deterministic checks; the bytes are not
+    /// authenticated as hardware provenance and still require independent review.
+    DeclaredUnverified,
 }
 
 impl PhysicalEvidence {
@@ -98,7 +99,7 @@ impl PhysicalEvidence {
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Missing => "missing",
-            Self::Present => "present",
+            Self::DeclaredUnverified => "declared_unverified",
         }
     }
 }
