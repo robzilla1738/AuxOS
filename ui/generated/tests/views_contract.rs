@@ -3,7 +3,7 @@
 //! with preserved edits, protected-approval denial, and the built-in editable fallback.
 
 use auxos_generated_ui::{
-    AccessibilityEntry, FALLBACK_EDITOR_KEY, GeneratedUi, InputProvenance, MAX_ACTIONS,
+    AccessibilityEntry, FALLBACK_EDITOR_KEY, GeneratedUi, InputProvenance, MAX_ACTIONS, MAX_EDITS,
     MAX_NAME_BYTES, MAX_NODES, MAX_SOURCE_BYTES, MAX_TEXT_BYTES, MAX_TOKEN_BYTES, MAX_TREE_DEPTH,
     PROTECTED_APPROVAL_ACTION, Rect, RefreshReport, Role, ScriptStep, UiError, UiEvent, ViewError,
     compile_view, parse_view, run_script, validate_view,
@@ -858,5 +858,145 @@ fn invalid_layouts_accessibility_and_actions_are_rejected() {
             "    input key=note bounds=16,60,120,32 name=\"Note\" editable=true"
         ))
         .is_ok()
+    );
+}
+
+#[test]
+fn role_attributes_and_nested_layouts_fail_closed() {
+    assert_eq!(
+        compile_err(&actions_and_tree(
+            "  action a name=\"A\"",
+            "    button key=b bounds=16,60,120,32 name=\"B\" text=\"Ignored\" action=a"
+        )),
+        ViewError::InvalidAttribute {
+            key: "b".to_string(),
+            field: "text",
+        }
+    );
+    assert_eq!(
+        compile_err(&actions_and_tree(
+            "  action a name=\"A\"",
+            "    checkbox key=c bounds=16,60,120,32 name=\"C\" text=\"Ignored\" action=a"
+        )),
+        ViewError::InvalidAttribute {
+            key: "c".to_string(),
+            field: "text",
+        }
+    );
+    assert_eq!(
+        compile_err(&actions_and_tree(
+            "",
+            "    input key=note bounds=16,60,120,32 name=\"Note\" text=\"Ignored\""
+        )),
+        ViewError::InvalidAttribute {
+            key: "note".to_string(),
+            field: "text",
+        }
+    );
+    assert_eq!(
+        compile_err(&actions_and_tree(
+            "",
+            "    group key=box bounds=16,16,100,50 text=\"Ignored\""
+        )),
+        ViewError::InvalidAttribute {
+            key: "box".to_string(),
+            field: "text",
+        }
+    );
+    assert_eq!(
+        compile_err(&actions_and_tree(
+            "",
+            "    text key=protected bounds=16,16,100,20 text=\"Reserved\""
+        )),
+        ViewError::ReservedKey("protected".to_string())
+    );
+    assert_eq!(
+        compile_err(&actions_and_tree(
+            "",
+            "    group key=box bounds=100,100,200,100 {\n      text key=first bounds=110,110,80,20 text=\"One\"\n      text key=second bounds=150,110,80,20 text=\"Two\"\n    }"
+        )),
+        ViewError::SiblingOverlap {
+            first: "first".to_string(),
+            second: "second".to_string(),
+        }
+    );
+}
+
+#[test]
+fn edit_limits_disabled_nodes_and_action_binding_edges() {
+    let source = actions_and_tree(
+        "  action refresh name=\"Refresh\"\n  action idle name=\"Idle\"",
+        "    input key=locked bounds=16,16,200,32 name=\"Locked\" editable=true disabled=true\n    input key=plain bounds=16,60,200,32 name=\"Plain\" value=\"v\"\n    input key=live bounds=16,104,200,32 name=\"Live\" editable=true action=refresh\n    button key=off bounds=16,152,200,32 name=\"Off\" action=idle disabled=true",
+    );
+    let mut ui = must_ok(GeneratedUi::new(&source));
+    assert_eq!(
+        must_err(ui.edit("locked", "x")),
+        UiError::Disabled("locked".to_string())
+    );
+    assert_eq!(
+        must_err(ui.edit("plain", "x")),
+        UiError::NotEditable("plain".to_string())
+    );
+    assert_eq!(
+        must_err(ui.edit("missing", "x")),
+        UiError::UnknownNode("missing".to_string())
+    );
+    assert_eq!(
+        must_err(ui.edit("live", &"x".repeat(MAX_TEXT_BYTES + 1))),
+        UiError::TextTooLong("live".to_string())
+    );
+    assert_eq!(must_err(ui.edit("live", "bad\ntext")), UiError::InvalidText);
+    assert_eq!(
+        must_err(ui.activate_action("idle", InputProvenance::HardwareTrusted)),
+        UiError::ActionNotBound("idle".to_string())
+    );
+    assert_eq!(
+        must_err(ui.activate_action("missing", InputProvenance::HardwareTrusted)),
+        UiError::UndeclaredAction("missing".to_string())
+    );
+    assert_eq!(
+        must_ok(ui.activate_action("refresh", InputProvenance::HardwareTrusted)),
+        UiEvent::Activated {
+            action_id: "refresh".to_string(),
+            node_key: "live".to_string(),
+            model: 1,
+            provenance: InputProvenance::HardwareTrusted,
+        }
+    );
+    assert_eq!(
+        must_err(ui.activate_key("plain", InputProvenance::HardwareTrusted)),
+        UiError::NoAction("plain".to_string())
+    );
+
+    let mut crowded = String::from(
+        "view width=640 height=400 model=1 {\n  group key=root bounds=0,0,640,320 {\n",
+    );
+    let mut index = 0usize;
+    while index <= MAX_EDITS {
+        let column = index % 4;
+        let row = index / 4;
+        let x = 16 + column * 160;
+        let y = 16 + row * 32;
+        crowded.push_str(&format!(
+            "    input key=f{index} bounds={x},{y},140,28 name=\"Field {index}\" editable=true\n"
+        ));
+        index += 1;
+    }
+    crowded.push_str("  }\n}\n");
+    let mut full = must_ok(GeneratedUi::new(&crowded));
+    let mut edit_index = 0usize;
+    while edit_index < MAX_EDITS {
+        let key = format!("f{edit_index}");
+        let _ = must_ok(full.edit(&key, &format!("v{edit_index}")));
+        edit_index += 1;
+    }
+    let _ = must_ok(full.edit("f0", "updated"));
+    assert_eq!(
+        must_err(full.edit(&format!("f{MAX_EDITS}"), "overflow")),
+        UiError::EditLimitReached
+    );
+    assert_eq!(
+        full.view().node("f0").map(|node| node.value.as_str()),
+        Some("updated")
     );
 }

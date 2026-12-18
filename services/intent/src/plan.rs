@@ -286,6 +286,7 @@ pub fn validate_plan(
     limits: &Limits,
 ) -> Result<ValidatedPlan, IntentError> {
     task.validate()?;
+    let limits = limits.intersect(task.limits);
     if plan.input_type != task.input_type {
         return Err(IntentError::InputTypeMismatch);
     }
@@ -916,13 +917,14 @@ pub fn resolve_alternative_plans(
     limits: &Limits,
 ) -> Result<PlanSet, IntentError> {
     task.validate()?;
+    let limits = limits.intersect(task.limits);
     if limits.deadline_ticks == 0 {
         return Err(IntentError::NoCompatiblePlan);
     }
     let mut search = Search {
         registry,
         task,
-        limits,
+        limits: &limits,
         found: [None; MAX_FOUND_PLANS],
         found_count: 0,
         steps: 0,

@@ -4,11 +4,11 @@
 use auxos_intent_service::{
     ActionRef, Approval, ApprovalContext, Cancellation, Digest, Edge, EdgeKind, EditStore,
     InputVersion, IntentError, Limits, LoopBound, MAX_EDIT_ENTRIES, MAX_LOOP_ITERATIONS,
-    MAX_POLICIES, MAX_VIEW_FIELDS, MAX_VIEW_VERSIONS, Name, Plan, PolicyApproval, PolicyLimits,
-    PolicyScope, PolicyStore, PolicyUse, PolicyUseReceipt, Privacy, ProviderId, ProviderRegistry,
-    ProviderSpec, Rights, StopCondition, TaskSpec, Text, ToolLibrary, TypeId, ValidatedPlan,
-    ViewField, Visibility, execute_approved_plan, propose_policy_from_receipt,
-    resolve_alternative_plans, validate_plan,
+    MAX_POLICIES, MAX_TOTAL_LOOP_ITERATIONS, MAX_VIEW_FIELDS, MAX_VIEW_VERSIONS, Name, Plan,
+    PolicyApproval, PolicyLimits, PolicyScope, PolicyStore, PolicyUse, PolicyUseReceipt, Privacy,
+    ProviderId, ProviderRegistry, ProviderSpec, Rights, StopCondition, TaskSpec, Text, ToolLibrary,
+    TypeId, ValidatedPlan, ViewField, Visibility, execute_approved_plan,
+    propose_policy_from_receipt, resolve_alternative_plans, validate_plan,
 };
 
 fn must_ok<T>(result: Result<T, IntentError>) -> T {
@@ -2054,4 +2054,295 @@ fn plan_drill_reports_acceptance() {
         response_flag(actions_separate_from_grants),
     );
     println!("{flags}");
+}
+
+#[test]
+fn task_request_limits_cap_validation_and_resolution() {
+    let mut provider = base_provider(1, b"local.draft", 1, 2);
+    provider.rights = Rights::READ_PRIVATE.union(Rights::WRITE_LOCAL);
+    provider.privacy = Privacy::Local;
+    provider.estimated_ticks = 4;
+    provider.compute_units = 2;
+    provider.spend = 2;
+    provider.cancellation = Cancellation::Cooperative;
+    let mut registry = ProviderRegistry::new();
+    register(&mut registry, provider);
+
+    let requested = Limits {
+        rights: Rights::READ_PRIVATE.union(Rights::WRITE_LOCAL),
+        max_spend: 1,
+        max_privacy: Privacy::Local,
+        deadline_ticks: 20,
+    };
+    let wider = Limits {
+        rights: requested
+            .rights
+            .union(Rights::NETWORK_WRITE)
+            .union(Rights::EXPORT_PRIVATE),
+        max_spend: 20,
+        max_privacy: Privacy::ThirdParty,
+        deadline_ticks: 40,
+    };
+    let task = must_ok(TaskSpec::new(
+        7,
+        name(b"draft"),
+        1,
+        2,
+        Visibility::Private,
+        requested,
+    ));
+    let mut plan = must_ok(Plan::new(1, 2, Visibility::Private));
+    let _ = must_ok(plan.push_action(1, 4, 2, Cancellation::Cooperative));
+    plan.set_start_goal(0, 0);
+    plan.set_bounds(4, 2);
+
+    assert_eq!(
+        must_err(validate_plan(&plan, &registry, &task, &wider)),
+        IntentError::SpendNotGranted
+    );
+    assert_eq!(
+        must_err(resolve_alternative_plans(&registry, &task, &wider)),
+        IntentError::NoCompatiblePlan
+    );
+
+    let granted_task = must_ok(TaskSpec::new(
+        7,
+        name(b"draft"),
+        1,
+        2,
+        Visibility::Private,
+        wider,
+    ));
+    let _ = must_ok(validate_plan(&plan, &registry, &granted_task, &wider));
+    assert_eq!(
+        must_ok(resolve_alternative_plans(&registry, &granted_task, &wider)).len(),
+        1
+    );
+
+    let restricted_limits = Limits {
+        rights: Rights::READ_PRIVATE,
+        ..wider
+    };
+    let restricted_task = must_ok(TaskSpec::new(
+        7,
+        name(b"draft"),
+        1,
+        2,
+        Visibility::Private,
+        restricted_limits,
+    ));
+    assert_eq!(
+        must_err(validate_plan(&plan, &registry, &restricted_task, &wider)),
+        IntentError::InsufficientRights
+    );
+    assert_eq!(
+        must_err(resolve_alternative_plans(
+            &registry,
+            &restricted_task,
+            &wider
+        )),
+        IntentError::NoCompatiblePlan
+    );
+}
+
+#[test]
+fn total_loop_bounds_and_policy_budget_overflow_fail_closed() {
+    let mut registry = ProviderRegistry::new();
+    let mut provider_id = 1u16;
+    while provider_id <= 4 {
+        let mut provider = base_provider(provider_id, b"chain.node", 1, 1);
+        provider.rights = Rights::READ_PUBLIC;
+        provider.privacy = Privacy::Local;
+        provider.estimated_ticks = 1;
+        provider.compute_units = 1;
+        provider.spend = 0;
+        provider.cancellation = Cancellation::BeforeDispatch;
+        register(&mut registry, provider);
+        provider_id += 1;
+    }
+    let limits = Limits {
+        rights: Rights::READ_PUBLIC,
+        max_spend: 0,
+        max_privacy: Privacy::Local,
+        deadline_ticks: 100,
+    };
+    let task = must_ok(TaskSpec::new(
+        4,
+        name(b"chain"),
+        1,
+        1,
+        Visibility::Public,
+        limits,
+    ));
+    let mut plan = must_ok(Plan::new(1, 1, Visibility::Public));
+    let mut action = 0usize;
+    while action < 4 {
+        let _ = must_ok(plan.push_action(
+            (action + 1) as ProviderId,
+            1,
+            0,
+            Cancellation::BeforeDispatch,
+        ));
+        action += 1;
+    }
+    plan.set_start_goal(0, 3);
+    plan.set_bounds(4 * (1 + u32::from(MAX_TOTAL_LOOP_ITERATIONS)), 0);
+    must_ok(plan.add_edge(0, 1, EdgeKind::Sequence));
+    must_ok(plan.add_edge(1, 2, EdgeKind::Sequence));
+    must_ok(plan.add_edge(2, 3, EdgeKind::Sequence));
+    must_ok(plan.add_edge(
+        1,
+        0,
+        EdgeKind::Loop(LoopBound {
+            max_iterations: MAX_LOOP_ITERATIONS,
+            stop: Some(StopCondition::GoalSatisfied),
+        }),
+    ));
+    must_ok(plan.add_edge(
+        2,
+        1,
+        EdgeKind::Loop(LoopBound {
+            max_iterations: MAX_LOOP_ITERATIONS,
+            stop: Some(StopCondition::BudgetExhausted),
+        }),
+    ));
+    let validated = must_ok(validate_plan(&plan, &registry, &task, &limits));
+    assert_eq!(
+        validated.summary().loop_factor,
+        1 + u32::from(MAX_TOTAL_LOOP_ITERATIONS)
+    );
+    must_ok(plan.add_edge(
+        3,
+        2,
+        EdgeKind::Loop(LoopBound {
+            max_iterations: 1,
+            stop: Some(StopCondition::IterationCap),
+        }),
+    ));
+    assert_eq!(
+        must_err(validate_plan(&plan, &registry, &task, &limits)),
+        IntentError::LoopBoundInvalid
+    );
+
+    let fixture = simple_fixture();
+    let context = approval_context(b"overflow", b"workspace.notes", 1, 100, 1);
+    let approval = must_ok(Approval::grant(&fixture.validated, &context, 42));
+    let receipt = must_ok(execute_approved_plan(
+        &fixture.validated,
+        &approval,
+        &context,
+        10,
+    ));
+    let scope = PolicyScope {
+        rights: Rights::READ_PRIVATE,
+        destination: name(b"workspace.notes"),
+        max_privacy: Privacy::Local,
+    };
+    let policy_limits = PolicyLimits {
+        expires_at_tick: 1000,
+        rate_limit: 5,
+        rate_window_ticks: 50,
+        budget_limit: u32::MAX,
+    };
+    let proposal = must_ok(propose_policy_from_receipt(
+        &receipt,
+        scope,
+        policy_limits,
+        20,
+    ));
+    let policy_approval = must_ok(PolicyApproval::grant(&proposal, 5, 100, 20));
+    let mut store = PolicyStore::new();
+    let _ = must_ok(store.install(&proposal, &policy_approval, 30));
+    let allowed = PolicyUse {
+        rights: Rights::READ_PRIVATE,
+        destination: name(b"workspace.notes"),
+        privacy: Privacy::Local,
+        spend: u32::MAX,
+    };
+    let first = must_ok(store.authorize(1, allowed, 31));
+    assert_eq!(first.budget_used, u32::MAX);
+    assert_eq!(
+        must_err(store.authorize(
+            1,
+            PolicyUse {
+                spend: 1,
+                ..allowed
+            },
+            32
+        )),
+        IntentError::PolicyBudgetExceeded
+    );
+    let stored = must_some(store.policy(1));
+    assert_eq!(stored.budget_used(), u32::MAX);
+    assert_eq!(stored.rate_used(), 1);
+    assert_eq!(stored.last_used_tick(), 31);
+}
+
+#[test]
+fn view_resolution_and_edit_store_edges_fail_closed() {
+    let layout = [ViewField {
+        key: name(b"title"),
+        value: text(b"Draft v1"),
+    }];
+    let actions = [ActionRef {
+        slot: name(b"primary"),
+        action: name(b"save_draft"),
+    }];
+    let mut library = ToolLibrary::new();
+    assert_eq!(must_ok(library.pin(1, &layout, &actions)), 1);
+    let mut edits = EditStore::new();
+    assert_eq!(
+        must_err(library.resolve(1, 1, &edits, 0)),
+        IntentError::InvalidEdit
+    );
+    assert_eq!(
+        must_err(library.resolve(1, 0, &edits, 7)),
+        IntentError::ViewVersionNotFound
+    );
+
+    let duplicate_layout = [layout[0], layout[0]];
+    assert_eq!(
+        must_err(library.publish_version(1, &duplicate_layout, &actions)),
+        IntentError::DuplicateViewField
+    );
+    let duplicate_actions = [actions[0], actions[0]];
+    assert_eq!(
+        must_err(library.publish_version(1, &layout, &duplicate_actions)),
+        IntentError::DuplicateActionSlot
+    );
+    assert_eq!(must_ok(library.latest_version(1)), 1);
+    let stored_v1 = must_ok(library.version(1, 1));
+    assert_eq!(stored_v1.version, 1);
+    assert_eq!(stored_v1.layout[0], Some(layout[0]));
+    assert_eq!(stored_v1.actions[0], Some(actions[0]));
+
+    let mut user = 1u32;
+    while user as usize <= MAX_EDIT_ENTRIES {
+        must_ok(edits.set_override(user, 1, name(b"body"), text(b"x")));
+        user += 1;
+    }
+    assert_eq!(
+        must_err(edits.set_override(9, 1, name(b"body"), text(b"y"))),
+        IntentError::EditLimitReached
+    );
+    must_ok(edits.clear_override(1, 1, name(b"body")));
+    must_ok(edits.set_override(9, 1, name(b"body"), text(b"y")));
+
+    let mut field_index = 1usize;
+    while field_index < MAX_VIEW_FIELDS {
+        must_ok(edits.set_override(2, 1, name(format!("k{field_index}").as_bytes()), text(b"v")));
+        field_index += 1;
+    }
+    must_ok(edits.set_override(2, 1, name(b"body"), text(b"updated")));
+    assert_eq!(
+        must_err(edits.set_override(2, 1, name(b"extra"), text(b"v"))),
+        IntentError::EditLimitReached
+    );
+    must_ok(edits.clear_override(2, 1, name(b"k1")));
+    must_ok(edits.set_override(2, 1, name(b"extra"), text(b"v")));
+    let resolved = must_ok(library.resolve(1, 1, &edits, 2));
+    assert_eq!(
+        resolved.field_value(name(b"title")),
+        Some(text(b"Draft v1"))
+    );
 }

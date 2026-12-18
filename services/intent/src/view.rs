@@ -51,7 +51,6 @@ pub struct ViewVersion {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct ViewTool {
-    id: ViewId,
     latest_version: u32,
     versions: [Option<ViewVersion>; MAX_VIEW_VERSIONS],
 }
@@ -145,7 +144,6 @@ impl ToolLibrary {
             actions: action_slots,
         });
         self.views[index] = Some(ViewTool {
-            id: view_id,
             latest_version: 1,
             versions,
         });
@@ -186,7 +184,6 @@ impl ToolLibrary {
         let Some(tool) = self.views[index].as_ref() else {
             return Err(IntentError::ViewNotFound);
         };
-        let _ = tool.id;
         Ok(tool.latest_version)
     }
 
@@ -213,6 +210,9 @@ impl ToolLibrary {
         edits: &EditStore,
         user: PrincipalId,
     ) -> Result<ResolvedView, IntentError> {
+        if user == 0 {
+            return Err(IntentError::InvalidEdit);
+        }
         let base = self.version(view_id, version)?;
         let overrides = edits.edits_for(user, view_id);
         let mut layout = [None; MAX_VIEW_FIELDS];

@@ -31,12 +31,12 @@ workspace `auxos-boot-handoff` crate.
   rejected unless every cycle includes a `EdgeKind::Loop` edge carrying a finite
   `max_iterations` (`1..=MAX_LOOP_ITERATIONS = 8`, total `<= MAX_TOTAL_LOOP_ITERATIONS = 16`)
   and an explicit `StopCondition`; budget ceilings are multiplied by the conservative
-  `loop_factor = 1 + sum(loop bounds)`. Costs and authority are checked against the intersected
-  limits; any private input reaching a provider with external privacy or an outbound
-  `NETWORK_WRITE`/`PUBLISH` effect requires the explicit `EXPORT_PRIVATE` right even when the
-  provider also holds a network handle. `ValidatedPlan` exposes a canonical SHA-256 digest over
-  the plan, edges, loops, and resolved provider descriptors (including provider name and
-  `revision`).
+  `loop_factor = 1 + sum(loop bounds)`. Costs and authority are checked against the supplied
+  limits intersected with `TaskSpec::limits`; any private input reaching a provider with external
+  privacy or an outbound `NETWORK_WRITE`/`PUBLISH` effect requires the explicit `EXPORT_PRIVATE`
+  right even when the provider also holds a network handle. `ValidatedPlan` exposes a canonical
+  SHA-256 digest over the plan, edges, loops, and resolved provider descriptors (including
+  provider name and `revision`).
 - **Approval binding and dispatch (`approval`)**: `ApprovalContext` binds payload digest,
   destination identity, canonical digest of current pinned input versions (`InputVersion`,
   non-zero versions, unique names), expiry tick, and policy version. `Approval::grant` refuses a
@@ -58,14 +58,15 @@ workspace `auxos-boot-handoff` crate.
   a policy.
 - **Versioned reusable views and manual edits (`view`)**: `ToolLibrary::pin` creates version 1
   of a view tool from layout fields and action references; `publish_version` retains up to
-  `MAX_VIEW_VERSIONS = 4` prior versions. `ViewVersion` stores layout (`MAX_VIEW_FIELDS = 4`)
-  and action references (`MAX_VIEW_ACTIONS = 3`) separately and contains no grants or rights.
-  `EditStore` stores manual field overrides separately keyed by `(user, view_id)` (up to
-  `MAX_EDIT_ENTRIES = 8` records, 4 overrides each). `ToolLibrary::resolve` overlays matching
-  user overrides on any requested version, so manual edits survive model refreshes and new
-  versions while old versions remain reusable; `clear_override` removes an edit. Resolved views
-  expose action identities only; planning/executing those actions still requires independent
-  authority, validation, and approval.
+  `MAX_VIEW_VERSIONS = 4` total versions (version 1 plus up to three refreshes). `ViewVersion`
+  stores layout (`MAX_VIEW_FIELDS = 4`) and action references (`MAX_VIEW_ACTIONS = 3`) separately
+  and contains no grants or rights. `EditStore` stores manual field overrides separately keyed
+  by `(user, view_id)` (up to `MAX_EDIT_ENTRIES = 8` records, 4 overrides each); user `0` is
+  rejected on resolution and edit operations. `ToolLibrary::resolve` overlays matching user
+  overrides on any requested version, so manual edits survive model refreshes and new versions
+  while old versions remain reusable; `clear_override` removes an edit. Resolved views expose
+  action identities only; planning/executing those actions still requires independent authority,
+  validation, and approval.
 
 ## Invariants
 

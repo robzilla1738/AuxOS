@@ -882,6 +882,7 @@ fn validate_node(
             if node.action.is_none() {
                 return Err(ViewError::MissingAction(node.key.clone()));
             }
+            reject_attribute(node, "text", !node.text.is_empty())?;
             reject_attribute(node, "value", !node.value.is_empty())?;
             reject_attribute(node, "editable", node.editable)?;
             if !node.children.is_empty() {

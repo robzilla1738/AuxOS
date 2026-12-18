@@ -31,8 +31,13 @@ view width=640 height=400 model=1 {
 - Roles: `group` (may have children), `text`, `button`, `input`, `checkbox`.
 - Node attributes: required `key`, `bounds=x,y,w,h`; optional `name` (accessible name), `text`,
   `value`, `action`, `editable=true|false`, `disabled=true|false`. String values may be quoted
-  with `\"` and `\\` escapes; `#` starts a comment line. Lines are bounded and fully parsed;
-  unknown/duplicate/missing attributes fail closed.
+  with `\"` and `\\` escapes; `#` starts a comment; lines are bounded and fully parsed;
+  unknown/duplicate/missing attributes fail closed. Role-inappropriate attributes fail closed
+  when set to non-empty/true values: `group` cannot set `text`, `value`, `editable`, or
+  `disabled`; `text` requires `text` and cannot set `value`, `editable`, or `disabled`;
+  `button` and `checkbox` require `name` and `action` and cannot set `text`, `value`, or
+  `editable`; `input` requires `name` and cannot set `text`. Explicit empty/false values
+  normalize to the absent default on bounded nodes.
 - Limits: source <=8192 bytes, <=64 nodes, depth <=8, <=16 actions, <=16 tokens/line, <=192-byte
   tokens, accessible names <=96 bytes, visible text and edit values <=128 bytes, <=32 preserved
   edit entries.
