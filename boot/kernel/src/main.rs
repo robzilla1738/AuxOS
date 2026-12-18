@@ -9,7 +9,7 @@ mod ipc;
 mod layout;
 mod memory;
 mod paging;
-#[cfg(feature = "port-runtime")]
+#[cfg(any(feature = "port-runtime", feature = "surface-runtime"))]
 mod port_user;
 mod process;
 mod sched;

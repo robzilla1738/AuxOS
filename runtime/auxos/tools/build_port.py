@@ -467,7 +467,9 @@ def find_bytemuck_root(explicit: Path | None) -> Path:
     )
 
 
-def stage_workspace(rune_root: Path, bytemuck_root: Path, work_dir: Path) -> Path:
+def stage_workspace(
+    rune_root: Path, bytemuck_root: Path, work_dir: Path, include_surface: bool = False
+) -> Path:
     global RUNE, AUX
     RUNE = rune_root
     stage = work_dir
@@ -484,6 +486,12 @@ def stage_workspace(rune_root: Path, bytemuck_root: Path, work_dir: Path) -> Pat
                 AUX / item,
                 ignore=shutil.ignore_patterns("target", "__pycache__"),
             )
+    if include_surface:
+        shutil.copytree(
+            REPO / "ui" / "platform",
+            AUX / "surface-platform",
+            ignore=shutil.ignore_patterns("target", "__pycache__", "tests"),
+        )
 
     deps = AUX / "deps/crates"
     deps.mkdir(parents=True)
@@ -527,6 +535,8 @@ def stage_workspace(rune_root: Path, bytemuck_root: Path, work_dir: Path) -> Pat
         "rune-json": {"path": "deps/crates/rune-json"},
         "rune-sha": {"path": "deps/crates/rune-sha"},
     }
+    if include_surface:
+        user_deps["auxos-surface-platform"] = {"path": "surface-platform"}
     ws_deps: dict[str, dict] = {}
     for name, rel in known.items():
         spec: dict = {"path": rel}
@@ -570,6 +580,8 @@ def stage_workspace(rune_root: Path, bytemuck_root: Path, work_dir: Path) -> Pat
 
 
     members = [".", "std-shim", "procwatch", "vendor/rune-libm"]
+    if include_surface:
+        members.append("surface-platform")
     for crate in SELECTED:
         if crate == "rune-libm":
             continue
@@ -614,6 +626,13 @@ def stage_workspace(rune_root: Path, bytemuck_root: Path, work_dir: Path) -> Pat
             }
         },
     }
+    if include_surface:
+        root["bin"] = [
+            {
+                "name": "auxos-surface-inspector",
+                "path": "src/surface_inspector.rs",
+            }
+        ]
     (AUX / "Cargo.toml").write_text(toml_dump(root), encoding="utf-8")
     return AUX
 
@@ -624,6 +643,7 @@ def build_user_elf(
     output: Path,
     rune_root: Path,
     bytemuck_root: Path,
+    bin_name: str = "auxos-port-runtime",
 ) -> dict:
     target_json_dir = REPO / "runtime" / "auxos"
     linker_script = target_json_dir / "user.ld"
@@ -646,6 +666,8 @@ def build_user_elf(
         "--target",
         "x86_64-auxos-user",
         "--offline",
+        "--bin",
+        bin_name,
         "--target-dir",
         str(target_dir),
     ]
@@ -654,9 +676,9 @@ def build_user_elf(
         sys.stderr.write(result.stdout)
         sys.stderr.write(result.stderr)
         raise SystemExit(f"PORT runtime build failed with exit {result.returncode}")
-    elf = target_dir / "x86_64-auxos-user/release/auxos-port-runtime"
+    elf = target_dir / "x86_64-auxos-user/release" / bin_name
     if not elf.is_file():
-        raise SystemExit(f"PORT runtime ELF missing after build: {elf}")
+        raise SystemExit(f"runtime ELF missing after build: {elf}")
     output.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(elf, output)
     return {
@@ -665,6 +687,7 @@ def build_user_elf(
         "rune_revision": PINNED_RUNE_REV,
         "rune_root": str(rune_root),
         "bytemuck_version": PINNED_BYTEMUCK_VERSION,
+        "bin": bin_name,
         "stage_root": str(stage_root),
     }
 
@@ -695,6 +718,12 @@ def main() -> int:
     parser.add_argument("--rune-source", type=Path, default=None, help="Pinned Rune checkout override")
     parser.add_argument("--bytemuck-source", type=Path, default=None, help="Pinned bytemuck source override")
     parser.add_argument("--report", type=Path, default=None, help="Optional JSON provenance/build report")
+    parser.add_argument(
+        "--bin",
+        choices=("auxos-port-runtime", "auxos-surface-inspector"),
+        default="auxos-port-runtime",
+        help="Userspace binary to build (surface inspector includes ui/platform)",
+    )
     args = parser.parse_args()
 
     rune_root = find_rune_root(args.rune_source)
@@ -709,8 +738,16 @@ def main() -> int:
         work_dir = args.work_dir.resolve()
         work_dir.mkdir(parents=True, exist_ok=True)
     target_dir = args.target_dir.resolve() if args.target_dir is not None else work_dir / "target"
-    stage_root = stage_workspace(rune_root, bytemuck_root, work_dir)
-    info = build_user_elf(stage_root, target_dir, args.output.resolve(), rune_root, bytemuck_root)
+    include_surface = args.bin == "auxos-surface-inspector"
+    stage_root = stage_workspace(rune_root, bytemuck_root, work_dir, include_surface=include_surface)
+    info = build_user_elf(
+        stage_root,
+        target_dir,
+        args.output.resolve(),
+        rune_root,
+        bytemuck_root,
+        bin_name=args.bin,
+    )
     info["rune_tree_sha256"] = provenance["tree_sha256"]
     info["rune_git_rev"] = provenance["git_rev"]
     info["bytemuck_tree_sha256"] = PINNED_BYTEMUCK_TREE_SHA256
@@ -718,7 +755,7 @@ def main() -> int:
         args.report.parent.mkdir(parents=True, exist_ok=True)
         args.report.write_text(json.dumps(info, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     print(
-        f"PORT runtime ELF: {info['output']} sha256={info['output_sha256']} "
+        f"runtime ELF ({info['bin']}): {info['output']} sha256={info['output_sha256']} "
         f"rune_rev={PINNED_RUNE_REV}"
     )
     if temp_ctx is not None:

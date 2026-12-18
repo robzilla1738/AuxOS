@@ -73,5 +73,9 @@ dependencies = [
 ]
 
 [[package]]
+name = "auxos-surface-platform"
+version = "0.1.0"
+
+[[package]]
 name = "auxos-tasks"
 version = "0.1.0"

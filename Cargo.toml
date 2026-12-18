@@ -13,6 +13,7 @@ members = [
     "services/supervisor",
     "spec/authority",
     "spec/tasks",
+    "ui/platform",
 ]
 exclude = [
     "boot",

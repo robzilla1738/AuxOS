@@ -20,11 +20,22 @@ const PF_X: u32 = 1;
 const PF_W: u32 = 2;
 const PF_R: u32 = 4;
 
+#[cfg(feature = "port-runtime")]
 static USER_ELF: &[u8] = include_bytes!(env!("AUXOS_PORT_USER_ELF"));
 
+#[cfg(feature = "surface-runtime")]
+static SURFACE_ELF: &[u8] = include_bytes!(env!("AUXOS_SURFACE_USER_ELF"));
+
 /// Embedded PORT user ELF bytes compiled into the kernel image.
+#[cfg(feature = "port-runtime")]
 pub(crate) fn user_elf() -> &'static [u8] {
     USER_ELF
+}
+
+/// Embedded SURFACE grant inspector user ELF bytes compiled into the kernel image.
+#[cfg(feature = "surface-runtime")]
+pub(crate) fn surface_elf() -> &'static [u8] {
+    SURFACE_ELF
 }
 
 /// Structured ELF validation or mapping failures.

@@ -41,6 +41,7 @@ BASE_BUILD_INPUTS = (
     "services/supervisor",
     "spec/authority",
     "spec/tasks",
+    "ui/platform",
     "build/pins.lock.json",
     "build/verify.py",
     "build/fixture",
@@ -65,6 +66,7 @@ TASK_INPUTS = {
     "KEYS": BASE_BUILD_INPUTS + ("services/identity",),
     "STORE": BASE_BUILD_INPUTS + ("services/storage",),
     "MEM": BASE_BUILD_INPUTS + ("services/memory",),
+    "SURFACE": BASE_BUILD_INPUTS + ("boot", "runtime/auxos", "ui/host"),
 }
 
 
@@ -627,6 +629,7 @@ ROOT_WORKSPACE_MEMBER_DIRS = (
     "services/supervisor",
     "spec/authority",
     "spec/tasks",
+    "ui/platform",
 )
 
 
@@ -3084,6 +3087,303 @@ def execute_verify_port(
     return report
 
 
+def execute_verify_surface(
+    pins: dict,
+    pin_report: dict,
+    repo_root: Path,
+    out_dir: Path,
+    invoked_command: list[str],
+) -> dict:
+    platform_dir = repo_root / "ui" / "platform"
+    platform_manifest = platform_dir / "Cargo.toml"
+    platform_lib = platform_dir / "src" / "lib.rs"
+    platform_test = platform_dir / "tests" / "surface_contract.rs"
+    host_dir = repo_root / "ui" / "host"
+    host_manifest = host_dir / "Cargo.toml"
+    runtime_dir = repo_root / "runtime" / "auxos"
+    surface_src = runtime_dir / "src" / "surface_inspector.rs"
+    surface_harness = repo_root / "boot" / "qemu" / "run_surface_test.py"
+    root_manifest = repo_root / "Cargo.toml"
+    for path in (
+        platform_manifest,
+        platform_lib,
+        platform_test,
+        host_manifest,
+        surface_src,
+        surface_harness,
+    ):
+        require_task_path(path, "SURFACE")
+
+    source_state = git_source_state(repo_root, TASK_INPUTS["SURFACE"])
+    logs_dir = out_dir / "logs"
+    env = task_env(pins)
+    stable = pins["rust_host"]["toolchain"]
+    nightly = pins["rust_kernel_nightly"]["toolchain"]
+    drill_marker = "SURFACE_DRILL status=pass"
+
+    with tempfile.TemporaryDirectory(prefix="auxos-surface-verify-") as tmp:
+        tmp_root = Path(tmp)
+        target_dir = tmp_root / "target"
+        clippy_dir = tmp_root / "clippy"
+        rune_target = tmp_root / "rune-target"
+        host_export = tmp_root / "host-export"
+        host_env, extra_cargo_args, host_dependency_isolation = rune_cargo_env(
+            pins, host_dir, tmp_root
+        )
+        host_export_res = run_checked(
+            [
+                "cargo",
+                f"+{stable}",
+                "run",
+                *extra_cargo_args,
+                "--manifest-path",
+                str(host_manifest),
+                "--offline",
+                "--locked",
+                "--target-dir",
+                str(rune_target),
+                "--bin",
+                "export_fixture",
+                "--",
+                "--out",
+                str(host_export),
+            ],
+            cwd=host_dir,
+            env=host_env,
+            log_path=logs_dir / "surface-host-export.log",
+            label="SURFACE host semantic fixture export",
+        )
+        for fixture_name in ("semantic_tree.json", "keyboard_script.json"):
+            fixture_path = host_export / fixture_name
+            if not fixture_path.is_file():
+                raise VerificationError(f"SURFACE host fixture export missing {fixture_name}")
+        fmt_platform = run_checked(
+            [
+                "cargo",
+                f"+{stable}",
+                "fmt",
+                "--manifest-path",
+                str(root_manifest),
+                "-p",
+                "auxos-surface-platform",
+                "--",
+                "--check",
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "surface-platform-fmt.log",
+            label="SURFACE platform cargo fmt",
+        )
+        clippy_platform = run_checked(
+            [
+                "cargo",
+                f"+{stable}",
+                "clippy",
+                "--manifest-path",
+                str(root_manifest),
+                "-p",
+                "auxos-surface-platform",
+                "--all-targets",
+                "--offline",
+                "--locked",
+                "--target-dir",
+                str(clippy_dir),
+                "--",
+                "-D",
+                "warnings",
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "surface-platform-clippy.log",
+            label="SURFACE platform cargo clippy",
+        )
+        test_platform = run_checked(
+            [
+                "cargo",
+                f"+{stable}",
+                "test",
+                "--manifest-path",
+                str(root_manifest),
+                "-p",
+                "auxos-surface-platform",
+                "--offline",
+                "--locked",
+                "--target-dir",
+                str(target_dir),
+                "--",
+                "--nocapture",
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "surface-platform-test.log",
+            label="SURFACE platform cargo test",
+        )
+        platform_log = (logs_dir / "surface-platform-test.log").read_text(encoding="utf-8")
+        if drill_marker not in platform_log:
+            raise VerificationError("SURFACE drill summary marker missing from platform test log")
+
+        fmt_boot = run_checked(
+            [
+                "cargo",
+                f"+{stable}",
+                "fmt",
+                "--manifest-path",
+                str(repo_root / "boot" / "Cargo.toml"),
+                "--all",
+                "--",
+                "--check",
+            ],
+            cwd=repo_root / "boot",
+            env=env,
+            log_path=logs_dir / "surface-boot-fmt.log",
+            label="SURFACE boot cargo fmt",
+        )
+        qemu_dir = tmp_root / "qemu"
+        surface_report_path = out_dir / "surface-report.json"
+        qemu_res = run_checked(
+            [
+                sys.executable,
+                "-B",
+                "-O",
+                str(surface_harness),
+                "--target-dir",
+                str(qemu_dir),
+                "--host-fixture-dir",
+                str(host_export),
+                "--report",
+                str(surface_report_path),
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "surface-qemu.log",
+            label="SURFACE QEMU harness",
+        )
+        if not surface_report_path.is_file():
+            raise VerificationError("SURFACE QEMU harness did not write surface-report.json")
+        surface_payload = json.loads(surface_report_path.read_text(encoding="utf-8"))
+        if surface_payload.get("status") != "PASS":
+            raise VerificationError(
+                f"SURFACE QEMU report did not pass: status={surface_payload.get('status')!r}"
+            )
+        host_compare = surface_payload.get("host_semantic_fixture", {})
+        if (
+            host_compare.get("snapshots_matched") != 5
+            or host_compare.get("steps_matched") != 9
+            or host_compare.get("all_projection_hashes_matched") is not True
+        ):
+            raise VerificationError(f"SURFACE host semantic comparison failed: {host_compare}")
+        if not surface_payload.get("peer_lines_after_revoke"):
+            raise VerificationError("SURFACE unrelated peer did not continue after revoke")
+
+        user_elf = qemu_dir / "auxos-surface-inspector"
+        stage_root = qemu_dir / "stage" / "auxos"
+        require_task_path(user_elf, "SURFACE")
+        require_task_path(stage_root / "Cargo.toml", "SURFACE")
+        surface_env = dict(env)
+        surface_env["AUXOS_SURFACE_USER_ELF"] = str(user_elf)
+        clippy_kernel = run_checked(
+            [
+                "cargo",
+                f"+{nightly}",
+                "clippy",
+                "--manifest-path",
+                str(repo_root / "boot" / "Cargo.toml"),
+                "-p",
+                "auxos-boot-kernel",
+                "--features",
+                "surface-runtime",
+                "-Z",
+                "build-std=core,compiler_builtins",
+                "-Z",
+                "build-std-features=compiler-builtins-mem",
+                "--target",
+                "x86_64-unknown-none",
+                "--offline",
+                "--locked",
+                "--target-dir",
+                str(clippy_dir),
+                "--",
+                "-D",
+                "warnings",
+            ],
+            cwd=repo_root / "boot",
+            env=surface_env,
+            log_path=logs_dir / "surface-clippy-kernel.log",
+            label="SURFACE boot kernel clippy",
+        )
+        runtime_env = dict(env)
+        runtime_env["RUST_TARGET_PATH"] = str(runtime_dir)
+        runtime_env["RUSTFLAGS"] = (
+            "-Zunstable-options "
+            f"-Clink-arg=-T{runtime_dir / 'user.ld'} "
+            "-Clink-arg=--build-id=none"
+        )
+        clippy_runtime = run_checked(
+            [
+                "cargo",
+                f"+{nightly}",
+                "clippy",
+                "--no-deps",
+                "-Z",
+                "build-std=core,alloc",
+                "-Z",
+                "build-std-features=compiler-builtins-mem",
+                "--target",
+                "x86_64-auxos-user",
+                "--offline",
+                "--target-dir",
+                str(tmp_root / "runtime-clippy"),
+                "-p",
+                "auxos-port-runtime",
+                "-p",
+                "auxos-surface-platform",
+                "--bin",
+                "auxos-surface-inspector",
+                "--",
+                "-D",
+                "warnings",
+            ],
+            cwd=stage_root,
+            env=runtime_env,
+            log_path=logs_dir / "surface-clippy-runtime.log",
+            label="SURFACE runtime clippy",
+        )
+
+    report = task_report_header("SURFACE", source_state, invoked_command, pin_report)
+    report["dependency_isolation"] = host_dependency_isolation
+    report["environment"] = "qemu-emulated-x86_64"
+    report["artifacts"] = {
+        "drill_marker": drill_marker,
+        "surface_report": surface_report_path.name,
+        "surface_report_sha256": sha256_file(surface_report_path),
+        "host_semantic_tree_sha256": surface_payload["host_semantic_fixture"][
+            "semantic_tree_sha256"
+        ],
+        "host_keyboard_script_sha256": surface_payload["host_semantic_fixture"][
+            "keyboard_script_sha256"
+        ],
+        "host_snapshots_matched": host_compare["snapshots_matched"],
+        "host_steps_matched": host_compare["steps_matched"],
+        "granted_frame_sha256": surface_payload.get("granted_frame_sha256"),
+        "revoked_frame_sha256": surface_payload.get("revoked_frame_sha256"),
+        "peer_lines_after_revoke": len(surface_payload.get("peer_lines_after_revoke", [])),
+        "kernel_line": surface_payload.get("kernel_line"),
+        "symbol_audit": surface_payload.get("symbol_audit", {}),
+    }
+    report["steps"] = [
+        step_record("surface_host_export", host_export_res),
+        step_record("surface_platform_fmt", fmt_platform),
+        step_record("surface_platform_clippy", clippy_platform),
+        step_record("surface_platform_test", test_platform),
+        step_record("surface_boot_fmt", fmt_boot),
+        step_record("surface_qemu", qemu_res),
+        step_record("surface_clippy_kernel", clippy_kernel),
+        step_record("surface_clippy_runtime", clippy_runtime),
+    ]
+    write_json(out_dir / "report.json", report)
+    return report
+
+
 TASK_EXECUTORS = {
     "BASE": execute_verify_base,
     "BOARD": execute_verify_board,
@@ -3095,6 +3395,7 @@ TASK_EXECUTORS = {
     "PORT": execute_verify_port,
     "IPC": execute_verify_ipc,
     "CAPS": execute_verify_caps,
+    "SURFACE": execute_verify_surface,
     "BLOCK": execute_verify_block,
     "SERV": execute_verify_serv,
     "KEYS": execute_verify_keys,
@@ -3109,6 +3410,7 @@ R0_TASK_ORDER = (
     "VM",
     "IPC",
     "CAPS",
+    "SURFACE",
     "BLOCK",
     "SERV",
     "KEYS",
@@ -3181,6 +3483,7 @@ def build_parser() -> argparse.ArgumentParser:
         ("verify-port", "Run the pin-gated PORT native Rune text/CpuPainter verification suite", "PORT"),
         ("verify-ipc", "Run the pin-gated IPC verification suite and write isolated report", "IPC"),
         ("verify-caps", "Run the pin-gated CAPS verification suite and write isolated report", "CAPS"),
+        ("verify-surface", "Run the pin-gated SURFACE display/input/grant-inspector verification suite", "SURFACE"),
         ("verify-block", "Run the pin-gated BLOCK verification suite and write isolated report", "BLOCK"),
         ("verify-serv", "Run the pin-gated SERV verification suite and write isolated report", "SERV"),
         ("verify-keys", "Run the pin-gated KEYS verification suite and write isolated report", "KEYS"),
@@ -3225,6 +3528,7 @@ VERIFY_SUBCOMMAND_TO_TASK = {
     "verify-port": "PORT",
     "verify-ipc": "IPC",
     "verify-caps": "CAPS",
+    "verify-surface": "SURFACE",
     "verify-block": "BLOCK",
     "verify-serv": "SERV",
     "verify-keys": "KEYS",

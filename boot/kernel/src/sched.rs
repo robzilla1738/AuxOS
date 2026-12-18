@@ -9,8 +9,9 @@ use crate::arch::{self, USER_CS, USER_DS};
 use crate::memory;
 use crate::paging::{self, PagingError};
 use crate::process::{
-    MAX_USER_MESSAGE, PORT_KIND, STATUS_FAULT, SysError, USER_CODE_BASE, USER_DATA_BASE,
-    USER_STACK_BASE, USER_STACK_PAGES, USER_STACK_TOP, WORKER_FAULT_KIND, WORKER_OK_KIND,
+    MAX_USER_MESSAGE, PORT_KIND, STATUS_FAULT, SURFACE_KIND, SURFACE_PEER_KIND, SysError,
+    USER_CODE_BASE, USER_DATA_BASE, USER_STACK_BASE, USER_STACK_PAGES, USER_STACK_TOP,
+    WORKER_FAULT_KIND, WORKER_OK_KIND,
 };
 use crate::serial::{self, EXIT_VM_FAILED};
 use crate::serial_println;
@@ -25,11 +26,11 @@ const USER_RFLAGS: u64 = 0x202;
 const MAX_EVENTS: usize = 128;
 const MAX_EVENT_MESSAGE: usize = MAX_USER_MESSAGE;
 /// High user stack region reserved for the unprivileged PORT runtime (2 MiB).
-#[cfg(feature = "port-runtime")]
+#[cfg(any(feature = "port-runtime", feature = "surface-runtime"))]
 const PORT_STACK_BASE: u64 = 0x7F00_0000;
-#[cfg(feature = "port-runtime")]
+#[cfg(any(feature = "port-runtime", feature = "surface-runtime"))]
 const PORT_STACK_PAGES: u64 = 512;
-#[cfg(feature = "port-runtime")]
+#[cfg(any(feature = "port-runtime", feature = "surface-runtime"))]
 const PORT_STACK_TOP: u64 = PORT_STACK_BASE + PORT_STACK_PAGES * PAGE_SIZE;
 /// Anonymous heap window for PORT's `SYS_MAP_ANON` allocations.
 const PORT_HEAP_BASE: u64 = 0x5000_0000;
@@ -233,7 +234,7 @@ pub(crate) fn record_user_log(pid: u64, message: &[u8]) -> bool {
     if message.is_empty() || message.len() > MAX_EVENT_MESSAGE {
         return false;
     }
-    if message.starts_with(b"AUXOS_PORT_") {
+    if message.starts_with(b"AUXOS_PORT_") || message.starts_with(b"AUXOS_SURFACE_") {
         let Ok(text) = core::str::from_utf8(message) else {
             return false;
         };
@@ -293,7 +294,7 @@ fn flush_events() {
                 Ok(text) => text,
                 Err(_) => continue,
             };
-            if message.starts_with("AUXOS_PORT_") {
+            if message.starts_with("AUXOS_PORT_") || message.starts_with("AUXOS_SURFACE_") {
                 serial_println!("{}", message);
             } else {
                 serial_println!("AUXOS_VM_USER pid={} msg={}", entry.pid, message);
@@ -425,6 +426,7 @@ fn create_task(kind: u64, parent: Option<u64>, can_spawn: bool) -> Result<usize,
         0 => user_blob::supervisor(),
         WORKER_FAULT_KIND => user_blob::worker_fault(),
         WORKER_OK_KIND => user_blob::worker_ok(),
+        SURFACE_PEER_KIND => user_blob::surface_peer(),
         _ => return Err(SysError::InvalidArgument),
     };
     if blob.is_empty() || blob.len() > PAGE_SIZE_USIZE {
@@ -653,7 +655,7 @@ fn terminate_current(code: u64, fault: Option<FaultRecord>) -> ! {
         vm_fail("exit_without_task");
     };
     let task = read_task(index);
-    let legacy_zero_check = task.kind != PORT_KIND;
+    let legacy_zero_check = task.kind != PORT_KIND && task.kind != SURFACE_KIND;
     let data_frame = if legacy_zero_check {
         paging::lookup_mapping(task.pml4, USER_DATA_BASE).map(|e| e.physical_address())
     } else {
@@ -729,7 +731,10 @@ pub(crate) fn map_anon_current(pages: u64) -> Result<u64, SysError> {
     }
     let index = current_index().ok_or(SysError::NotFound)?;
     let mut task = read_task(index);
-    if task.state != ThreadState::Running || task.kind != PORT_KIND || task.anon_next == 0 {
+    if task.state != ThreadState::Running
+        || (task.kind != PORT_KIND && task.kind != SURFACE_KIND)
+        || task.anon_next == 0
+    {
         return Err(SysError::NotPermitted);
     }
     let bytes = pages.checked_mul(PAGE_SIZE).ok_or(SysError::OutOfMemory)?;
@@ -1020,6 +1025,166 @@ pub(crate) fn run_port(elf: &[u8]) -> Result<(), PortError> {
     serial_println!(
         "AUXOS_PORT_KERNEL status=pass pid={} entry={:#x} stack_pages={} frame_leak=0",
         pid,
+        entry,
+        PORT_STACK_PAGES
+    );
+    Ok(())
+}
+
+/// Structured failures from the embedded SURFACE inspector plus unrelated peer run.
+#[cfg(feature = "surface-runtime")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum SurfaceError {
+    Space,
+    Load(crate::port_user::PortLoadError),
+    Stack,
+    Limit,
+    TaskState,
+    Exit,
+    Reclaim,
+    FrameLeak,
+    Probe,
+    NoPreemption,
+}
+
+#[cfg(feature = "surface-runtime")]
+impl SurfaceError {
+    pub(crate) const fn as_str(self) -> &'static str {
+        match self {
+            Self::Space => "create_space",
+            Self::Load(err) => err.as_str(),
+            Self::Stack => "map_stack",
+            Self::Limit => "task_limit",
+            Self::TaskState => "task_state",
+            Self::Exit => "surface_exit_nonzero",
+            Self::Reclaim => "reclaim_error",
+            Self::FrameLeak => "frame_leak",
+            Self::Probe => "frame_probe",
+            Self::NoPreemption => "no_surface_preemption",
+        }
+    }
+}
+
+/// Load and run the SURFACE inspector alongside an unrelated peer process.
+#[cfg(feature = "surface-runtime")]
+pub(crate) fn run_surface(elf: &[u8]) -> Result<(), SurfaceError> {
+    let baseline = memory::stats().allocated;
+    let free_tasks = (0..MAX_TASKS)
+        .filter(|&index| read_task(index).state == ThreadState::Unused)
+        .count();
+    if free_tasks < 2 {
+        return Err(SurfaceError::Limit);
+    }
+    let pml4 = paging::create_user_space().map_err(|_| SurfaceError::Space)?;
+    let entry = match crate::port_user::load_into(pml4, elf) {
+        Ok(entry) => entry,
+        Err(err) => {
+            let _ = paging::destroy_user_space(pml4);
+            return Err(SurfaceError::Load(err));
+        }
+    };
+    for page_index in 0..PORT_STACK_PAGES {
+        let vaddr = PORT_STACK_BASE + page_index * PAGE_SIZE;
+        let frame = match memory::alloc_frame() {
+            Ok(frame) => frame,
+            Err(_) => {
+                let _ = paging::destroy_user_space(pml4);
+                return Err(SurfaceError::Stack);
+            }
+        };
+        if paging::map_user_page(pml4, vaddr, frame, PagePermissions::USER_DATA).is_err() {
+            let _ = memory::free_frame(frame);
+            let _ = paging::destroy_user_space(pml4);
+            return Err(SurfaceError::Stack);
+        }
+    }
+    let Some(inspector_index) = find_free_task() else {
+        let _ = paging::destroy_user_space(pml4);
+        return Err(SurfaceError::Limit);
+    };
+    let inspector_pid = NEXT_PID.fetch_add(1, Ordering::SeqCst);
+    let stack_top = kernel_stack_top(inspector_index);
+    let saved_rsp = initialize_thread_stack(stack_top);
+    write_task(
+        inspector_index,
+        Task {
+            pid: inspector_pid,
+            parent: None,
+            state: ThreadState::Runnable,
+            status: 0,
+            pml4,
+            kernel_stack_top: stack_top,
+            saved_rsp,
+            user_entry: entry,
+            user_rsp: PORT_STACK_TOP,
+            quantum_left: QUANTUM_TICKS,
+            can_spawn: false,
+            kind: SURFACE_KIND,
+            anon_next: PORT_HEAP_BASE,
+        },
+    );
+    let peer_index = match create_task(SURFACE_PEER_KIND, None, false) {
+        Ok(index) => index,
+        Err(err) => {
+            let inspector = read_task(inspector_index);
+            if inspector.pml4 != 0 {
+                let _ = paging::destroy_user_space(inspector.pml4);
+            }
+            write_task(inspector_index, Task::empty());
+            return Err(match err {
+                SysError::LimitReached => SurfaceError::Limit,
+                _ => SurfaceError::Stack,
+            });
+        }
+    };
+    let peer_pid = read_task(peer_index).pid;
+    let preemptions_before = PREEMPTIONS.load(Ordering::SeqCst);
+    run_until_no_runnable();
+    let preemptions_surface = PREEMPTIONS
+        .load(Ordering::SeqCst)
+        .saturating_sub(preemptions_before);
+    flush_events();
+    let inspector = read_task(inspector_index);
+    let peer = read_task(peer_index);
+    write_task(inspector_index, Task::empty());
+    write_task(peer_index, Task::empty());
+    if inspector.state != ThreadState::Zombie || peer.state != ThreadState::Zombie {
+        return Err(SurfaceError::TaskState);
+    }
+    if inspector.status != 0 || peer.status != 0 {
+        serial_println!(
+            "AUXOS_SURFACE_EXIT inspector_pid={} inspector_status={} peer_pid={} peer_status={}",
+            inspector.pid,
+            inspector.status,
+            peer.pid,
+            peer.status
+        );
+        return Err(SurfaceError::Exit);
+    }
+    if preemptions_surface == 0 {
+        return Err(SurfaceError::NoPreemption);
+    }
+    if RECLAIM_ERRORS.load(Ordering::SeqCst) != 0 {
+        return Err(SurfaceError::Reclaim);
+    }
+    if memory::stats().allocated != baseline {
+        return Err(SurfaceError::FrameLeak);
+    }
+    let probe = memory::alloc_frame().map_err(|_| SurfaceError::Probe)?;
+    if !memory::frame_is_zero(probe) {
+        let _ = memory::free_frame(probe);
+        return Err(SurfaceError::Probe);
+    }
+    if memory::free_frame(probe).is_err() {
+        return Err(SurfaceError::Reclaim);
+    }
+    if memory::stats().allocated != baseline {
+        return Err(SurfaceError::FrameLeak);
+    }
+    serial_println!(
+        "AUXOS_SURFACE_KERNEL status=pass inspector_pid={} peer_pid={} entry={:#x} stack_pages={} peer_exit=0 inspector_exit=0 preemptions=observed frame_leak=0",
+        inspector_pid,
+        peer_pid,
         entry,
         PORT_STACK_PAGES
     );

@@ -11,7 +11,7 @@ Zero third-party crates are required; every artifact builds 100% offline with `-
 | `boot/handoff/` | `no_std` (host-testable) | Versioned `#[repr(C)]` `BootHandoff` ABI, pure `#![no_std]` SHA-256, and strict pre-dereference & placement validation (`validate`, `validate_kernel_placement`, `validate_raw`). |
 | `boot/kernel/` | `x86_64-unknown-none` | Freestanding ELF64 kernel (`linker.ld`), COM1 16550 serial driver, GDT + TSS (IST1 double-fault stack) + 256-vector IDT with Ring-3 code/data selectors, handoff & placement validation, live `.text`+`.rodata` SHA-256 self-check, `#BP` self-test, physical-frame allocator, W^X 4-level paging + direct map, per-process user address spaces, LAPIC timer preemption, thread state, Ring-3 syscall/supervisor workflow, fault containment, and QEMU shutdown. |
 | `boot/uefi-loader/` | `x86_64-unknown-uefi` | Minimal zero-dependency UEFI PE/COFF loader (`BOOTX64.EFI`): loads `\EFI\AUXOS\KERNEL.ELF`, validates & maps `PT_LOAD` segments, computes raw-ELF and loaded `.text`+`.rodata` SHA-256 measurements, discovers ACPI RSDP + GOP framebuffer + dynamically sized coalesced UEFI memory map, calls `ExitBootServices`, and jumps to `_start` with `rdi = &handoff`. |
-| `boot/qemu/` | Python 3.10+ stdlib | Pinned QEMU machine profile (`machine.json`) and end-to-end live verification harnesses: `run_boot_test.py` (`BOOT`), `run_vm_test.py` (`VM`), `run_ipc_test.py` (`IPC`), `run_caps_test.py` (`CAPS`), and `run_port_test.py` (`PORT`, cold boots of the opt-in `port-runtime` kernel embedding the unprivileged Rune CPU text scene). |
+| `boot/qemu/` | Python 3.10+ stdlib | Pinned QEMU machine profile (`machine.json`) and end-to-end live verification harnesses: `run_boot_test.py` (`BOOT`), `run_vm_test.py` (`VM`), `run_ipc_test.py` (`IPC`), `run_caps_test.py` (`CAPS`), `run_port_test.py` (`PORT`, cold boots of the opt-in `port-runtime` kernel embedding the unprivileged Rune CPU text scene), and `run_surface_test.py` (`SURFACE`, native grant inspector + unrelated peer with host semantic fixture comparison). |
 
 ## `BootHandoff` ABI v1 Contract
 
@@ -65,6 +65,9 @@ Every line emitted by the kernel or loader uses space-delimited `TAG key=value .
     - `AUXOS_VM_SUMMARY status=pass supervisor=user_mode processes=3 fault_contained=1 spawn_denied=1 reclamation=complete`
   - Optional PORT sequence (only when built `--features port-runtime`; default BOOT/VM builds emit none):
     - Unprivileged `AUXOS_PORT_*` lines from the native Rune scene (allocator/sync/JSON/text/clock/frame hash/GPU rejection+recovery/runtime pass), plus `AUXOS_PORT_KERNEL status=pass pid=4 entry=0x40000000 stack_pages=512 frame_leak=0`.
+    - The existing `AUXOS_VM_*` records and `AUXOS_BOOT_READY status=ok` are unchanged.
+  - Optional SURFACE sequence (only when built `--features surface-runtime`; default BOOT/VM builds emit none):
+    - `AUXOS_SURFACE_FRAME`/`SNAPSHOT`/`SCRIPT`/`FIXTURE`/`SEMANTIC`/`DISPLAY`/`INPUT`/`POLICY`/`REVOKE`/`RUNTIME` records from the unprivileged native grant inspector and unrelated `AUXOS_SURFACE_PEER` progress/done records, plus `AUXOS_SURFACE_KERNEL status=pass inspector_pid=4 peer_pid=5 entry=0x40000000 stack_pages=512 peer_exit=0 inspector_exit=0 preemptions=observed frame_leak=0`.
     - The existing `AUXOS_VM_*` records and `AUXOS_BOOT_READY status=ok` are unchanged.
   - `AUXOS_BOOT_READY status=ok`
 - Malformed handoff rejection:
@@ -141,6 +144,15 @@ python3 -B -O /Users/robert/Desktop/AuxOS/boot/qemu/run_port_test.py \
   --report /tmp/auxos-port-target/port-report.json
 /Users/robert/Desktop/AuxOS/build/verify.py verify-port \
   --out-dir /tmp/auxos-port-verify
+
+# 11. SURFACE native grant inspector + unrelated peer verification (cold QEMU boots,
+#     host semantic fixture comparison, display/input/fence checks)
+python3 -B -O /Users/robert/Desktop/AuxOS/boot/qemu/run_surface_test.py \
+  --target-dir /tmp/auxos-surface-target \
+  --host-fixture-dir /tmp/auxos-rune-run1 \
+  --report /tmp/auxos-surface-target/surface-report.json
+/Users/robert/Desktop/AuxOS/build/verify.py verify-surface \
+  --out-dir /tmp/auxos-surface-verify
 ```
 
 The `port-runtime` kernel build requires the userspace ELF path in

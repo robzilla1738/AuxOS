@@ -40,6 +40,10 @@ pub(crate) const WORKER_FAULT_KIND: u64 = 1;
 pub(crate) const WORKER_OK_KIND: u64 = 2;
 /// Dedicated process image kind for the unprivileged native PORT runtime.
 pub(crate) const PORT_KIND: u64 = 3;
+/// Dedicated process image kind for the unprivileged native SURFACE inspector.
+pub(crate) const SURFACE_KIND: u64 = 4;
+/// Dedicated process image kind for the unrelated SURFACE peer process.
+pub(crate) const SURFACE_PEER_KIND: u64 = 5;
 
 /// Syscall errors encoded as negative return values (two's complement in `u64`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -56,5 +56,13 @@ pub(crate) fn run(
             return Err("port_failed");
         }
     }
+
+    #[cfg(feature = "surface-runtime")]
+    {
+        if let Err(err) = sched::run_surface(crate::port_user::surface_elf()) {
+            serial_println!("AUXOS_SURFACE_FAIL reason={}", err.as_str());
+            return Err("surface_failed");
+        }
+    }
     Ok(())
 }

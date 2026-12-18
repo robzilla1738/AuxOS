@@ -17,6 +17,8 @@ default = []
 test-fatal-exception = []
 # Embeds and runs the unprivileged native PORT userspace ELF after the VM supervisor run.
 port-runtime = []
+# Embeds and runs the unprivileged native SURFACE grant inspector and unrelated peer.
+surface-runtime = []
 
 [lints]
 workspace = true

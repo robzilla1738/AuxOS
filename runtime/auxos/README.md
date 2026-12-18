@@ -13,6 +13,7 @@ or filesystem is required. See
 | Path | Role |
 | --- | --- |
 | `src/main.rs` | Native PORT runtime entry (`_start` / `auxos_port_main`): allocator/sync/JSON/clock/text/paint/recovery self-tests and deterministic 640x400 BGRA8 scene. |
+| `src/surface_inspector.rs` | Native SURFACE grant inspector entry (`_start` / `auxos_surface_main`): display buffer handoff/fences, scoped input script, Rune CPU grant inspector frames, protected-region validation, and host-semantic projection hashes. |
 | `x86_64-auxos-user.json` | Custom static hard-float x86-64 target specification (`os = "none"`, SSE2, abort panics). |
 | `user.ld` | Userspace ELF64 linker layout at `0x4000_0000` with page-aligned `R-X` text, `R--` rodata, and `RW-` data/BSS. |
 | `std-shim/` (`auxos-user-std`, lib name `std`) | Minimal `no_std` `std` compatibility surface backed by AuxOS `int 0x80` syscalls; heap, `Arc`/`Mutex`/`OnceLock`, monotonic clock, inert fs/net/process/host APIs. |

@@ -12,6 +12,8 @@ unsafe extern "C" {
     static user_worker_fault_end: u8;
     static user_worker_ok_start: u8;
     static user_worker_ok_end: u8;
+    static user_surface_peer_start: u8;
+    static user_surface_peer_end: u8;
 }
 
 fn range(start: *const u8, end: *const u8) -> &'static [u8] {
@@ -44,6 +46,14 @@ pub(crate) fn worker_ok() -> &'static [u8] {
     range(
         &raw const user_worker_ok_start,
         &raw const user_worker_ok_end,
+    )
+}
+
+/// Unrelated SURFACE peer blob: logs heartbeats while the inspector runs, then exits cleanly.
+pub(crate) fn surface_peer() -> &'static [u8] {
+    range(
+        &raw const user_surface_peer_start,
+        &raw const user_surface_peer_end,
     )
 }
 
@@ -176,6 +186,53 @@ ok_msg_fail:
 
 .global user_worker_ok_end
 user_worker_ok_end:
+
+.global user_surface_peer_start
+user_surface_peer_start:
+    lea rdi, [rip + peer_msg_start]
+    mov esi, 31
+    mov eax, 1
+    int 0x80
+    mov eax, 5
+    int 0x80
+    mov r13, rax
+    mov r14, 100
+    mov r12, 7
+1:
+    mov eax, 5
+    int 0x80
+    sub rax, r13
+    cmp rax, r14
+    jb 1b
+    lea rdi, [rip + peer_msg_progress]
+    mov esi, 34
+    mov eax, 1
+    int 0x80
+    add r14, 100
+    dec r12
+    jnz 1b
+2:
+    mov eax, 5
+    int 0x80
+    sub rax, r13
+    cmp rax, 800
+    jb 2b
+    lea rdi, [rip + peer_msg_done]
+    mov esi, 30
+    mov eax, 1
+    int 0x80
+    xor edi, edi
+    mov eax, 4
+    int 0x80
+peer_msg_start:
+    .ascii "AUXOS_SURFACE_PEER status=start"
+peer_msg_progress:
+    .ascii "AUXOS_SURFACE_PEER status=progress"
+peer_msg_done:
+    .ascii "AUXOS_SURFACE_PEER status=done"
+
+.global user_surface_peer_end
+user_surface_peer_end:
 
 .popsection
 "#
