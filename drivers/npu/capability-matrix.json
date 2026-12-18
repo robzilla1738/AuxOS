@@ -1,0 +1,305 @@
+{
+  "schema_version": 1,
+  "task_id": "NPROBE",
+  "qualification_task": "NPU",
+  "physical_qualification": "blocked",
+  "physical_blockers": [
+    {
+      "code": "no_physical_npu_attached",
+      "detail": "no physical NPU is attached to the offline build/test environment; only software simulation and QEMU Q35 emulation are available"
+    },
+    {
+      "code": "physical_qualification_requires_npu_task",
+      "detail": "only Release 3 NPU can establish physical qualification through real inference on named hardware; a simulator is insufficient"
+    }
+  ],
+  "simulation_fixture": {
+    "label": "software_simulation_only",
+    "qualification": "simulation_only",
+    "physical_qualification": "blocked",
+    "qualifies_hardware": false,
+    "protocol": "auxos-npu-probe-protocol-v1",
+    "supported_ops": [
+      {
+        "code": "0x01",
+        "name": "quantized_matmul"
+      },
+      {
+        "code": "0x02",
+        "name": "vector_add"
+      },
+      {
+        "code": "0x03",
+        "name": "relu"
+      },
+      {
+        "code": "0x04",
+        "name": "softmax"
+      }
+    ],
+    "limits": {
+      "max_model_bytes": 65536,
+      "max_operand_bytes": 4096,
+      "max_mapped_buffers": 4,
+      "max_mapped_bytes": 65536,
+      "max_device_memory_bytes": 98304,
+      "max_ops_per_load": 1024
+    }
+  },
+  "candidates": [
+    {
+      "matrix_id": "primary-x86_64:npu",
+      "board_id": "primary-x86_64",
+      "platform_kind": "physical_workstation",
+      "board_source": "platform/boards/boards/primary-x86_64.json",
+      "name": "Intel AI Boost NPU (Arrow Lake-S Integrated NPU, ivpu)",
+      "pci_vendor_id": "0x8086",
+      "pci_device_id": "pending_physical_probe",
+      "pci_subsystem_id": "pending_physical_probe",
+      "pci_revision": "pending_physical_probe",
+      "identity_status": "pending_physical_probe",
+      "firmware_requirement": "signed_proprietary_blob:intel-fw-npu/linux-firmware/intel/vpu,versioned_ipc_abi,unverified",
+      "isolation_model": "iommu_backed_context_exclusive_until_preemption_verified",
+      "reset_capability": "pcie_flr_and_ivpu_cold_boot_reset_unverified",
+      "qualification": "pending_physical_probe",
+      "capabilities": [
+        {
+          "capability": "discovery_identity",
+          "status": "pending_physical_probe",
+          "detail": "vendor 0x8086 documented; PCI device_id, subsystem_id, and silicon revision are pending_physical_probe"
+        },
+        {
+          "capability": "firmware_handshake",
+          "status": "pending_physical_probe",
+          "detail": "signed proprietary Intel NPU firmware (intel-fw-npu / linux-firmware/intel/vpu) and versioned IPC ABI are unverified"
+        },
+        {
+          "capability": "model_loading",
+          "status": "pending_physical_probe",
+          "detail": "no physical model blob loading was attempted; requires probed hardware and firmware handshake"
+        },
+        {
+          "capability": "supported_ops",
+          "status": "pending_physical_probe",
+          "detail": "supported model operation set has not been measured on candidate silicon"
+        },
+        {
+          "capability": "memory_isolation",
+          "status": "pending_physical_probe",
+          "detail": "IOMMU-backed context isolation documented exclusive until preemption is verified; group separation and memory clearing are unverified"
+        },
+        {
+          "capability": "teardown",
+          "status": "pending_physical_probe",
+          "detail": "model and buffer teardown and memory clearing on release are unverified until NPROBE"
+        },
+        {
+          "capability": "telemetry",
+          "status": "pending_physical_probe",
+          "detail": "hardware cycle and energy counters and fault telemetry are unverified; absent counters must not be recorded as zero"
+        },
+        {
+          "capability": "reset",
+          "status": "pending_physical_probe",
+          "detail": "PCIe FLR plus ivpu cold-boot reset documented, unverified under stalled graphs"
+        }
+      ],
+      "blockers": [
+        {
+          "code": "physical_hardware_unavailable",
+          "detail": "Lenovo ThinkStation P3 Tiny Gen 2 candidate board is not attached to this offline build/test environment; no physical PCI probe backend is available"
+        },
+        {
+          "code": "pci_identity_pending_physical_probe",
+          "detail": "primary NPU PCI device_id, subsystem_id, and silicon revision are pending_physical_probe"
+        },
+        {
+          "code": "firmware_unverified",
+          "detail": "signed proprietary Intel NPU firmware (intel-fw-npu / linux-firmware/intel/vpu) and versioned IPC ABI are unverified offline"
+        },
+        {
+          "code": "isolation_unverified",
+          "detail": "IOMMU-backed context isolation, I/O group separation, and memory clearing on teardown are unverified"
+        },
+        {
+          "code": "telemetry_and_reset_unverified",
+          "detail": "hardware cycle/energy counters and PCIe FLR or ivpu recovery from stalled graphs are unverified"
+        },
+        {
+          "code": "physical_qualification_requires_npu_task",
+          "detail": "Release 3 NPU real inference on named hardware is required; software simulation is not sufficient"
+        }
+      ],
+      "documentation_gaps": [
+        "Exact Arrow Lake-S NPU PCI device_id, subsystem_id, and silicon revision are pending_physical_probe.",
+        "Intel NPU firmware binary (intel-fw-npu / linux-firmware/intel/vpu) is a signed proprietary blob with versioned IPC ABI.",
+        "Hardware cycle/energy counters, fault containment, memory clearing on teardown, and FLR recovery from stalled graphs are unverified until NPROBE.",
+        "13 TOPS peak throughput may be insufficient for Release 3 PLACE targets; if NPROBE/NPU fails qualification, keep G3 NPU open or migrate to alternate-x86_64 (50 TOPS XDNA 2)."
+      ]
+    },
+    {
+      "matrix_id": "alternate-x86_64:npu",
+      "board_id": "alternate-x86_64",
+      "platform_kind": "physical_workstation",
+      "board_source": "platform/boards/boards/alternate-x86_64.json",
+      "name": "AMD Ryzen AI XDNA 2 NPU (50 TOPS, amdxdna)",
+      "pci_vendor_id": "0x1022",
+      "pci_device_id": "pending_physical_probe",
+      "pci_subsystem_id": "pending_physical_probe",
+      "pci_revision": "pending_physical_probe",
+      "identity_status": "pending_physical_probe",
+      "firmware_requirement": "signed_proprietary_blob:amdnpu/npu.sbin,strict_protocol_major_coupling,unverified",
+      "isolation_model": "iommu_backed_hw_context_exclusive_until_verified",
+      "reset_capability": "npu_mailbox_and_pcie_reset_unverified",
+      "qualification": "pending_physical_probe",
+      "capabilities": [
+        {
+          "capability": "discovery_identity",
+          "status": "pending_physical_probe",
+          "detail": "vendor 0x1022 documented; PCI device_id, subsystem_id, and AIE2P silicon revision are pending_physical_probe"
+        },
+        {
+          "capability": "firmware_handshake",
+          "status": "pending_physical_probe",
+          "detail": "signed AMD NPU firmware (amdnpu/npu.sbin) with strict protocol major-version coupling (aie2_check_protocol) is unverified"
+        },
+        {
+          "capability": "model_loading",
+          "status": "pending_physical_probe",
+          "detail": "no physical model graph loading was attempted; requires probed hardware and firmware handshake"
+        },
+        {
+          "capability": "supported_ops",
+          "status": "pending_physical_probe",
+          "detail": "supported model operation set has not been measured on candidate silicon"
+        },
+        {
+          "capability": "memory_isolation",
+          "status": "pending_physical_probe",
+          "detail": "IOMMU-backed hardware context documented exclusive until verified; ATS/PRI isolation and memory clearing are unverified"
+        },
+        {
+          "capability": "teardown",
+          "status": "pending_physical_probe",
+          "detail": "model graph and buffer teardown and memory zeroing on release are unverified until NPROBE"
+        },
+        {
+          "capability": "telemetry",
+          "status": "pending_physical_probe",
+          "detail": "hardware cycle and energy counters and fault telemetry are unverified; absent counters must not be recorded as zero"
+        },
+        {
+          "capability": "reset",
+          "status": "pending_physical_probe",
+          "detail": "NPU mailbox and PCIe reset are documented, unverified under hostile graphs on physical silicon"
+        }
+      ],
+      "blockers": [
+        {
+          "code": "physical_hardware_unavailable",
+          "detail": "Framework Desktop Mainboard (Mini-ITX) candidate board is not attached to this offline build/test environment; no physical PCI probe backend is available"
+        },
+        {
+          "code": "pci_identity_pending_physical_probe",
+          "detail": "Strix Halo XDNA 2 PCI device_id, subsystem_id, and AIE2P silicon revision are pending_physical_probe"
+        },
+        {
+          "code": "firmware_unverified",
+          "detail": "signed AMD NPU firmware (amdnpu/npu.sbin) with strict protocol major-version coupling (aie2_check_protocol) is unverified offline"
+        },
+        {
+          "code": "isolation_unverified",
+          "detail": "IOMMU-backed hardware context isolation, ATS/PRI isolation, and memory clearing on teardown are unverified"
+        },
+        {
+          "code": "telemetry_and_reset_unverified",
+          "detail": "hardware cycle/energy counters and NPU mailbox or PCIe reset recovery under hostile graphs are unverified"
+        },
+        {
+          "code": "physical_qualification_requires_npu_task",
+          "detail": "Release 3 NPU real inference on named hardware is required; software simulation is not sufficient"
+        }
+      ],
+      "documentation_gaps": [
+        "Exact Strix Halo XDNA 2 PCI device_id, subsystem_id, and AIE2P silicon revision are pending_physical_probe.",
+        "Signed AMD NPU firmware binary (amdnpu/npu.sbin) enforces strict protocol major-version coupling (aie2_check_protocol) with the kernel driver.",
+        "Hardware cycle/energy counters, memory zeroing on teardown, and fault reset under hostile graphs are unverified until NPROBE."
+      ]
+    },
+    {
+      "matrix_id": "qemu-q35-reference:npu",
+      "board_id": "qemu-q35-reference",
+      "platform_kind": "emulated_vm",
+      "board_source": "platform/boards/boards/qemu-q35-reference.json",
+      "name": "None (No Physical NPU in QEMU Q35)",
+      "pci_vendor_id": null,
+      "pci_device_id": null,
+      "pci_subsystem_id": null,
+      "pci_revision": null,
+      "identity_status": "documented_spec",
+      "firmware_requirement": "none:no_physical_npu",
+      "isolation_model": "not_applicable_emulated_vm",
+      "reset_capability": "none",
+      "qualification": "unsupported",
+      "capabilities": [
+        {
+          "capability": "discovery_identity",
+          "status": "unsupported",
+          "detail": "unsupported: QEMU Q35 exposes no physical NPU and identity is not applicable"
+        },
+        {
+          "capability": "firmware_handshake",
+          "status": "unsupported",
+          "detail": "unsupported: emulated Q35 has no NPU firmware or handshake path"
+        },
+        {
+          "capability": "model_loading",
+          "status": "unsupported",
+          "detail": "unsupported: no physical NPU exists to load a model"
+        },
+        {
+          "capability": "supported_ops",
+          "status": "unsupported",
+          "detail": "unsupported: no physical NPU operation set is available"
+        },
+        {
+          "capability": "memory_isolation",
+          "status": "unsupported",
+          "detail": "unsupported: emulated Q35 is not eligible for physical NPU isolation qualification"
+        },
+        {
+          "capability": "teardown",
+          "status": "unsupported",
+          "detail": "unsupported: no physical NPU resources to tear down"
+        },
+        {
+          "capability": "telemetry",
+          "status": "unsupported",
+          "detail": "unsupported: no physical NPU telemetry counters exist"
+        },
+        {
+          "capability": "reset",
+          "status": "unsupported",
+          "detail": "unsupported: no physical NPU reset path exists"
+        }
+      ],
+      "blockers": [
+        {
+          "code": "no_physical_npu_in_qemu_q35",
+          "detail": "QEMU Q35 exposes no physical NPU device"
+        },
+        {
+          "code": "emulated_vm_not_qualification_eligible",
+          "detail": "emulated Q35 reference board cannot establish NPROBE or NPU qualification; simulation proves protocol coverage only"
+        },
+        {
+          "code": "physical_qualification_requires_npu_task",
+          "detail": "a missing qualified NPU keeps the G3 device requirement open and must remain visible in the device matrix"
+        }
+      ],
+      "documentation_gaps": [
+        "QEMU Q35 provides no physical NPU. Per AuxOS-Roadmap.md section 13, a simulated NPU proves protocol coverage only and cannot establish NPROBE or NPU qualification."
+      ]
+    }
+  ]
+}
