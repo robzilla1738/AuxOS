@@ -1,0 +1,102 @@
+{
+  "artifacts": {
+    "vm_lines": [
+      "AUXOS_VM_PAGING status=pass kernel_wx=1 stack_guard_unmapped=1 user_isolation=1 nx=1 smep=1 smap=1",
+      "AUXOS_VM_FRAMES status=pass zeroed_reuse=pass double_free=rejected unusable_free=rejected leak=0",
+      "AUXOS_VM_USER pid=1 msg=supervisor_start",
+      "AUXOS_VM_USER pid=1 msg=supervisor_verified",
+      "AUXOS_VM_FAULT pid=2 vec=14 err=0x5 cr2=0x2000000 action=terminated",
+      "AUXOS_VM_USER pid=3 msg=worker_b_spawn_denied",
+      "AUXOS_VM_USER pid=3 msg=worker_b_done",
+      "AUXOS_VM_RECLAIM status=pass process_zero_checks=3 leak=0",
+      "AUXOS_VM_SCHED status=pass timer_preemption=observed thread_states=pass",
+      "AUXOS_VM_SUMMARY status=pass supervisor=user_mode processes=3 fault_contained=1 spawn_denied=1 reclamation=complete"
+    ],
+    "vm_report": "vm-report.json",
+    "vm_report_sha256": "221e03174f4c218fd21a0d1f864af79b8f2c1a7535de26184e31ad83f69fe3d3"
+  },
+  "clean_inputs": true,
+  "command": [
+    "/opt/homebrew/opt/python@3.14/bin/python3.14",
+    "/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-vm-clean/build/verify.py",
+    "verify-vm",
+    "--out-dir",
+    "/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-vm-clean/out"
+  ],
+  "dirty_inputs": [],
+  "environment": "qemu-emulated-x86_64",
+  "pins": {
+    "cargo_dependencies": {
+      "external_package_count": 0,
+      "lockfile_sha256": "7fea9e7761fc0d7be6998b8a0bae79c84ba3960abca6ddbc23d9cb46085b6fae",
+      "package_count": 5
+    },
+    "darwin_linker": {
+      "cc_version": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+      "ld_project": "ld-27106.1",
+      "sdk_build_version": "26B118",
+      "sdk_version": "27.2"
+    },
+    "firmware_sha256": {
+      "edk2_i386_vars": "5d2ac383371b408398accee7ec27c8c09ea5b74a0de0ceea6513388b15be5d1e",
+      "edk2_x86_64_code": "33090cc07675baa5190d9f1e84bf5176b33bcbfa9bacac522961150cdb6dbb2a"
+    },
+    "handoff_sha256": {
+      "graph": "2bd548987a4bcdeac68cde117d3650c2da16a1d62aa03c3e46f47b87acd5248b",
+      "roadmap": "cc022a25f98047c03b00b5640622f03da71aeadfda2b5412c81925acfa282c7b"
+    },
+    "pins_manifest_sha256": "3281bf8e663bbbab7801d0ad847792785b509599cd3dce9d515458f80f239f32",
+    "python": "3.14",
+    "qemu_version": "10.2.1",
+    "rust_host": {
+      "commit_hash": "58cf8f9c35b355199727627d07ae34a4e2846d67",
+      "host": "aarch64-apple-darwin",
+      "llvm_version": "23.1.1",
+      "release": "1.99.1",
+      "toolchain": "stable"
+    },
+    "rust_kernel_nightly": {
+      "commit_hash": "4d56d8a174171b8c8cdb218d8c633e3aa280b647",
+      "host": "aarch64-apple-darwin",
+      "llvm_version": "23.1.7",
+      "release": "1.102.0-nightly",
+      "toolchain": "nightly"
+    },
+    "source_date_epoch": 1760313600
+  },
+  "revision": "5c48e76f17185b4067e2f73c1354af45bc0d4bd2",
+  "status": "passed",
+  "steps": [
+    {
+      "log_file": "vm-fmt-boot.log",
+      "log_sha256": "90ae05dac68092fb1c6510d4cc32b48a3fc7cae94c2e55e9c0159e4396b95e79",
+      "name": "vm_fmt_boot"
+    },
+    {
+      "log_file": "vm-fmt-memory.log",
+      "log_sha256": "1e0533613eebc08ebcbc9ca90b4e1a65af198030637eddaa82ea53bf4615b4a3",
+      "name": "vm_fmt_memory"
+    },
+    {
+      "log_file": "vm-clippy-memory.log",
+      "log_sha256": "77fd7be950838fc55f0b5b0c26ab877fd18099aa3d6d68372b8dcc457baefe5e",
+      "name": "vm_clippy_memory"
+    },
+    {
+      "log_file": "vm-test-memory.log",
+      "log_sha256": "696c7e194a4571132abf021faad1a5abb8e7fac323caadeee7d8202447119470",
+      "name": "vm_test_memory"
+    },
+    {
+      "log_file": "vm-clippy-kernel.log",
+      "log_sha256": "d5a63482bb68add1ebaa3d5f9efcc3dac3dd1aa4b03f2c21184eca2a7007aa42",
+      "name": "vm_clippy_kernel"
+    },
+    {
+      "log_file": "vm-qemu.log",
+      "log_sha256": "17d189fe9206496e31edf86a178bf6e98dc59995710cee10b4ae6f6224e12c92",
+      "name": "vm_qemu"
+    }
+  ],
+  "task": "VM"
+}

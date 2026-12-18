@@ -1,54 +1,62 @@
 {
   "graph_sha256": "2bd548987a4bcdeac68cde117d3650c2da16a1d62aa03c3e46f47b87acd5248b",
-  "roadmap_sha256": "cc022a25f98047c03b00b5640622f03da71aeadfda2b5412c81925acfa282c7b",
   "passed": {
     "BASE": {
-      "revision": "6cd168a19f48116178818d5ca1f8bfc30b049562",
-      "environment": "macOS aarch64-apple-darwin; rustc stable 1.99.1 (58cf8f9c3, LLVM 23.1.1) + nightly 1.102.0-nightly (4d56d8a17, LLVM 23.1.7); Apple clang 21.0.0 / ld-27106.1 / SDK 27.2 (26B118); Python 3.14.6; QEMU 10.2.1; offline --locked; 0 external crates",
-      "command": "python3 -B build/verify.py verify-base --out-dir /tmp/final-vsys-out/BASE",
-      "review": "Independent verification by verifier-sys (#25, #39 + clean-clone recheck on 6cd168a1): all 7 planning handoff files verbatim; fmt/clippy -D warnings/30 workspace tests/15 build tests/6 planning tests passed; spy-cargo pre-compile pin gate verified across all pin-gated subcommands + spy-cc linker pin; 2 clean builds produced byte-identical unsigned Mach-O fixture (300152 B, sha256 1d246dd5967bc2f0b3a993da7dd710824c8dd58a8b34df4df841284e24a95b71, no LC_UUID/LC_CODE_SIGNATURE).",
       "artifact": "evidence/BASE/report.json",
+      "command": "python3 -B build/verify.py verify-base --out-dir /tmp/final-vsys-out/BASE",
+      "environment": "macOS aarch64-apple-darwin; rustc stable 1.99.1 (58cf8f9c3, LLVM 23.1.1) + nightly 1.102.0-nightly (4d56d8a17, LLVM 23.1.7); Apple clang 21.0.0 / ld-27106.1 / SDK 27.2 (26B118); Python 3.14.6; QEMU 10.2.1; offline --locked; 0 external crates",
+      "review": "Independent verification by verifier-sys (#25, #39 + clean-clone recheck on 6cd168a1): all 7 planning handoff files verbatim; fmt/clippy -D warnings/30 workspace tests/15 build tests/6 planning tests passed; spy-cargo pre-compile pin gate verified across all pin-gated subcommands + spy-cc linker pin; 2 clean builds produced byte-identical unsigned Mach-O fixture (300152 B, sha256 1d246dd5967bc2f0b3a993da7dd710824c8dd58a8b34df4df841284e24a95b71, no LC_UUID/LC_CODE_SIGNATURE).",
+      "revision": "6cd168a19f48116178818d5ca1f8bfc30b049562",
       "sha256": "838e7d35bf7cb8f5d37e6c0693574c7fb189610b9ed9ade3d1c5c5be20ef26ac"
     },
     "BOARD": {
-      "revision": "6cd168a19f48116178818d5ca1f8bfc30b049562",
-      "environment": "macOS aarch64-apple-darwin; Python 3.14.6 stdlib only; offline (physical hardware not attached; all physical workstation devices honestly remain candidate pending METAL)",
-      "command": "python3 -B build/verify.py verify-board --out-dir /tmp/final-vsys-out/BOARD",
-      "review": "Independent verification by verifier-sys (#20 + clean-clone recheck on 6cd168a1): primary Intel workstation (Lenovo ThinkStation P3 Tiny Gen 2, Q870/VT-d) and silicon-diverse AMD alternate (Framework Desktop Strix Halo, AMD-Vi) plus non-qualifying QEMU Q35 reference validated across all 9 subsystems (54 physical documentation gaps, zero fabricated detected/functional/qualified hardware claims); 24/24 validator unit tests passed; 2-run JSON gap report byte-identical (sha256 78cf6dd9c3874fd992a989539b450314e76aa6f349075a3677594e32216549de); adversarial honesty probes rejected.",
       "artifact": "evidence/BOARD/report.json",
+      "command": "python3 -B build/verify.py verify-board --out-dir /tmp/final-vsys-out/BOARD",
+      "environment": "macOS aarch64-apple-darwin; Python 3.14.6 stdlib only; offline (physical hardware not attached; all physical workstation devices honestly remain candidate pending METAL)",
+      "review": "Independent verification by verifier-sys (#20 + clean-clone recheck on 6cd168a1): primary Intel workstation (Lenovo ThinkStation P3 Tiny Gen 2, Q870/VT-d) and silicon-diverse AMD alternate (Framework Desktop Strix Halo, AMD-Vi) plus non-qualifying QEMU Q35 reference validated across all 9 subsystems (54 physical documentation gaps, zero fabricated detected/functional/qualified hardware claims); 24/24 validator unit tests passed; 2-run JSON gap report byte-identical (sha256 78cf6dd9c3874fd992a989539b450314e76aa6f349075a3677594e32216549de); adversarial honesty probes rejected.",
+      "revision": "6cd168a19f48116178818d5ca1f8bfc30b049562",
       "sha256": "2c3cc527cdf4b7cce45f4e1451f521e563b3b54ca060d8d557201525404645aa"
     },
     "BOOT": {
-      "revision": "6cd168a19f48116178818d5ca1f8bfc30b049562",
-      "environment": "macOS aarch64-apple-darwin; rustc stable 1.99.1 (x86_64-unknown-uefi) + nightly 1.102.0-nightly (x86_64-unknown-none -Z build-std); QEMU 10.2.1 (q35, qemu64,+smap,+smep, 256M, pinned EDK2 edk2-x86_64-code.fd 33090cc0... / edk2-i386-vars.fd 5d2ac383...); Python 3.14.6; offline --locked; 0 external crates (emulated QEMU target only; physical serial bring-up remains METAL)",
-      "command": "python3 -B build/verify.py verify-boot --out-dir /tmp/final-vsys-out/BOOT",
-      "review": "Independent verification by verifier-sys (#52 + clean-clone recheck on 6cd168a1): fmt/5x clippy -D warnings (full root lint parity)/8 handoff test suites passed; 2-dir reproducible production binaries byte-identical (BOOTX64.EFI 325eb1d2...d7, KERNEL.ELF c6520075...37, loaded .text+.rodata 8f7d5bc2...2a); 2/2 deterministic QEMU cold boots (exit 33, 31 regions, 206 MiB usable, #BP selftest pass, 4/4 SHA-256 measurements verified) + 7/7 live malformed-handoff negative boots against unmodified production KERNEL.ELF (exit 35) + live #UD fatal exception boot (exit 37).",
       "artifact": "evidence/BOOT/report.json",
+      "command": "python3 -B build/verify.py verify-boot --out-dir /tmp/final-vsys-out/BOOT",
+      "environment": "macOS aarch64-apple-darwin; rustc stable 1.99.1 (x86_64-unknown-uefi) + nightly 1.102.0-nightly (x86_64-unknown-none -Z build-std); QEMU 10.2.1 (q35, qemu64,+smap,+smep, 256M, pinned EDK2 edk2-x86_64-code.fd 33090cc0... / edk2-i386-vars.fd 5d2ac383...); Python 3.14.6; offline --locked; 0 external crates (emulated QEMU target only; physical serial bring-up remains METAL)",
+      "review": "Independent verification by verifier-sys (#52 + clean-clone recheck on 6cd168a1): fmt/5x clippy -D warnings (full root lint parity)/8 handoff test suites passed; 2-dir reproducible production binaries byte-identical (BOOTX64.EFI 325eb1d2...d7, KERNEL.ELF c6520075...37, loaded .text+.rodata 8f7d5bc2...2a); 2/2 deterministic QEMU cold boots (exit 33, 31 regions, 206 MiB usable, #BP selftest pass, 4/4 SHA-256 measurements verified) + 7/7 live malformed-handoff negative boots against unmodified production KERNEL.ELF (exit 35) + live #UD fatal exception boot (exit 37).",
+      "revision": "6cd168a19f48116178818d5ca1f8bfc30b049562",
       "sha256": "78823c9382b3f1edb7e69430e4f3977a1fef4a0b0e549a8900cf5047c31a68e6"
     },
-    "SPEC": {
+    "RUNE": {
+      "artifact": "evidence/RUNE/report.json",
+      "command": "python3 -B build/verify.py verify-rune --out-dir /tmp/final-vspec-out/RUNE",
+      "environment": "macOS aarch64-apple-darwin; rustc 1.99.1 (58cf8f9c3); Python 3.14.6; upstream anomalyco/rune pinned at rev 4c14c01bdb1f54414f6956e2702d1a62677fbc49 (offline --locked via host_cargo_home_cache_transitional; ADR-0004 Option B AUXOS_VENDOR_DIR + empty CARGO_HOME supported & tested)",
+      "review": "Independent verification by verifier-spec (#48 + clean-clone recheck on 6cd168a1): fmt/clippy -D warnings/10 tests passed; 2 clean exports byte-identical (7 artifacts, manifest 26959ecd...7db7, granted PPM 024ce532...ec71, revoked PPM ecb1f7ab...b212); 4/4 hostile protected-region probes rejected; transitive dependency & 416-symbol PORT/SURFACE audit verified; ADR-0004 Option B vendor bundle required on clean machines without warm CARGO_HOME.",
       "revision": "6cd168a19f48116178818d5ca1f8bfc30b049562",
-      "environment": "macOS aarch64-apple-darwin; rustc 1.99.1 (58cf8f9c3); Python 3.14.6; offline --locked; 0 external crates (#![no_std] core + std CLI)",
-      "command": "python3 -B build/verify.py verify-spec --out-dir /tmp/final-vspec-out/SPEC",
-      "review": "Independent verification by verifier-spec (#45 + clean-clone recheck on 6cd168a1): fmt/3x clippy -D warnings/10 tests/prod+fault explore verify-fixtures passed; 10,000 seeded histories (640,000 transitions, 0 violations, FNV-1a64 469e542c9397061a) + 2 BFS profiles + 6 negative fixtures verified; 20/20 adversarial mutations caught.",
+      "sha256": "0fe555e1b982a302f4fc496b444541c2449f40ab432c823cb3803a6bb33a8eec"
+    },
+    "SPEC": {
       "artifact": "evidence/SPEC/report.json",
+      "command": "python3 -B build/verify.py verify-spec --out-dir /tmp/final-vspec-out/SPEC",
+      "environment": "macOS aarch64-apple-darwin; rustc 1.99.1 (58cf8f9c3); Python 3.14.6; offline --locked; 0 external crates (#![no_std] core + std CLI)",
+      "review": "Independent verification by verifier-spec (#45 + clean-clone recheck on 6cd168a1): fmt/3x clippy -D warnings/10 tests/prod+fault explore verify-fixtures passed; 10,000 seeded histories (640,000 transitions, 0 violations, FNV-1a64 469e542c9397061a) + 2 BFS profiles + 6 negative fixtures verified; 20/20 adversarial mutations caught.",
+      "revision": "6cd168a19f48116178818d5ca1f8bfc30b049562",
       "sha256": "187a879610d0c3f7224b9809722cc1431a64c4b48ac42ad281fe8d10edf87379"
     },
     "TASK": {
-      "revision": "6cd168a19f48116178818d5ca1f8bfc30b049562",
-      "environment": "macOS aarch64-apple-darwin; rustc 1.99.1 (58cf8f9c3); Python 3.14.6; offline --locked; 0 external crates/packages",
-      "command": "python3 -B build/verify.py verify-task --out-dir /tmp/final-vspec-out/TASK",
-      "review": "Independent verification by verifier-spec (#53 + clean-clone recheck on 6cd168a1): fmt/clippy -D warnings/8 Rust tests/6 Python tests/-O verify_roundtrip passed; 9/9 valid v1 fixtures byte-identical across Rust<->Python with matching SHA-256 IDs; 29/29 negative + 8/8 CLI arity parity; 432/432 adversarial differential fuzz cases passed.",
       "artifact": "evidence/TASK/report.json",
+      "command": "python3 -B build/verify.py verify-task --out-dir /tmp/final-vspec-out/TASK",
+      "environment": "macOS aarch64-apple-darwin; rustc 1.99.1 (58cf8f9c3); Python 3.14.6; offline --locked; 0 external crates/packages",
+      "review": "Independent verification by verifier-spec (#53 + clean-clone recheck on 6cd168a1): fmt/clippy -D warnings/8 Rust tests/6 Python tests/-O verify_roundtrip passed; 9/9 valid v1 fixtures byte-identical across Rust<->Python with matching SHA-256 IDs; 29/29 negative + 8/8 CLI arity parity; 432/432 adversarial differential fuzz cases passed.",
+      "revision": "6cd168a19f48116178818d5ca1f8bfc30b049562",
       "sha256": "1479aebde51b478d1613cd2e49aa790acd667eec3d08cbd36c324a8615b2ab8b"
     },
-    "RUNE": {
-      "revision": "6cd168a19f48116178818d5ca1f8bfc30b049562",
-      "environment": "macOS aarch64-apple-darwin; rustc 1.99.1 (58cf8f9c3); Python 3.14.6; upstream anomalyco/rune pinned at rev 4c14c01bdb1f54414f6956e2702d1a62677fbc49 (offline --locked via host_cargo_home_cache_transitional; ADR-0004 Option B AUXOS_VENDOR_DIR + empty CARGO_HOME supported & tested)",
-      "command": "python3 -B build/verify.py verify-rune --out-dir /tmp/final-vspec-out/RUNE",
-      "review": "Independent verification by verifier-spec (#48 + clean-clone recheck on 6cd168a1): fmt/clippy -D warnings/10 tests passed; 2 clean exports byte-identical (7 artifacts, manifest 26959ecd...7db7, granted PPM 024ce532...ec71, revoked PPM ecb1f7ab...b212); 4/4 hostile protected-region probes rejected; transitive dependency & 416-symbol PORT/SURFACE audit verified; ADR-0004 Option B vendor bundle required on clean machines without warm CARGO_HOME.",
-      "artifact": "evidence/RUNE/report.json",
-      "sha256": "0fe555e1b982a302f4fc496b444541c2449f40ab432c823cb3803a6bb33a8eec"
+    "VM": {
+      "artifact": "evidence/VM/report.json",
+      "command": "python3 -B build/verify.py verify-vm --out-dir <clean-clone>/out (recorded command in evidence/VM/report.json)",
+      "environment": "macOS aarch64-apple-darwin; rustc stable 1.99.1 (58cf8f9c3, LLVM 23.1.1) + nightly 1.102.0-nightly (4d56d8a17, LLVM 23.1.7); Apple clang 21.0.0 / ld-27106.1 / SDK 27.2 (26B118); Python 3.14.6; QEMU 10.2.1 (q35, qemu64,+smap,+smep, 256M, 1 vCPU; emulated x86_64); offline --locked; 0 external crates; 5 kernel/memory host tests",
+      "review": "Independent clean-clone verification on 5c48e76f17185b4067e2f73c1354af45bc0d4bd2 (fresh git clone, clean_inputs=true): protected build/verify.py verify-vm passed all 6 steps (boot/kernel-memory fmt, clippy -D warnings, 5 kernel/memory host tests, VM QEMU harness); production artifacts isolated from test fault features; 2 deterministic cold QEMU boots emitted identical exact 10 AUXOS_VM records: W^X/SMEP/SMAP paging, frame zeroing with double-free/unusable-free rejection, 3 Ring-3 processes with user supervisor verified, worker A denied kernel read fault vec=14 err=0x5 cr2=0x2000000 contained to caller, worker B spawn denial + completion, reclaim leak=0 process_zero_checks=3, timer preemption observed. Clean-clone verify-base and verify-boot also passed on 5c48e76.",
+      "revision": "5c48e76f17185b4067e2f73c1354af45bc0d4bd2",
+      "sha256": "e77f0a950f1e703b374abdc8dfa19985c90d04066e92674ba1e49051895a4961"
     }
-  }
+  },
+  "roadmap_sha256": "cc022a25f98047c03b00b5640622f03da71aeadfda2b5412c81925acfa282c7b"
 }

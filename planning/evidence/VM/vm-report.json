@@ -1,0 +1,30 @@
+{
+  "binaries": {
+    "prod_kernel_loaded_sha256": "9deacca00a65795805af32bb5527cf68fd91f0ea8200bb7076804cd8a0081c45",
+    "prod_kernel_sha256": "b3eb5b6c0a5cacebe3f3f04c75ababb7ef30f9919be4b9cfbe327b253bdaf75c",
+    "prod_kernel_text_span": [
+      33554432,
+      33595392
+    ],
+    "prod_loader_sha256": "325eb1d21e2ab99cba7dd4e2e7615a5572933aae0d4360af5075750fe04fabd7"
+  },
+  "cold_boots": 2,
+  "deterministic_vm_records": true,
+  "environment": "qemu-emulated-x86_64",
+  "machine": "auxos-qemu-x86_64-q35-v1",
+  "qemu_version": "10.2.1",
+  "status": "PASS",
+  "task": "VM",
+  "vm_lines": [
+    "AUXOS_VM_PAGING status=pass kernel_wx=1 stack_guard_unmapped=1 user_isolation=1 nx=1 smep=1 smap=1",
+    "AUXOS_VM_FRAMES status=pass zeroed_reuse=pass double_free=rejected unusable_free=rejected leak=0",
+    "AUXOS_VM_USER pid=1 msg=supervisor_start",
+    "AUXOS_VM_USER pid=1 msg=supervisor_verified",
+    "AUXOS_VM_FAULT pid=2 vec=14 err=0x5 cr2=0x2000000 action=terminated",
+    "AUXOS_VM_USER pid=3 msg=worker_b_spawn_denied",
+    "AUXOS_VM_USER pid=3 msg=worker_b_done",
+    "AUXOS_VM_RECLAIM status=pass process_zero_checks=3 leak=0",
+    "AUXOS_VM_SCHED status=pass timer_preemption=observed thread_states=pass",
+    "AUXOS_VM_SUMMARY status=pass supervisor=user_mode processes=3 fault_contained=1 spawn_denied=1 reclamation=complete"
+  ]
+}
