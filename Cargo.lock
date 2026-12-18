@@ -3,6 +3,15 @@
 version = 4
 
 [[package]]
+name = "auxos-actions-service"
+version = "0.1.0"
+dependencies = [
+ "auxos-block-service",
+ "auxos-boot-handoff",
+ "auxos-storage-service",
+]
+
+[[package]]
 name = "auxos-authority-spec"
 version = "0.1.0"
 

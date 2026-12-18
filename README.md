@@ -8,7 +8,7 @@ AuxOS is a standalone operating system built around a Rust capability microkerne
 
 | Path | Workspace / Role |
 | --- | --- |
-| `Cargo.toml`, `Cargo.lock` | Unified root Rust workspace (`build/fixture`, `boot/handoff`, `kernel/caps`, `kernel/ipc`, `kernel/memory`, `services/block`, `services/identity`, `services/memory`, `services/storage`, `services/supervisor`, `spec/authority`, `spec/tasks`, `ui/compositor`, `ui/platform`) with zero external crates (`external_crates_allowed = 0`) and strict workspace lints. |
+| `Cargo.toml`, `Cargo.lock` | Unified root Rust workspace (`build/fixture`, `boot/handoff`, `kernel/caps`, `kernel/ipc`, `kernel/memory`, `services/actions`, `services/block`, `services/identity`, `services/memory`, `services/storage`, `services/supervisor`, `spec/authority`, `spec/tasks`, `ui/compositor`, `ui/platform`) with zero external crates (`external_crates_allowed = 0`) and strict workspace lints. |
 | `rust-toolchain.toml`, `.cargo/config.toml` | Offline toolchain channel selection and deterministic Cargo defaults. |
 | `planning/` | Verbatim design handoff (`AuxOS-Roadmap.md`, `auxos.graph.json`, `ready.py`, tests) and working evidence ledger (`state.json`). |
 | `build/` | Offline pin manifest (`pins.lock.json`), deterministic unsigned fixture crate (`build/fixture/`), single verification CLI (`verify.py`), and verifier tests (`build/tests/`). |
@@ -20,6 +20,7 @@ AuxOS is a standalone operating system built around a Rust capability microkerne
 | `kernel/memory/` | `#![forbid(unsafe_code)]` `no_std` page-table encoding and bounded physical-frame bitmap core with host unit tests (`VM`, root workspace member). |
 | `kernel/ipc/` | `#![forbid(unsafe_code)]` `no_std` fixed-capacity kernel IPC/authority state machine: bounded endpoints, notifications, interrupt routes, cancellation, atomic moves, model differential tests, and live kernel self-test (`IPC`, root workspace member). |
 | `kernel/caps/` | `#![forbid(unsafe_code)]` `no_std` kernel capability facade for derivation/attenuation, generation validation, branch revocation, depth limits, deferred reclamation, 10,000-history model differential verification, and live kernel self-test (`CAPS`, root workspace member). |
+| `services/actions/` | `#![forbid(unsafe_code)]` `no_std` notes-to-draft action service: structured intent and restricted host-language direct control routes, canonical plan/approval/source digests, stale-source invalidation, and local STORE branch transaction with branch diff (`DIRECT`, root workspace member). |
 | `services/block/` | `#![forbid(unsafe_code)]` `no_std` virtual block service: read-only boot volume, copy-on-write writable scratch banks, SHA-256 checksummed manifests/entries, A/B root publication, crash-boundary tests, and corrupt-media reporting (`BLOCK`, root workspace member). |
 | `services/supervisor/` | `#![forbid(unsafe_code)]` `no_std` bootstrap service supervisor: attenuated boot capability distribution with authority reduction, isolated generation-tagged restarts, monotonic clocks, bounded queues/operations, restart-storm quarantine, and pending-operation failure semantics (`SERV`, root workspace member). |
 | `services/identity/` | `#![forbid(unsafe_code)]` `no_std` identity/keys service: fail-closed entropy, HMAC/HKDF/PBKDF2/ChaCha20+HMAC AEAD reviewed primitives with KATs, sessions, scoped/expiring credentials, encrypted key storage, master-key rotation, owner recovery, and labeled VM test-key fixtures (`KEYS`, root workspace member). |
@@ -35,7 +36,7 @@ AuxOS is a standalone operating system built around a Rust capability microkerne
 Requirements: pinned Rust toolchains (`stable` and `nightly`), Apple linker/SDK, Python 3.10+, and QEMU/EDK2 firmware as specified in [build/pins.lock.json](build/pins.lock.json). All verification commands run 100% offline.
 
 ```sh
-# Run the complete aggregate suite (BASE, BOARD, BOOT, VM, PORT, IPC, CAPS, SURFACE, COMP, BLOCK, SERV, KEYS, STORE, MEM, SPEC, TASK, RUNE)
+# Run the complete aggregate suite (BASE, BOARD, BOOT, VM, PORT, IPC, CAPS, SURFACE, COMP, DIRECT, BLOCK, SERV, KEYS, STORE, MEM, SPEC, TASK, RUNE)
 ./build/verify.py verify-r0
 
 # Run individual Release 0 task verifiers (isolated outputs under target/verify-out/<TASK>/)
@@ -48,6 +49,7 @@ Requirements: pinned Rust toolchains (`stable` and `nightly`), Apple linker/SDK,
 ./build/verify.py verify-caps
 ./build/verify.py verify-surface
 ./build/verify.py verify-comp
+./build/verify.py verify-direct
 ./build/verify.py verify-block
 ./build/verify.py verify-serv
 ./build/verify.py verify-keys
@@ -94,3 +96,4 @@ python3 -B planning/ready.py --show BASE
 - [docs/adr/ADR-0013-port-userspace-runtime-and-cpu-paint.md](docs/adr/ADR-0013-port-userspace-runtime-and-cpu-paint.md)
 - [docs/adr/ADR-0014-surface-display-input-fences-and-grant-inspector.md](docs/adr/ADR-0014-surface-display-input-fences-and-grant-inspector.md)
 - [docs/adr/ADR-0015-protected-compositor-focus-prompts-quotas-clipboard-recovery.md](docs/adr/ADR-0015-protected-compositor-focus-prompts-quotas-clipboard-recovery.md)
+- [docs/adr/ADR-0016-direct-notes-to-draft-restricted-adapter-and-transaction.md](docs/adr/ADR-0016-direct-notes-to-draft-restricted-adapter-and-transaction.md)

@@ -34,6 +34,7 @@ BASE_BUILD_INPUTS = (
     "kernel/caps",
     "kernel/ipc",
     "kernel/memory",
+    "services/actions",
     "services/block",
     "services/identity",
     "services/memory",
@@ -69,6 +70,7 @@ TASK_INPUTS = {
     "MEM": BASE_BUILD_INPUTS + ("services/memory",),
     "SURFACE": BASE_BUILD_INPUTS + ("boot", "runtime/auxos", "ui/host"),
     "COMP": BASE_BUILD_INPUTS + ("ui/compositor",),
+    "DIRECT": BASE_BUILD_INPUTS + ("services/actions",),
 }
 
 
@@ -624,6 +626,7 @@ ROOT_WORKSPACE_MEMBER_DIRS = (
     "kernel/caps",
     "kernel/ipc",
     "kernel/memory",
+    "services/actions",
     "services/block",
     "services/identity",
     "services/memory",
@@ -3493,6 +3496,112 @@ def execute_verify_comp(
     return report
 
 
+def execute_verify_direct(
+    pins: dict,
+    pin_report: dict,
+    repo_root: Path,
+    out_dir: Path,
+    invoked_command: list[str],
+) -> dict:
+    direct_dir = repo_root / "services" / "actions"
+    direct_manifest = direct_dir / "Cargo.toml"
+    direct_lib = direct_dir / "src" / "lib.rs"
+    direct_test = direct_dir / "tests" / "actions_contract.rs"
+    root_manifest = repo_root / "Cargo.toml"
+    require_task_path(direct_manifest, "DIRECT")
+    require_task_path(direct_lib, "DIRECT")
+    require_task_path(direct_test, "DIRECT")
+
+    source_state = git_source_state(repo_root, TASK_INPUTS["DIRECT"])
+    logs_dir = out_dir / "logs"
+    env = task_env(pins)
+    stable = pins["rust_host"]["toolchain"]
+    drill_marker = "DIRECT_DRILL status=pass"
+
+    with tempfile.TemporaryDirectory(prefix="auxos-direct-verify-") as tmp:
+        tmp_root = Path(tmp)
+        target_dir = tmp_root / "target"
+        clippy_dir = tmp_root / "clippy"
+        fmt_direct = run_checked(
+            [
+                "cargo",
+                f"+{stable}",
+                "fmt",
+                "--manifest-path",
+                str(root_manifest),
+                "-p",
+                "auxos-actions-service",
+                "--",
+                "--check",
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "direct-fmt.log",
+            label="DIRECT cargo fmt",
+        )
+        clippy_direct = run_checked(
+            [
+                "cargo",
+                f"+{stable}",
+                "clippy",
+                "--manifest-path",
+                str(root_manifest),
+                "-p",
+                "auxos-actions-service",
+                "--all-targets",
+                "--offline",
+                "--locked",
+                "--target-dir",
+                str(clippy_dir),
+                "--",
+                "-D",
+                "warnings",
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "direct-clippy.log",
+            label="DIRECT cargo clippy",
+        )
+        test_direct = run_checked(
+            [
+                "cargo",
+                f"+{stable}",
+                "test",
+                "--manifest-path",
+                str(root_manifest),
+                "-p",
+                "auxos-actions-service",
+                "--offline",
+                "--locked",
+                "--target-dir",
+                str(target_dir),
+                "--",
+                "--nocapture",
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "direct-test.log",
+            label="DIRECT cargo test",
+        )
+        log_text = (logs_dir / "direct-test.log").read_text(encoding="utf-8")
+        if drill_marker not in log_text:
+            raise VerificationError("DIRECT drill summary marker missing from test log")
+
+    report = task_report_header("DIRECT", source_state, invoked_command, pin_report)
+    report["artifacts"] = {
+        "drill_marker": drill_marker,
+        "test_log": "logs/direct-test.log",
+        "test_log_sha256": sha256_file(logs_dir / "direct-test.log"),
+    }
+    report["steps"] = [
+        step_record("direct_fmt", fmt_direct),
+        step_record("direct_clippy", clippy_direct),
+        step_record("direct_test", test_direct),
+    ]
+    write_json(out_dir / "report.json", report)
+    return report
+
+
 TASK_EXECUTORS = {
     "BASE": execute_verify_base,
     "BOARD": execute_verify_board,
@@ -3506,6 +3615,7 @@ TASK_EXECUTORS = {
     "CAPS": execute_verify_caps,
     "SURFACE": execute_verify_surface,
     "COMP": execute_verify_comp,
+    "DIRECT": execute_verify_direct,
     "BLOCK": execute_verify_block,
     "SERV": execute_verify_serv,
     "KEYS": execute_verify_keys,
@@ -3524,6 +3634,7 @@ R0_TASK_ORDER = (
     "BLOCK",
     "SERV",
     "COMP",
+    "DIRECT",
     "KEYS",
     "STORE",
     "MEM",
@@ -3596,6 +3707,7 @@ def build_parser() -> argparse.ArgumentParser:
         ("verify-caps", "Run the pin-gated CAPS verification suite and write isolated report", "CAPS"),
         ("verify-surface", "Run the pin-gated SURFACE display/input/grant-inspector verification suite", "SURFACE"),
         ("verify-comp", "Run the pin-gated COMP compositor policy verification suite", "COMP"),
+        ("verify-direct", "Run the pin-gated DIRECT notes-to-draft action verification suite", "DIRECT"),
         ("verify-block", "Run the pin-gated BLOCK verification suite and write isolated report", "BLOCK"),
         ("verify-serv", "Run the pin-gated SERV verification suite and write isolated report", "SERV"),
         ("verify-keys", "Run the pin-gated KEYS verification suite and write isolated report", "KEYS"),
@@ -3642,6 +3754,7 @@ VERIFY_SUBCOMMAND_TO_TASK = {
     "verify-caps": "CAPS",
     "verify-surface": "SURFACE",
     "verify-comp": "COMP",
+    "verify-direct": "DIRECT",
     "verify-block": "BLOCK",
     "verify-serv": "SERV",
     "verify-keys": "KEYS",
