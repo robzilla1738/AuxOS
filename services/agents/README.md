@@ -43,7 +43,9 @@ This crate is deterministic, allocation-free behavior over fixed arrays:
   agent a subset of its active group ceiling; `reauthorize_child` requires the parent's live
   `DERIVE` lease and grants only a subset of the parent's *current* rights/caps. Each grant
   issues a fresh token and generation, so an old lease never becomes valid again and reduced
-  parent grants bound child reauthorization.
+  parent grants bound child reauthorization. Group, agent, token, handoff, and output ID
+  generators stay monotonic across checkpoint restore, so IDs issued after a snapshot are
+  never reissued to restored state.
 - **Committed output**: `commit_output(lease, key, digest)` stores one record per logical key
   in a bounded output journal. A repeated key returns `DuplicateOutput` before mutation,
   including after restart when the committed record was captured by the checkpoint.

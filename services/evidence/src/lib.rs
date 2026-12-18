@@ -888,11 +888,17 @@ impl EvidenceLog {
     }
 
     pub fn latest_tick(&self) -> u64 {
-        if self.record_count == 0 {
+        let record_tick = if self.record_count == 0 {
             0
         } else {
             self.records[self.record_count - 1].tick
-        }
+        };
+        let checkpoint_tick = if self.checkpoint_count == 0 {
+            0
+        } else {
+            self.checkpoints[self.checkpoint_count - 1].created_tick
+        };
+        record_tick.max(checkpoint_tick)
     }
 
     pub fn retention_policy(&self) -> &RetentionPolicy {
@@ -911,7 +917,7 @@ impl EvidenceLog {
         if meta.scope.workspace == 0 {
             return Err(EvidenceError::InvalidScope);
         }
-        validate_payload_for_append(&payload, meta.lineage)?;
+        validate_payload_for_append(&payload, meta.lineage, &self.redaction)?;
         if self.record_count >= MAX_RECORDS {
             return Err(EvidenceError::RecordLimit);
         }
@@ -1391,6 +1397,7 @@ pub fn verify_history(
     }
     let mut purged_records = 0u32;
     let mut prev_hash = ZERO_DIGEST;
+    let mut previous_tick = 0u64;
     for (index, record) in records.iter().enumerate() {
         let expected_seq = index as u64 + 1;
         if record.seq != expected_seq {
@@ -1399,6 +1406,10 @@ pub fn verify_history(
                 found: record.seq,
             });
         }
+        if record.tick < previous_tick {
+            return Err(EvidenceError::TickRegression);
+        }
+        previous_tick = record.tick;
         if record.prev_hash != prev_hash {
             return Err(EvidenceError::ChainMismatch { seq: record.seq });
         }
@@ -1432,6 +1443,7 @@ pub fn verify_history(
         prev_hash = record.record_hash;
     }
     let mut previous_count = 0u32;
+    let mut previous_created_tick = 0u64;
     let mut anchored_records = 0u32;
     for (index, checkpoint) in checkpoints.iter().enumerate() {
         let index = index as u32;
@@ -1458,7 +1470,11 @@ pub fn verify_history(
         if !digest_eq(&checkpoint.mac, &expected_mac) {
             return Err(EvidenceError::CheckpointSignatureInvalid { index });
         }
+        if checkpoint.created_tick < last.tick || checkpoint.created_tick < previous_created_tick {
+            return Err(EvidenceError::TickRegression);
+        }
         previous_count = checkpoint.count;
+        previous_created_tick = checkpoint.created_tick;
         anchored_records = checkpoint.count;
     }
     let total = records.len() as u32;
@@ -1562,6 +1578,7 @@ pub fn verify_export(
 fn validate_payload_for_append(
     payload: &RecordPayload,
     lineage: Lineage,
+    redaction: &RedactionPolicy,
 ) -> Result<(), EvidenceError> {
     match payload {
         RecordPayload::Purged { .. } => Err(EvidenceError::InvalidPayload),
@@ -1580,7 +1597,7 @@ fn validate_payload_for_append(
             }
         }
         RecordPayload::Redacted { value } => {
-            if redacted_value_is_valid(value) {
+            if redacted_value_is_valid(value) && redacted_value_respects_policy(value, redaction) {
                 Ok(())
             } else {
                 Err(EvidenceError::InvalidRedactedValue)
@@ -1621,6 +1638,22 @@ fn redacted_value_is_valid(value: &RedactedValue) -> bool {
         DataClass::Secret | DataClass::Payload => {
             value.redacted && value.text_len == 0 && value.text.iter().all(|byte| *byte == 0)
         }
+    }
+}
+
+fn redacted_value_respects_policy(value: &RedactedValue, policy: &RedactionPolicy) -> bool {
+    if !policy.is_valid() {
+        return false;
+    }
+    if !policy.include_digests && value.digest != ZERO_DIGEST {
+        return false;
+    }
+    if !policy.include_lengths && value.length != 0 {
+        return false;
+    }
+    match value.class {
+        DataClass::Public => value.text_len <= policy.public_text_limit,
+        DataClass::Secret | DataClass::Payload => true,
     }
 }
 

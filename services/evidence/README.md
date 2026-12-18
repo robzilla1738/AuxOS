@@ -20,7 +20,9 @@ other workspace crates) and implements SHA-256 and HMAC-SHA256 internally.
   ticks and returns its `seq` (starting at 1). Payloads cover `Decision`, `ModelVersion`,
   `ResultRef`, `Charge` (resource, measured amount, limit), `ExternalEffect`, and `Redacted`.
   `append_redacted(meta, DataClass, raw_bytes)` runs `redact(policy, class, raw)` and stores
-  only the redacted value. Caller-supplied `RecordPayload::Purged` is rejected.
+  only the redacted value. Caller-supplied `RecordPayload::Purged` is rejected; direct
+  `RecordPayload::Redacted` values must satisfy both the universal redaction invariants and
+  the log's configured `RedactionPolicy` (public prefix limit and digest/length flags).
 - **Redaction rules**: `DataClass::Secret` and `DataClass::Payload` are always stored redacted:
   no raw bytes, a zero text field, `redacted=true`, and (per policy) the SHA-256 digest and
   byte length. `DataClass::Public` keeps a bounded, sanitized printable ASCII prefix
@@ -76,8 +78,9 @@ other workspace crates) and implements SHA-256 and HMAC-SHA256 internally.
    log key. Records after the last checkpoint are reported as `unanchored_records` (a bounded
    tail up to the next automatic/explicit anchor); records missing within an anchored prefix
    are detected by sequence/chain checks, checkpoint range, head/root mismatch, or MAC failure.
-4. Ticks are non-decreasing; retention deadlines use checked addition; purge never mutates
-   immutable chain hashes; charge accumulation uses checked addition.
+4. Record and checkpoint ticks are non-decreasing (including across checkpoint verification);
+   retention deadlines use checked addition; purge never mutates immutable chain hashes;
+   charge accumulation uses checked addition.
 5. Secret and payload raw inputs are converted to `RedactedValue` before storage and never
    enter record fields, default rendering, `Debug` output, or exported bytes. Export bundles
    never contain expired, purged, or out-of-scope records.

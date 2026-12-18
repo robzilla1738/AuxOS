@@ -1277,25 +1277,35 @@ impl AgentService {
                 None => false,
             })
             .ok_or(AgentError::CheckpointNotFound)?;
-        let Some(saved) = self.checkpoints[slot].take() else {
+        let previous_epoch = self.core.epoch;
+        let Some(saved_ref) = self.checkpoints[slot].as_ref() else {
             return Err(AgentError::CheckpointNotFound);
         };
-        let reconciled = saved.snapshot.ledger.reconcile().is_ok();
-        if !reconciled {
-            self.checkpoints[slot] = Some(saved);
-            return Err(AgentError::Accounting(BudgetError::ReconciliationMismatch));
-        }
-        let previous_epoch = self.core.epoch;
-        let base_epoch = if saved.snapshot.epoch > previous_epoch {
-            saved.snapshot.epoch
+        let base_epoch = if saved_ref.snapshot.epoch > previous_epoch {
+            saved_ref.snapshot.epoch
         } else {
             previous_epoch
         };
+        let reconciled = saved_ref.snapshot.ledger.reconcile().is_ok();
+        if !reconciled {
+            return Err(AgentError::Accounting(BudgetError::ReconciliationMismatch));
+        }
         let new_epoch = base_epoch
             .checked_add(1)
             .ok_or(AgentError::EpochExhausted)?;
+        let Some(saved) = self.checkpoints[slot].take() else {
+            return Err(AgentError::CheckpointNotFound);
+        };
         let mut restored = saved.snapshot;
         restored.epoch = new_epoch;
+        // ID generators are live-service state, not rollback state: keeping them above
+        // both sides prevents restored agents/tokens/handoffs/outputs from colliding
+        // with IDs issued after the snapshot was captured.
+        restored.next_group_id = restored.next_group_id.max(self.core.next_group_id);
+        restored.next_agent_id = restored.next_agent_id.max(self.core.next_agent_id);
+        restored.next_token_id = restored.next_token_id.max(self.core.next_token_id);
+        restored.next_handoff_id = restored.next_handoff_id.max(self.core.next_handoff_id);
+        restored.next_output_id = restored.next_output_id.max(self.core.next_output_id);
         let (interrupted, revoked) = restored.interrupt_for_restart();
         restored.stats.restarts = restored.stats.restarts.saturating_add(1);
         let checkpointed_agents = restored.checkpointed_agent_count() as u32;
@@ -1580,6 +1590,9 @@ impl AgentService {
             if !caller_agent.rights.contains(Rights::SIGNAL) {
                 return Err(AgentError::MissingRight);
             }
+            if self.core.agent_index(target).is_none() {
+                return Err(AgentError::UnknownAgent);
+            }
             if !self.core.is_descendant_or_self(target, caller_agent.id) {
                 return Err(AgentError::NotAncestor);
             }
@@ -1648,5 +1661,54 @@ impl AgentService {
             balanced,
             quiescent_clean,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn must_ok<T, E: core::fmt::Debug>(result: Result<T, E>) -> T {
+        match result {
+            Ok(value) => value,
+            Err(_) => unreachable!(),
+        }
+    }
+
+    fn must_err<T, E: core::fmt::Debug>(result: Result<T, E>) -> E {
+        match result {
+            Ok(_) => unreachable!(),
+            Err(error) => error,
+        }
+    }
+
+    #[test]
+    fn epoch_exhaustion_leaves_checkpoint_unconsumed() {
+        let limits = Amounts::new(1_000_000, 1_000_000, 1_000_000, 100_000);
+        let recovery = Amounts::new(1_000, 4_096, 4_096, 0);
+        let mut service = must_ok(AgentService::new(limits, recovery));
+        let caps = [CapGrant::new(1, Rights::ALL)];
+        let config = GroupConfig {
+            rights_ceiling: Rights::ALL,
+            max_agents: 2,
+            queue_capacity: 1,
+        };
+        let group = must_ok(service.create_group(config, &caps));
+        let agent_limits = Amounts::new(100_000, 100_000, 100_000, 10_000);
+        let lease = must_ok(service.spawn_root_agent(group, agent_limits, Rights::ALL, &caps));
+        let checkpoint = must_ok(service.capture_checkpoint());
+        service.core.epoch = u64::MAX;
+        assert_eq!(
+            must_err(service.restart_from_checkpoint(checkpoint.id)),
+            AgentError::EpochExhausted
+        );
+        assert_eq!(
+            must_err(service.restart_from_checkpoint(checkpoint.id)),
+            AgentError::EpochExhausted
+        );
+        service.core.epoch = lease.epoch;
+        let report = must_ok(service.restart_from_checkpoint(checkpoint.id));
+        assert_eq!(report.epoch, 2);
+        assert_eq!(report.interrupted_agents, 1);
     }
 }
