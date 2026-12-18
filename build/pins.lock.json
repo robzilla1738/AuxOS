@@ -69,7 +69,7 @@
   },
   "cargo_dependencies": {
     "lockfile": "Cargo.lock",
-    "lockfile_sha256": "ddaf4837c7cd2bb9eb09d54e8e0bee3d70a86f4d375579b5fcaf7f9eb7cfaf50",
+    "lockfile_sha256": "f90582822005ac3c9465d63e1bd0d010ed0960b6c374aa5296e601efe3b7165c",
     "offline": true,
     "external_crates_allowed": 0
   },

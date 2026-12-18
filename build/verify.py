@@ -35,6 +35,7 @@ BASE_BUILD_INPUTS = (
     "kernel/ipc",
     "kernel/memory",
     "services/block",
+    "services/supervisor",
     "spec/authority",
     "spec/tasks",
     "build/pins.lock.json",
@@ -56,6 +57,7 @@ TASK_INPUTS = {
     "IPC": BASE_BUILD_INPUTS + ("boot", "kernel/ipc"),
     "CAPS": BASE_BUILD_INPUTS + ("boot", "kernel/caps", "kernel/ipc"),
     "BLOCK": BASE_BUILD_INPUTS + ("services/block",),
+    "SERV": BASE_BUILD_INPUTS + ("services/supervisor", "kernel/caps"),
 }
 
 
@@ -612,6 +614,7 @@ ROOT_WORKSPACE_MEMBER_DIRS = (
     "kernel/ipc",
     "kernel/memory",
     "services/block",
+    "services/supervisor",
     "spec/authority",
     "spec/tasks",
 )
@@ -2339,6 +2342,111 @@ def execute_verify_block(
     return report
 
 
+def execute_verify_serv(
+    pins: dict,
+    pin_report: dict,
+    repo_root: Path,
+    out_dir: Path,
+    invoked_command: list[str],
+) -> dict:
+    serv_dir = repo_root / "services" / "supervisor"
+    serv_manifest = serv_dir / "Cargo.toml"
+    serv_test = serv_dir / "tests" / "supervisor_contract.rs"
+    root_manifest = repo_root / "Cargo.toml"
+    require_task_path(serv_manifest, "SERV")
+    require_task_path(serv_test, "SERV")
+
+    source_state = git_source_state(repo_root, TASK_INPUTS["SERV"])
+    logs_dir = out_dir / "logs"
+    env = task_env(pins)
+    stable = pins["rust_host"]["toolchain"]
+    drill_marker = "SERV_DRILL status=pass"
+
+    with tempfile.TemporaryDirectory(prefix="auxos-serv-verify-") as tmp:
+        tmp_root = Path(tmp)
+        target_dir = tmp_root / "target"
+        clippy_dir = tmp_root / "clippy"
+
+        fmt_serv = run_checked(
+            [
+                "cargo",
+                f"+{stable}",
+                "fmt",
+                "--manifest-path",
+                str(root_manifest),
+                "-p",
+                "auxos-supervisor-service",
+                "--",
+                "--check",
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "serv-fmt.log",
+            label="SERV cargo fmt",
+        )
+        clippy_serv = run_checked(
+            [
+                "cargo",
+                f"+{stable}",
+                "clippy",
+                "--manifest-path",
+                str(root_manifest),
+                "-p",
+                "auxos-supervisor-service",
+                "--all-targets",
+                "--offline",
+                "--locked",
+                "--target-dir",
+                str(clippy_dir),
+                "--",
+                "-D",
+                "warnings",
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "serv-clippy.log",
+            label="SERV cargo clippy",
+        )
+        test_serv = run_checked(
+            [
+                "cargo",
+                f"+{stable}",
+                "test",
+                "--manifest-path",
+                str(root_manifest),
+                "-p",
+                "auxos-supervisor-service",
+                "--offline",
+                "--locked",
+                "--target-dir",
+                str(target_dir),
+                "--",
+                "--nocapture",
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "serv-test.log",
+            label="SERV cargo test",
+        )
+        log_text = (logs_dir / "serv-test.log").read_text(encoding="utf-8")
+        if drill_marker not in log_text:
+            raise VerificationError("SERV drill summary marker missing from test log")
+
+    report = task_report_header("SERV", source_state, invoked_command, pin_report)
+    report["artifacts"] = {
+        "drill_marker": drill_marker,
+        "test_log": "logs/serv-test.log",
+        "test_log_sha256": sha256_file(logs_dir / "serv-test.log"),
+    }
+    report["steps"] = [
+        step_record("serv_fmt", fmt_serv),
+        step_record("serv_clippy", clippy_serv),
+        step_record("serv_test", test_serv),
+    ]
+    write_json(out_dir / "report.json", report)
+    return report
+
+
 TASK_EXECUTORS = {
     "BASE": execute_verify_base,
     "BOARD": execute_verify_board,
@@ -2350,6 +2458,7 @@ TASK_EXECUTORS = {
     "IPC": execute_verify_ipc,
     "CAPS": execute_verify_caps,
     "BLOCK": execute_verify_block,
+    "SERV": execute_verify_serv,
 }
 
 R0_TASK_ORDER = (
@@ -2360,6 +2469,7 @@ R0_TASK_ORDER = (
     "IPC",
     "CAPS",
     "BLOCK",
+    "SERV",
     "SPEC",
     "TASK",
     "RUNE",
@@ -2426,6 +2536,7 @@ def build_parser() -> argparse.ArgumentParser:
         ("verify-ipc", "Run the pin-gated IPC verification suite and write isolated report", "IPC"),
         ("verify-caps", "Run the pin-gated CAPS verification suite and write isolated report", "CAPS"),
         ("verify-block", "Run the pin-gated BLOCK verification suite and write isolated report", "BLOCK"),
+        ("verify-serv", "Run the pin-gated SERV verification suite and write isolated report", "SERV"),
         ("verify-r0", "Run all Release 0 task verifiers in dependency order", "R0"),
     )
     for name, help_text, default_task_dir in pin_subcommands:
@@ -2465,6 +2576,7 @@ VERIFY_SUBCOMMAND_TO_TASK = {
     "verify-ipc": "IPC",
     "verify-caps": "CAPS",
     "verify-block": "BLOCK",
+    "verify-serv": "SERV",
 }
 
 

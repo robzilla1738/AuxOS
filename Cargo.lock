@@ -41,5 +41,12 @@ name = "auxos-kernel-memory"
 version = "0.1.0"
 
 [[package]]
+name = "auxos-supervisor-service"
+version = "0.1.0"
+dependencies = [
+ "auxos-kernel-caps",
+]
+
+[[package]]
 name = "auxos-tasks"
 version = "0.1.0"
