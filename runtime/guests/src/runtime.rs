@@ -396,11 +396,11 @@ impl CompatRuntime {
 
     /// Creates an empty host-owned native workspace.
     pub fn create_native_workspace(&mut self, name: &str) -> Result<WorkspaceId, CompatError> {
-        if self.native_workspaces.len() >= MAX_NATIVE_WORKSPACES {
-            return Err(CompatError::WorkspaceCapacityReached);
-        }
         if !valid_workspace_name(name) {
             return Err(CompatError::InvalidRequest);
+        }
+        if self.native_workspaces.len() >= MAX_NATIVE_WORKSPACES {
+            return Err(CompatError::WorkspaceCapacityReached);
         }
         let id = WorkspaceId::new(self.next_workspace_id);
         self.next_workspace_id = self
@@ -447,6 +447,9 @@ impl CompatRuntime {
         workspace: WorkspaceId,
         path: &str,
     ) -> Result<Vec<u8>, CompatError> {
+        if !valid_path(path, MAX_NATIVE_PATH_BYTES) {
+            return Err(CompatError::InvalidRequest);
+        }
         let record = self
             .native_workspaces
             .get(&workspace)
@@ -511,6 +514,15 @@ impl CompatRuntime {
                 operation,
                 AuditDecision::DeniedPermission,
                 CompatError::PermissionDenied,
+            );
+        }
+        if self.clipboard.len() > grant.max_bytes {
+            return self.deny_bridge(
+                guest,
+                generation,
+                operation,
+                AuditDecision::DeniedQuota,
+                CompatError::QuotaExceeded,
             );
         }
         let text = self.clipboard.clone();

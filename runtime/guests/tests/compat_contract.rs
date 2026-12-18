@@ -4,8 +4,8 @@ use auxos_guests_runtime::{
     AuditDecision, BridgeGrant, BridgeOperation, BridgeResource, BridgeState, BrowserRequest,
     ClipboardGrant, CompatError, CompatRuntime, DeviceClass, DeviceEvent, DeviceGrant, DeviceMask,
     DisplayFrame, DisplayGrant, FIXTURE_NETWORK_HOST, FIXTURE_NETWORK_PAGE_PATH, GuestId,
-    GuestKind, LegacyToolRequest, MAX_AUDIT_EVENTS, MAX_DEVICE_EVENTS, MAX_GUESTS, NetworkGrant,
-    NetworkRequest, StorageGrant, WorkspaceId,
+    GuestKind, LegacyToolRequest, MAX_AUDIT_EVENTS, MAX_DEVICE_EVENTS, MAX_GUESTS,
+    MAX_NATIVE_WORKSPACES, NetworkGrant, NetworkRequest, StorageGrant, WorkspaceId,
 };
 
 const DISPLAY_COLUMNS: usize = 80;
@@ -1395,5 +1395,154 @@ fn guests_are_isolated_and_full_audit_fails_closed() {
         capped.spawn_guest(GuestKind::LegacyTool),
         CompatError::GuestCapacityReached,
         "guest capacity bound",
+    );
+}
+
+#[test]
+fn bridge_quota_boundaries_and_workspace_path_validation_fail_closed() {
+    let mut runtime = CompatRuntime::new();
+    let guest = ok(runtime.spawn_guest(GuestKind::Browser), "spawn guest");
+    ok(
+        runtime.grant_bridge(
+            guest,
+            BridgeGrant::Clipboard(ok(
+                ClipboardGrant::new(true, true, 16),
+                "clipboard write grant",
+            )),
+        ),
+        "grant clipboard write",
+    );
+    ok(
+        runtime.clipboard_write(guest, "0123456789"),
+        "write host clipboard",
+    );
+    ok(
+        runtime.revoke_bridge(guest, BridgeResource::Clipboard),
+        "revoke clipboard",
+    );
+    ok(
+        runtime.grant_bridge(
+            guest,
+            BridgeGrant::Clipboard(ok(
+                ClipboardGrant::new(true, false, 4),
+                "small clipboard read grant",
+            )),
+        ),
+        "grant small clipboard read",
+    );
+    assert_err(
+        runtime.clipboard_read(guest),
+        CompatError::QuotaExceeded,
+        "clipboard read honors max_bytes",
+    );
+    let denied_read = some(runtime.audit_log().last(), "clipboard read quota audit");
+    assert_eq!(denied_read.decision, AuditDecision::DeniedQuota);
+    assert_eq!(denied_read.operation, BridgeOperation::ClipboardRead);
+    assert_eq!(denied_read.resource, BridgeResource::Clipboard);
+    assert_eq!(denied_read.bytes, 0);
+    assert_eq!(runtime.clipboard_snapshot(), "0123456789");
+
+    ok(
+        runtime.revoke_bridge(guest, BridgeResource::Clipboard),
+        "revoke small clipboard",
+    );
+    ok(
+        runtime.grant_bridge(
+            guest,
+            BridgeGrant::Clipboard(ok(
+                ClipboardGrant::new(true, false, 10),
+                "exact clipboard read grant",
+            )),
+        ),
+        "grant exact clipboard read",
+    );
+    assert_eq!(
+        ok(runtime.clipboard_read(guest), "exact clipboard read"),
+        "0123456789"
+    );
+    let allowed_read = some(runtime.audit_log().last(), "clipboard read allowed audit");
+    assert_eq!(allowed_read.decision, AuditDecision::Allowed);
+    assert_eq!(allowed_read.bytes, 10);
+
+    ok(
+        runtime.grant_bridge(
+            guest,
+            BridgeGrant::Storage(ok(StorageGrant::new(true, 4, 16), "storage grant")),
+        ),
+        "grant storage",
+    );
+    assert_err(
+        runtime.storage_write(guest, "..\\escape", b"x"),
+        CompatError::InvalidRequest,
+        "storage rejects backslash traversal",
+    );
+    assert_eq!(
+        some(runtime.audit_log().last(), "storage traversal audit").decision,
+        AuditDecision::DeniedInvalidRequest
+    );
+    assert_err(
+        runtime.storage_write(guest, "dir\\..\\escape", b"x"),
+        CompatError::InvalidRequest,
+        "storage rejects nested backslash traversal",
+    );
+    ok(
+        runtime.storage_write(guest, "dir/file.txt", b"ok"),
+        "storage accepts clean relative path",
+    );
+    assert_eq!(
+        ok(
+            runtime.storage_read(guest, "dir/file.txt"),
+            "clean storage read"
+        ),
+        b"ok".to_vec()
+    );
+
+    let workspace = ok(runtime.create_native_workspace("Notes"), "create workspace");
+    assert_err(
+        runtime.write_native_file(workspace, "..\\escape", b"x"),
+        CompatError::InvalidRequest,
+        "native write rejects backslash traversal",
+    );
+    ok(
+        runtime.write_native_file(workspace, "notes/plan.txt", b"plan"),
+        "native clean write",
+    );
+    assert_err(
+        runtime.read_native_file(workspace, "../escape"),
+        CompatError::InvalidRequest,
+        "native read rejects slash traversal",
+    );
+    assert_err(
+        runtime.read_native_file(workspace, "..\\escape"),
+        CompatError::InvalidRequest,
+        "native read rejects backslash traversal",
+    );
+    assert_eq!(
+        ok(
+            runtime.read_native_file(workspace, "notes/plan.txt"),
+            "native clean read"
+        ),
+        b"plan".to_vec()
+    );
+    assert_err(
+        runtime.read_native_file(workspace, "notes/missing.txt"),
+        CompatError::NotFound,
+        "native missing clean path",
+    );
+    for _ in 1..MAX_NATIVE_WORKSPACES {
+        let _ = ok(
+            runtime.create_native_workspace("W"),
+            "fill workspace capacity",
+        );
+    }
+    assert_err(
+        runtime.create_native_workspace("ninth"),
+        CompatError::WorkspaceCapacityReached,
+        "workspace capacity bound",
+    );
+    assert_err(
+        runtime.create_native_workspace(""),
+        CompatError::InvalidRequest,
+        "invalid workspace name checked before capacity",
     );
 }

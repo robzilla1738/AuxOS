@@ -127,7 +127,7 @@ pub enum CompatError {
     QuotaExceeded,
     /// A storage key, fixture route, or native file does not exist.
     NotFound,
-    /// The bounded audit log is full; bridge access is denied until it is drained.
+    /// The bounded audit log is full; bridge access is denied fail-closed.
     AuditFull,
     /// A monotonic identifier or generation counter cannot advance.
     CapacityExhausted,

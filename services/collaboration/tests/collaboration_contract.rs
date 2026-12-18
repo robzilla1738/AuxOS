@@ -6,8 +6,8 @@
 use auxos_collaboration_service::{
     ApplyOutcome, Approval, ApprovalOrigin, BranchId, BranchState, CollabError,
     CollaborationService, CrdtText, DataField, EffectResolution, EffectStatus, MAX_BRANCHES,
-    MAX_TEXT_BYTES, MAX_VIEWS, OpId, Rights, TextOp, TextOpKind, ViewId, commit_action_digest,
-    three_way_merge, transfer_action_digest,
+    MAX_DOC_OPS, MAX_TEXT_BYTES, MAX_VIEWS, OpId, Rights, TextOp, TextOpKind, ViewId,
+    commit_action_digest, three_way_merge, transfer_action_digest,
 };
 
 const ALICE: u32 = 1;
@@ -707,5 +707,135 @@ fn share_drill() {
     drill_commit_ownership();
     println!(
         "SHARE_DRILL status=pass reorder=1 duplicate=1 partition=1 convergence=1 views=1 authorization=1 fresh_grants=1 three_way_clean=1 three_way_conflict=1 commit_owner=1 imported_approval_rejected=1 pending_effect_reconciled=1 ownership_transfer=1"
+    );
+}
+
+#[test]
+fn approvals_reject_expiry_boundary_and_imported_before_other_validation() {
+    let mut service = CollaborationService::new();
+    let branch = must_ok(service.create_branch(ALICE, "doc"));
+    let authority = must_ok(service.branch_info(ALICE, branch));
+    let effect_digest = [0x33; 32];
+    let digest = commit_action_digest(branch, authority.revision, &effect_digest);
+    assert_eq!(
+        must_err(service.grant_local_approval(ALICE, branch, digest, 10, 10)),
+        CollabError::ApprovalExpired
+    );
+    let approval = must_ok(service.grant_local_approval(ALICE, branch, digest, 20, 10));
+
+    // `expires_at` is exclusive: an attempt at the expiry tick fails without consuming the
+    // approval or creating commit/effect records.
+    assert_eq!(
+        must_err(service.commit_external(ALICE, branch, effect_digest, &approval, 20)),
+        CollabError::ApprovalExpired
+    );
+    assert_eq!(must_ok(service.pending_effect_count(ALICE, branch)), 0);
+    assert_eq!(
+        must_err(service.commit_record(ALICE, branch, 1)),
+        CollabError::CommitNotFound
+    );
+    let receipt = must_ok(service.commit_external(ALICE, branch, effect_digest, &approval, 19));
+    assert_eq!(receipt.approval_id, approval.id());
+
+    // Imported approvals are rejected before principal validation.
+    let imported = Approval::imported(approval.id(), ALICE, branch, digest, 30);
+    assert_eq!(
+        must_err(service.commit_external(0, branch, effect_digest, &imported, 10)),
+        CollabError::ImportedApprovalRejected
+    );
+    assert_eq!(
+        must_err(service.transfer_commit_owner(0, branch, 0, &imported, 10)),
+        CollabError::ImportedApprovalRejected
+    );
+
+    let _reconciled = must_ok(service.reconcile_effect(
+        ALICE,
+        branch,
+        receipt.effect_id,
+        EffectResolution::Committed,
+    ));
+    must_ok(service.add_member(ALICE, branch, BOB, Rights::READ.union(Rights::EDIT)));
+    let transfer_digest = transfer_action_digest(branch, ALICE, BOB, authority.revision);
+    let transfer_approval =
+        must_ok(service.grant_local_approval(ALICE, branch, transfer_digest, 25, 10));
+    assert_eq!(
+        must_err(service.transfer_commit_owner(ALICE, branch, BOB, &transfer_approval, 25)),
+        CollabError::ApprovalExpired
+    );
+    let transfer =
+        must_ok(service.transfer_commit_owner(ALICE, branch, BOB, &transfer_approval, 24));
+    assert_eq!(transfer.approval_id, transfer_approval.id());
+}
+
+#[test]
+fn crdt_merge_is_atomic_on_id_collision_and_capacity() {
+    let mut left = CrdtText::new(7);
+    let _left_op = must_ok(left.local_insert(0, 'a'));
+    let mut colliding = CrdtText::new(7);
+    let _colliding_op = must_ok(colliding.local_insert(0, 'b'));
+    let _colliding_tail = must_ok(colliding.local_insert(1, 'c'));
+    assert_eq!(must_err(left.merge(&colliding)), CollabError::IdCollision);
+    assert_eq!(left.operation_count(), 1);
+    assert_eq!(render_text(&left), "a");
+
+    let mut full = CrdtText::new(8);
+    for _ in 0..MAX_DOC_OPS {
+        let index = full.visible_len();
+        let _op = must_ok(full.local_insert(index, 'x'));
+    }
+    let mut extra = CrdtText::new(9);
+    let _extra_op = must_ok(extra.local_insert(0, 'y'));
+    assert_eq!(must_err(full.merge(&extra)), CollabError::DocumentFull);
+    assert_eq!(full.operation_count(), MAX_DOC_OPS);
+    assert_eq!(render_text(&full).len(), MAX_DOC_OPS);
+
+    let mut duplicate_source = CrdtText::new(99);
+    for index in 0..full.operation_count() {
+        let Some(op) = full.op_at(index) else {
+            unreachable!();
+        };
+        let _ = must_ok(duplicate_source.apply_op(&op));
+    }
+    let stats = must_ok(full.merge(&duplicate_source));
+    assert_eq!(stats.applied, 0);
+    assert_eq!(stats.duplicates, MAX_DOC_OPS);
+}
+
+#[test]
+fn sync_view_capacity_failure_leaves_view_and_branch_unchanged() {
+    let mut service = CollaborationService::new();
+    let initial = "a".repeat(81);
+    let branch = must_ok(service.create_branch(ALICE, &initial));
+    let view_a = must_ok(service.open_view(ALICE, branch));
+    let view_b = must_ok(service.open_view(ALICE, branch));
+    for _ in 0..(MAX_DOC_OPS - 81) {
+        let _ = must_ok(service.view_insert(ALICE, view_a, 81, 'b'));
+        let _ = must_ok(service.view_insert(ALICE, view_b, 81, 'c'));
+    }
+    let receipt = must_ok(service.sync_view(ALICE, view_a));
+    assert_eq!(receipt.applied_to_branch, MAX_DOC_OPS - 81);
+    assert_eq!(receipt.branch_revision, 2);
+    let branch_after_a = branch_text(&service, ALICE, branch);
+    assert_eq!(
+        branch_after_a,
+        format!("{initial}{}", "b".repeat(MAX_DOC_OPS - 81))
+    );
+    let view_b_before = view_text(&service, ALICE, view_b);
+    assert_eq!(
+        view_b_before,
+        format!("{initial}{}", "c".repeat(MAX_DOC_OPS - 81))
+    );
+    let view_b_info_before = must_ok(service.view_info(ALICE, view_b));
+
+    assert_eq!(
+        must_err(service.sync_view(ALICE, view_b)),
+        CollabError::DocumentFull
+    );
+    assert_eq!(branch_text(&service, ALICE, branch), branch_after_a);
+    assert_eq!(must_ok(service.branch_info(ALICE, branch)).revision, 2);
+    assert_eq!(view_text(&service, ALICE, view_b), view_b_before);
+    assert_eq!(
+        must_ok(service.view_info(ALICE, view_b)),
+        view_b_info_before
     );
 }

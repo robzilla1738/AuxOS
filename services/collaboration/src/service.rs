@@ -489,7 +489,7 @@ impl CollaborationService {
         if issued.approval != *approval {
             return Err(CollabError::ApprovalMismatch);
         }
-        if tick > approval.expires_at {
+        if tick >= approval.expires_at {
             return Err(CollabError::ApprovalExpired);
         }
         let approver = branch
@@ -1089,11 +1089,11 @@ impl CollaborationService {
         approval: &Approval,
         tick: u64,
     ) -> Result<CommitReceipt, CollabError> {
-        if actor == 0 {
-            return Err(CollabError::InvalidPrincipal);
-        }
         if approval.origin != ApprovalOrigin::Local {
             return Err(CollabError::ImportedApprovalRejected);
+        }
+        if actor == 0 {
+            return Err(CollabError::InvalidPrincipal);
         }
         let branch_index = self.branch_index(branch_id)?;
         let (revision, state_digest) = {
@@ -1270,11 +1270,11 @@ impl CollaborationService {
         approval: &Approval,
         tick: u64,
     ) -> Result<TransferReceipt, CollabError> {
-        if actor == 0 || new_owner == 0 {
-            return Err(CollabError::InvalidPrincipal);
-        }
         if approval.origin != ApprovalOrigin::Local {
             return Err(CollabError::ImportedApprovalRejected);
+        }
+        if actor == 0 || new_owner == 0 {
+            return Err(CollabError::InvalidPrincipal);
         }
         let branch_index = self.branch_index(branch_id)?;
         let revision = {

@@ -86,8 +86,8 @@ library.
   `CollabError::ImportedApprovalRejected` before other validation, and `import_approval`
   always rejects without storing or mutating anything. Local approvals are also checked
   against the service's issuance table, action digest (`commit_action_digest` /
-  `transfer_action_digest`), expiry, current approver `MANAGE` membership, and one-use
-  consumption. Rejected attempts leave approvals unconsumed.
+  `transfer_action_digest`), expiry (`tick >= expires_at` rejected), current approver
+  `MANAGE` membership, and one-use consumption. Rejected attempts leave approvals unconsumed.
 - Each branch has a designated `commit_owner`. `commit_external(actor, branch,
   effect_digest, approval, tick)` requires the owner with `Rights::EDIT` and a valid
   local approval bound to the current branch revision and effect digest. It records a

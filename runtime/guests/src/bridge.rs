@@ -647,6 +647,8 @@ pub(crate) fn valid_path(value: &str, max_len: usize) -> bool {
         !segment.is_empty()
             && segment != "."
             && segment != ".."
-            && segment.bytes().all(|byte| (0x21..=0x7e).contains(&byte))
+            && segment
+                .bytes()
+                .all(|byte| (0x21..=0x7e).contains(&byte) && byte != b'\\')
     })
 }
