@@ -1187,7 +1187,21 @@ impl fmt::Debug for Executor {
 
 impl Executor {
     /// Create an executor after validating session ownership and credential.
+    ///
+    /// The executor credential must carry [`EFFECT_CREDENTIAL_RIGHTS`] in
+    /// addition to any caller-requested rights; a partial-rights binding is
+    /// rejected rather than used to sign provider proofs.
     pub fn new(identity: IdentityService, binding: CredentialBinding) -> Result<Self, EffectError> {
+        if binding.session_id == 0
+            || binding.principal == 0
+            || binding.key_id == 0
+            || binding.credential_id == 0
+            || binding.scope == 0
+            || binding.rights == 0
+            || (binding.rights & EFFECT_CREDENTIAL_RIGHTS) != EFFECT_CREDENTIAL_RIGHTS
+        {
+            return Err(EffectError::CredentialDenied);
+        }
         let session_principal = identity
             .session_principal(binding.session_id)
             .map_err(|_| EffectError::CredentialDenied)?;
@@ -1471,6 +1485,15 @@ fn request_from_record(record: &JournalRecord, descriptor: &ProviderDescriptor) 
     }
 }
 
+fn record_matches_plan(record: &JournalRecord, plan: &EffectPlan) -> bool {
+    let proposal = plan.proposal();
+    record.effect_id == proposal.effect_id()
+        && record.provider_id == proposal.provider_id()
+        && record.credential_id == proposal.credential_id()
+        && record.plan_digest == plan.plan_digest()
+        && record.payload_digest == proposal.artifact().digest()
+}
+
 fn check_provider<P: Provider>(
     provider: &P,
     plan: &EffectPlan,
@@ -1498,6 +1521,9 @@ pub fn dispatch<S: BlockDevice, P: Provider>(
     let descriptor = check_provider(provider, plan)?;
     recheck_authorized(plan, approval, context)?;
     if let Some(record) = journal.latest(plan.proposal().effect_id()) {
+        if !record_matches_plan(&record, plan) {
+            return Err(EffectError::EffectStateConflict);
+        }
         return match record.state {
             JournalState::Succeeded => Ok(DispatchOutcome::Applied {
                 receipt: record.receipt_id,
@@ -1642,8 +1668,24 @@ pub fn reconcile<S: BlockDevice, P: Provider>(
                         }
                         Ok(ReconcileOutcome::Unknown)
                     }
-                    ProviderReply::Rejected => Err(EffectError::ProviderRejected),
-                    ProviderReply::AuthRejected => Err(EffectError::ProviderAuthRejected),
+                    ProviderReply::Rejected => {
+                        journal.append(next_record(
+                            &record,
+                            JournalState::Failed,
+                            next_attempt,
+                            0,
+                        ))?;
+                        Err(EffectError::ProviderRejected)
+                    }
+                    ProviderReply::AuthRejected => {
+                        journal.append(next_record(
+                            &record,
+                            JournalState::Failed,
+                            next_attempt,
+                            0,
+                        ))?;
+                        Err(EffectError::ProviderAuthRejected)
+                    }
                 }
             } else {
                 if record.state == JournalState::Dispatching && journal.remaining() >= 1 {
@@ -1681,6 +1723,9 @@ pub fn compensate<S: BlockDevice, P: Provider>(
     let Some(record) = journal.latest(effect_id) else {
         return Err(EffectError::EffectNotFound);
     };
+    if !record_matches_plan(&record, plan) {
+        return Err(EffectError::EffectStateConflict);
+    }
     match record.state {
         JournalState::Compensated => {
             return Ok(CompensationOutcome::Compensated {

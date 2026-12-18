@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import base64
+import hashlib
 import json
 from pathlib import Path
+import struct
 import subprocess
 import sys
 import tempfile
@@ -96,6 +99,128 @@ class StorageModelTests(unittest.TestCase):
             )
         self.assertEqual(context.exception.code, "corrupt_export")
 
+    def test_malformed_storage_state_is_rejected_not_crashing(self) -> None:
+        name = base64.b64encode(b"a").decode("ascii")
+        data = base64.b64encode(b"alpha").decode("ascii")
+        valid = {
+            "next_object_id": 2,
+            "domains": {"1": {"nonce": 1}},
+            "branches": {
+                "10": {
+                    "domain": 1,
+                    "objects": [
+                        {
+                            "id": 1,
+                            "name": name,
+                            "data": data,
+                            "tag": "0" * 64,
+                        }
+                    ],
+                }
+            },
+        }
+
+        def open_raw(state: dict[str, object]) -> str:
+            payload = json.dumps(state, sort_keys=True, separators=(",", ":")).encode(
+                "utf-8"
+            )
+            body = model.STATE_MAGIC + struct.pack("<II", 1, len(payload)) + payload
+            record = body + hashlib.sha256(body).digest()
+            disk = drill._publish_raw_state_record(record)
+            with self.assertRaises(model.ModelError) as context:
+                model.StorageServiceModel.open(disk, drill.MASTER_KEY)
+            return context.exception.code
+
+        for mutate in (
+            lambda state: state["domains"]["1"].__setitem__("nonce", 0),
+            lambda state: state["domains"]["1"].__setitem__("nonce", True),
+            lambda state: state["branches"]["10"]["objects"][0].__setitem__(
+                "name", "***not-base64***"
+            ),
+            lambda state: state["branches"]["10"]["objects"][0].__setitem__(
+                "data", "***not-base64***"
+            ),
+            lambda state: state["branches"]["10"]["objects"][0].__setitem__(
+                "tag", "not-a-valid-hex-tag"
+            ),
+            lambda state: state["branches"]["10"].__setitem__("domain", "1"),
+            lambda state: state.__setitem__("next_object_id", 2**64),
+        ):
+            candidate = json.loads(json.dumps(valid))
+            mutate(candidate)
+            self.assertEqual(open_raw(candidate), "corrupt_store")
+
+    def _crafted_export(
+        self,
+        payload_mutator: object = None,
+        header_mutator: object = None,
+    ) -> bytes:
+        store = model.StorageServiceModel.open(
+            model.format_block_disk(), drill.MASTER_KEY
+        )
+        store.create_domain(1)
+        store.create_branch(1, 10)
+        store.put_object(1, 10, b"a", b"alpha")
+        export = store.export_branch(1, 10)
+        payload_len = struct.unpack_from("<I", export, 24)[0]
+        payload = json.loads(export[28 : 28 + payload_len])
+        if payload_mutator is not None:
+            payload_mutator(payload)
+        raw_payload = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode(
+            "utf-8"
+        )
+        header = bytearray(export[:24])
+        if header_mutator is not None:
+            header_mutator(header)
+        header[24:28] = struct.pack("<I", len(raw_payload))
+        body = bytes(header) + raw_payload
+        return body + hashlib.sha256(body).digest()
+
+    def test_malformed_export_is_rejected_not_crashing(self) -> None:
+        oversized = base64.b64encode(
+            b"x" * (model.MAX_OBJECT_BYTES + 1)
+        ).decode("ascii")
+        cases = (
+            (
+                lambda payload: payload.__setitem__("branch", 99),
+                None,
+            ),
+            (
+                lambda payload: payload["objects"][0].__setitem__("name", "***"),
+                None,
+            ),
+            (
+                lambda payload: payload["objects"][0].__setitem__("data", oversized),
+                None,
+            ),
+            (
+                lambda payload: payload["objects"][0].__setitem__(
+                    "tag", "\u00e9" * 64
+                ),
+                None,
+            ),
+            (
+                None,
+                lambda header: header.__setitem__(slice(14, 16), b"\x00\x00"),
+            ),
+        )
+        for payload_mutator, header_mutator in cases:
+            export = self._crafted_export(payload_mutator, header_mutator)
+            with self.assertRaises(model.ModelError) as context:
+                model.StorageServiceModel.restore_into_clean(
+                    model.format_block_disk(), drill.MASTER_KEY, export, 50
+                )
+            self.assertEqual(context.exception.code, "corrupt_export")
+
+        wrong_tag = self._crafted_export(
+            lambda payload: payload["objects"][0].__setitem__("tag", "0" * 64)
+        )
+        with self.assertRaises(model.ModelError) as context:
+            model.StorageServiceModel.restore_into_clean(
+                model.format_block_disk(), drill.MASTER_KEY, wrong_tag, 50
+            )
+        self.assertEqual(context.exception.code, "decryption_failed")
+
 
 class UpdateModelTests(unittest.TestCase):
     def test_update_scenarios_are_deterministic_and_clean(self) -> None:
@@ -120,6 +245,17 @@ class UpdateModelTests(unittest.TestCase):
         self.assertEqual(stats["cases"], stats["rejected"])
         self.assertEqual(stats["activated"], 0)
         self.assertEqual(stats["failures"], [])
+
+    def test_update_metadata_encoder_rejects_invalid_fields(self) -> None:
+        hashes = (b"\x00" * 32, b"\x00" * 32)
+        for args in (
+            (0, 0, model.UPDATE_PENDING_NONE, hashes),
+            (1, 0, 0, hashes),
+            (1, 0, model.UPDATE_PENDING_NONE, (b"\x00" * 31, b"\x00" * 32)),
+        ):
+            with self.assertRaises(model.ModelError) as context:
+                model.encode_update_meta(*args)
+            self.assertEqual(context.exception.code, "invalid_argument")
 
 
 class CorruptAndPhysicalTests(unittest.TestCase):
@@ -197,6 +333,27 @@ class CorruptAndPhysicalTests(unittest.TestCase):
 class CliEndToEndTests(unittest.TestCase):
     def test_default_scenario_count_is_ten_thousand(self) -> None:
         self.assertEqual(drill.DEFAULT_SCENARIOS, 10_000)
+
+    def test_invalid_cli_arguments_fail_closed(self) -> None:
+        for args in (
+            ["--scenarios", "100", "--seed", "-1"],
+            ["--scenarios", "100", "--seed", str(1 << 64)],
+            ["--scenarios", "0"],
+            ["--scenarios", "-5"],
+        ):
+            completed = subprocess.run(
+                [sys.executable, "-B", str(DRILL), *args],
+                cwd=REPO_ROOT,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertNotEqual(completed.returncode, 0, msg=completed.stderr)
+            self.assertNotIn("RECOVER_DRILL status=pass", completed.stdout)
+        with self.assertRaises(drill.DrillError):
+            drill.run_drill(10, -1)
+        with self.assertRaises(drill.DrillError):
+            drill.run_drill(0, 1)
 
     def test_small_full_drill_passes_and_reports_blocked_physical(self) -> None:
         with tempfile.TemporaryDirectory(prefix="auxos-recovery-test-") as temp:

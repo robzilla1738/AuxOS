@@ -37,6 +37,7 @@ from model import (
     CRASH_MODES,
     CrashPlan,
     MANIFEST_SECTORS,
+    MASK64,
     ModelError,
     PowerDisk,
     PowerLoss,
@@ -907,6 +908,10 @@ def run_drill(
     skip_rust: bool = False,
     run_regression: bool = True,
 ) -> dict[str, Any]:
+    if total <= 0:
+        raise DrillError("scenario count must be positive")
+    if not 0 <= seed <= MASK64:
+        raise DrillError("seed must fit in an unsigned 64-bit integer")
     report: dict[str, Any] = {
         "seed": seed,
         "scenarios_requested": total,
@@ -956,9 +961,10 @@ def format_markers(report: dict[str, Any]) -> list[str]:
     regression = report["rust_regression"]
     totals = report["totals"]
     if rust is not None:
+        rust_status = "pass" if rust["failures"] == 0 else "fail"
         lines.append(
             "RECOVER_RUST_DRILL "
-            f"status=pass scenarios={rust['scenarios']} "
+            f"status={rust_status} scenarios={rust['scenarios']} "
             f"block_scenarios={rust['block_scenarios']} "
             f"storage_scenarios={rust['storage_scenarios']} "
             f"memory_scenarios={rust['memory_scenarios']} "
@@ -982,17 +988,19 @@ def format_markers(report: dict[str, Any]) -> list[str]:
         )
     else:
         lines.append("RECOVER_RUST_REGRESSION status=skipped")
+    corrupt_ok = not corrupt["failures"] and corrupt["silent_mounts"] == 0
     lines.append(
         "RECOVER_CORRUPT_MEDIA "
-        f"status={'pass' if not corrupt['failures'] else 'fail'} "
+        f"status={'pass' if corrupt_ok else 'fail'} "
         f"cases={corrupt['cases']} explicit={corrupt['explicit']} "
         f"silent_mounts={corrupt['silent_mounts']} "
         f"fallback_complete={corrupt['fallback_complete']} "
         f"failures={len(corrupt['failures'])}"
     )
+    rejection_ok = not rejection["failures"] and rejection["activated"] == 0
     lines.append(
         "RECOVER_UPDATE_REJECTION "
-        f"status={'pass' if not rejection['failures'] else 'fail'} "
+        f"status={'pass' if rejection_ok else 'fail'} "
         f"cases={rejection['cases']} rejected={rejection['rejected']} "
         f"activated={rejection['activated']} failures={len(rejection['failures'])}"
     )
@@ -1036,17 +1044,37 @@ def format_markers(report: dict[str, Any]) -> list[str]:
     return lines
 
 
+def _positive_scenarios(value: str) -> int:
+    try:
+        parsed = int(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("scenarios must be a positive integer") from exc
+    if parsed <= 0:
+        raise argparse.ArgumentTypeError("scenarios must be a positive integer")
+    return parsed
+
+
+def _u64_seed(value: str) -> int:
+    try:
+        parsed = int(value, 0)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("seed must be an integer") from exc
+    if not 0 <= parsed <= MASK64:
+        raise argparse.ArgumentTypeError("seed must fit in an unsigned 64-bit integer")
+    return parsed
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--scenarios",
-        type=int,
+        type=_positive_scenarios,
         default=DEFAULT_SCENARIOS,
         help="total seeded scenarios across Rust and Python update model",
     )
     parser.add_argument(
         "--seed",
-        type=lambda value: int(value, 0),
+        type=_u64_seed,
         default=DEFAULT_SEED,
         help="base seed (decimal or 0x hex)",
     )

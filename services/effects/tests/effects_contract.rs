@@ -15,7 +15,7 @@ use auxos_effects_service::{
     ReconcileOutcome, SourceRef, auth_mac, compensate, dispatch, evaluate_policy, reconcile,
     reconcile_compensation,
 };
-use auxos_identity_service::{EntropyError, EntropySource, IdentityService};
+use auxos_identity_service::{CRED_SIGN, CRED_WRITE, EntropyError, EntropySource, IdentityService};
 
 const MASTER_KEY: [u8; 32] = [0x5a; 32];
 const PRINCIPAL: u32 = 1;
@@ -146,6 +146,7 @@ struct FixtureProvider {
     expected_compensation_mac: Option<[u8; 32]>,
     fail_next_delivery_reply: bool,
     fail_next_compensation_reply: bool,
+    reject_next_delivery: bool,
     delivery_lookup_unknown: bool,
     compensation_lookup_unknown: bool,
     delivery_calls: u32,
@@ -170,6 +171,7 @@ impl FixtureProvider {
             expected_compensation_mac: None,
             fail_next_delivery_reply: false,
             fail_next_compensation_reply: false,
+            reject_next_delivery: false,
             delivery_lookup_unknown: false,
             compensation_lookup_unknown: false,
             delivery_calls: 0,
@@ -228,6 +230,10 @@ impl Provider for FixtureProvider {
             return ProviderReply::AuthRejected;
         }
         self.authenticated_deliveries += 1;
+        if self.reject_next_delivery {
+            self.reject_next_delivery = false;
+            return ProviderReply::Rejected;
+        }
         if self.descriptor.dedup
             && let Some(index) = self.find_record(request.effect_id, &request.idempotency_key)
         {
@@ -324,11 +330,16 @@ impl Provider for FixtureProvider {
     }
 }
 
-fn setup_executor(secret: &[u8]) -> Executor {
+fn fixture_identity(secret: &[u8]) -> (IdentityService, u32) {
     let mut identity = must_ok(IdentityService::new(fixture_entropy(), 1_000));
     must_ok(identity.enroll_user(PRINCIPAL, PASSWORD, &RECOVERY));
     let session = must_ok(identity.login(PRINCIPAL, PASSWORD));
     must_ok(identity.store_key(session, KEY_ID, secret));
+    (identity, session)
+}
+
+fn setup_executor(secret: &[u8]) -> Executor {
+    let (mut identity, session) = fixture_identity(secret);
     let credential =
         must_ok(identity.issue_credential(session, DEST_ID, EFFECT_CREDENTIAL_RIGHTS, 10_000));
     let binding = must_ok(CredentialBinding::new(
@@ -1384,6 +1395,271 @@ fn compensation_requires_declaration_and_provider_support() {
         )),
         EffectError::ProviderMismatch
     );
+}
+
+#[test]
+fn executor_requires_full_rights_and_valid_binding() {
+    let (mut identity, session) = fixture_identity(TEST_SECRET);
+    let sign_only = must_ok(identity.issue_credential(session, DEST_ID, CRED_SIGN, 10_000));
+    let binding = must_ok(CredentialBinding::new(
+        session, PRINCIPAL, KEY_ID, sign_only, DEST_ID, CRED_SIGN,
+    ));
+    assert_eq!(
+        must_err(Executor::new(identity, binding)),
+        EffectError::CredentialDenied
+    );
+
+    let (mut identity, session) = fixture_identity(TEST_SECRET);
+    let sign_only = must_ok(identity.issue_credential(session, DEST_ID, CRED_SIGN, 10_000));
+    let binding = must_ok(CredentialBinding::new(
+        session,
+        PRINCIPAL,
+        KEY_ID,
+        sign_only,
+        DEST_ID,
+        EFFECT_CREDENTIAL_RIGHTS,
+    ));
+    assert_eq!(
+        must_err(Executor::new(identity, binding)),
+        EffectError::CredentialDenied
+    );
+
+    let (mut identity, session) = fixture_identity(TEST_SECRET);
+    let credential =
+        must_ok(identity.issue_credential(session, DEST_ID, EFFECT_CREDENTIAL_RIGHTS, 10_000));
+    let binding = CredentialBinding {
+        session_id: session,
+        principal: PRINCIPAL,
+        key_id: 0,
+        credential_id: credential,
+        scope: DEST_ID,
+        rights: EFFECT_CREDENTIAL_RIGHTS,
+    };
+    assert_eq!(
+        must_err(Executor::new(identity, binding)),
+        EffectError::CredentialDenied
+    );
+
+    let (mut identity, session) = fixture_identity(TEST_SECRET);
+    let credential =
+        must_ok(identity.issue_credential(session, DEST_ID, CRED_WRITE | CRED_SIGN, 10_000));
+    let binding = must_ok(CredentialBinding::new(
+        session,
+        PRINCIPAL,
+        KEY_ID,
+        credential,
+        DEST_ID,
+        EFFECT_CREDENTIAL_RIGHTS,
+    ));
+    assert!(Executor::new(identity, binding).is_ok());
+}
+
+#[test]
+fn journal_rejects_effect_id_reuse_for_different_plan() {
+    let mut journal = fresh_journal();
+    let mut executor = setup_executor(TEST_SECRET);
+    let credential = executor.credential_id();
+    let source = fixture_source(Label::Internal);
+    let current_sources = [source];
+    let authority = make_authority(
+        AUTH_EXECUTE | AUTH_RELEASE | AUTH_COMPENSATE,
+        DestinationClass::TrustedService.bit(),
+    );
+    let policy = trust_flow(1);
+    let context = effect_context(&policy, &authority, &current_sources, 20);
+    let destination = must_ok(Destination::new(DEST_ID, DestinationClass::TrustedService));
+    let artifact = fixture_artifact(Label::Internal);
+
+    let plan_a = must_ok(evaluate_policy(
+        &make_proposal(
+            6001,
+            Label::Internal,
+            DestinationClass::TrustedService,
+            credential,
+            Compensation::RetractDelivered,
+        ),
+        &authority,
+        &policy,
+        20,
+    ));
+    let approval_a = must_ok(Approval::for_plan(&plan_a, APPROVER, 15));
+    let mut provider = FixtureProvider::new(make_descriptor(
+        DestinationClass::TrustedService,
+        false,
+        true,
+    ));
+    provider.expect_proofs(&plan_a.request(), TEST_SECRET);
+    assert!(matches!(
+        must_ok(dispatch(
+            &mut journal,
+            &mut provider,
+            &mut executor,
+            &plan_a,
+            &approval_a,
+            &context,
+        )),
+        DispatchOutcome::Applied { .. }
+    ));
+    let records_before = journal.record_count();
+    let calls_before = provider.delivery_calls;
+
+    let terms_b = must_ok(ProposalTerms::new(
+        credential,
+        Compensation::RetractDelivered,
+        EFFECT_EXPIRES,
+        EFFECT_SPEND - 1,
+    ));
+    let proposal_b = must_ok(EffectProposal::new(
+        6001,
+        PRINCIPAL,
+        PROVIDER_ID,
+        destination,
+        artifact,
+        terms_b,
+    ));
+    let plan_b = must_ok(evaluate_policy(&proposal_b, &authority, &policy, 20));
+    let approval_b = must_ok(Approval::for_plan(&plan_b, APPROVER, 15));
+    assert_ne!(plan_a.plan_digest(), plan_b.plan_digest());
+    assert_eq!(
+        must_err(dispatch(
+            &mut journal,
+            &mut provider,
+            &mut executor,
+            &plan_b,
+            &approval_b,
+            &context,
+        )),
+        EffectError::EffectStateConflict
+    );
+    assert_eq!(journal.record_count(), records_before);
+    assert_eq!(provider.delivery_calls, calls_before);
+
+    let plan_c = must_ok(evaluate_policy(
+        &make_proposal(
+            6002,
+            Label::Internal,
+            DestinationClass::TrustedService,
+            credential,
+            Compensation::RetractDelivered,
+        ),
+        &authority,
+        &policy,
+        20,
+    ));
+    let approval_c = must_ok(Approval::for_plan(&plan_c, APPROVER, 15));
+    let request_c = plan_c.request();
+    provider.expect_proofs(&request_c, TEST_SECRET);
+    assert!(matches!(
+        must_ok(dispatch(
+            &mut journal,
+            &mut provider,
+            &mut executor,
+            &plan_c,
+            &approval_c,
+            &context,
+        )),
+        DispatchOutcome::Applied { .. }
+    ));
+    let records_before_compensation = journal.record_count();
+    let compensation_calls_before = provider.compensation_calls;
+
+    let terms_d = must_ok(ProposalTerms::new(
+        credential,
+        Compensation::RetractDelivered,
+        EFFECT_EXPIRES,
+        EFFECT_SPEND - 1,
+    ));
+    let proposal_d = must_ok(EffectProposal::new(
+        6002,
+        PRINCIPAL,
+        PROVIDER_ID,
+        destination,
+        artifact,
+        terms_d,
+    ));
+    let plan_d = must_ok(evaluate_policy(&proposal_d, &authority, &policy, 20));
+    let approval_d = must_ok(Approval::for_plan(&plan_d, APPROVER, 15));
+    assert_eq!(
+        must_err(compensate(
+            &mut journal,
+            &mut provider,
+            &mut executor,
+            &plan_d,
+            &approval_d,
+            &context,
+        )),
+        EffectError::EffectStateConflict
+    );
+    assert_eq!(journal.record_count(), records_before_compensation);
+    assert_eq!(provider.compensation_calls, compensation_calls_before);
+    assert_eq!(
+        journal.latest(6002).map(|record| record.state),
+        Some(JournalState::Succeeded)
+    );
+}
+
+#[test]
+fn reconcile_retry_rejection_is_recorded_durably() {
+    let mut journal = fresh_journal();
+    let mut executor = setup_executor(TEST_SECRET);
+    let credential = executor.credential_id();
+    let source = fixture_source(Label::Internal);
+    let current_sources = [source];
+    let authority = make_authority(
+        AUTH_EXECUTE | AUTH_RELEASE,
+        DestinationClass::TrustedService.bit(),
+    );
+    let policy = trust_flow(1);
+    let plan = must_ok(evaluate_policy(
+        &make_proposal(
+            6101,
+            Label::Internal,
+            DestinationClass::TrustedService,
+            credential,
+            Compensation::None,
+        ),
+        &authority,
+        &policy,
+        20,
+    ));
+    let approval = must_ok(Approval::for_plan(&plan, APPROVER, 15));
+    let request = plan.request();
+    let mut provider = FixtureProvider::new(make_descriptor(
+        DestinationClass::TrustedService,
+        true,
+        false,
+    ));
+    provider.expect_proofs(&request, TEST_SECRET);
+    provider.fail_next_delivery_reply = true;
+    provider.delivery_lookup_unknown = true;
+    let context = effect_context(&policy, &authority, &current_sources, 20);
+    assert_eq!(
+        must_ok(dispatch(
+            &mut journal,
+            &mut provider,
+            &mut executor,
+            &plan,
+            &approval,
+            &context,
+        )),
+        DispatchOutcome::Unknown {
+            effect_id: 6101,
+            attempts: 1
+        }
+    );
+    assert_eq!(journal.record_count(), 2);
+    provider.reject_next_delivery = true;
+    assert_eq!(
+        must_err(reconcile(&mut journal, &mut provider, &mut executor, 6101)),
+        EffectError::ProviderRejected
+    );
+    assert_eq!(provider.delivery_calls, 2);
+    assert_eq!(journal.record_count(), 3);
+    assert_eq!(
+        journal.latest(6101).map(|record| record.state),
+        Some(JournalState::Failed)
+    );
+    assert_eq!(journal.latest(6101).map(|record| record.attempt), Some(2));
 }
 
 #[test]

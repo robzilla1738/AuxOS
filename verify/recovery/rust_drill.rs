@@ -540,8 +540,14 @@ fn run_block(
         .map_err(|error| Failure::partial(format!("post-recovery publish failed: {error}")))?;
     expected_final.push((99, sentinel.clone()));
     let final_durable = recovered.device().durable();
+    let expected_final_sequence = recovered.root().sequence;
     let final_service = BlockService::open(SimDisk::fresh(&final_durable, Rng::new(0)))
         .map_err(|error| Failure::unbootable(format!("post-commit mount failed: {error}")))?;
+    if final_service.root().sequence != expected_final_sequence {
+        return Err(Failure::partial(format!(
+            "post-recovery sequence mismatch in scenario {index}"
+        )));
+    }
     let final_snapshot = block_snapshot(&final_service)?;
     if final_snapshot != expected_final {
         return Err(Failure::partial(format!(
@@ -723,6 +729,7 @@ fn run_storage_restore(
     formatted: &[Sector],
 ) -> Result<ScenarioStats, Failure> {
     let plan = choose_plan(q, 2);
+    let crash_rng = rng;
     let source_disk = SimDisk::fresh(formatted, Rng::new(0));
     let mut source = StorageService::open(source_disk, &MASTER_KEY)
         .map_err(|error| Failure::unbootable(format!("source store open failed: {error}")))?;
@@ -747,7 +754,7 @@ fn run_storage_restore(
         .export_branch(1, 10, &mut export)
         .map_err(|error| store_fail("export", error))?;
     let export_bytes = &export[..export_len];
-    let target = SimDisk::fresh(formatted, Rng::new(0));
+    let target = SimDisk::fresh(formatted, crash_rng);
     let target_handle = target.clone();
     target_handle.arm(plan);
     match StorageService::restore_into_clean(target, &MASTER_KEY, export_bytes, 50) {
@@ -856,6 +863,7 @@ fn run_memory(
     mut rng: Rng,
     formatted: &[Sector],
 ) -> Result<ScenarioStats, Failure> {
+    let crash_rng = rng;
     let fact_count: usize = if cat == 7 {
         if q % 2 == 0 { 2 } else { 3 }
     } else {
@@ -916,7 +924,7 @@ fn run_memory(
             expires_tick: expires,
         });
     }
-    let backup_disk = SimDisk::fresh(formatted, Rng::new(0));
+    let backup_disk = SimDisk::fresh(formatted, crash_rng);
     let shared = backup_disk.clone();
     let mut backup_store = StorageService::open(backup_disk, &MASTER_KEY)
         .map_err(|error| Failure::unbootable(format!("backup store open failed: {error}")))?;
@@ -1065,20 +1073,35 @@ fn parse_args() -> (u64, u64) {
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--total" => {
-                if let Some(value) = args.next() {
-                    if let Ok(parsed) = value.parse::<u64>() {
-                        total = parsed;
-                    }
+                let Some(value) = args.next() else {
+                    eprintln!("missing value for --total");
+                    process::exit(2);
+                };
+                let Ok(parsed) = value.parse::<u64>() else {
+                    eprintln!("invalid --total value: {value}");
+                    process::exit(2);
+                };
+                if parsed == 0 {
+                    eprintln!("--total must be positive");
+                    process::exit(2);
                 }
+                total = parsed;
             }
             "--seed" => {
-                if let Some(value) = args.next() {
-                    if let Ok(parsed) = value.parse::<u64>() {
-                        seed = parsed;
-                    }
-                }
+                let Some(value) = args.next() else {
+                    eprintln!("missing value for --seed");
+                    process::exit(2);
+                };
+                let Ok(parsed) = value.parse::<u64>() else {
+                    eprintln!("invalid --seed value: {value}");
+                    process::exit(2);
+                };
+                seed = parsed;
             }
-            _ => {}
+            _ => {
+                eprintln!("unknown argument: {arg}");
+                process::exit(2);
+            }
         }
     }
     (total, seed)

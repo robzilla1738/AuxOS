@@ -523,6 +523,52 @@ EXPORT_SCHEMA_VERSION = 1
 MAX_OBJECT_BYTES = 384
 
 
+def _is_int(value: Any) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _decode_b64_text(value: Any, code: str, detail: str) -> bytes:
+    if not isinstance(value, str):
+        raise ModelError(code, detail)
+    try:
+        raw = base64.b64decode(value, validate=True)
+    except ValueError as exc:
+        raise ModelError(code, detail) from exc
+    if base64.b64encode(raw).decode("ascii") != value:
+        raise ModelError(code, detail)
+    return raw
+
+
+def _validate_object_name(value: Any, code: str) -> None:
+    raw = _decode_b64_text(value, code, "object name")
+    if not 1 <= len(raw) <= 16:
+        raise ModelError(code, "object name")
+
+
+def _validate_object_data(value: Any, code: str) -> bytes:
+    raw = _decode_b64_text(value, code, "object data")
+    if len(raw) > MAX_OBJECT_BYTES:
+        raise ModelError(code, "object data")
+    return raw
+
+
+def _valid_tag(value: Any) -> bool:
+    return (
+        isinstance(value, str)
+        and len(value) == 64
+        and all(ch in "0123456789abcdefABCDEF" for ch in value)
+    )
+
+
+def _parse_canonical_id(key: Any, max_value: int, code: str, detail: str) -> int:
+    if not isinstance(key, str) or not key.isdigit():
+        raise ModelError(code, detail)
+    value = int(key)
+    if value <= 0 or value > max_value or str(value) != key:
+        raise ModelError(code, detail)
+    return value
+
+
 def _domain_key(master_key: bytes, domain: int) -> bytes:
     return hmac.new(
         master_key, b"auxos-domain" + struct.pack("<H", domain), hashlib.sha256
@@ -572,7 +618,7 @@ def _validate_storage_state(state: Any) -> None:
     if set(state.keys()) != {"next_object_id", "domains", "branches"}:
         raise ModelError("corrupt_store", "state keys")
     next_id = state["next_object_id"]
-    if not isinstance(next_id, int) or next_id < 1:
+    if not _is_int(next_id) or not 1 <= next_id <= MASK64:
         raise ModelError("corrupt_store", "next id")
     domains = state["domains"]
     branches = state["branches"]
@@ -581,27 +627,27 @@ def _validate_storage_state(state: Any) -> None:
     if len(domains) > 3 or len(branches) > 4:
         raise ModelError("corrupt_store", "capacity")
     for domain_key, domain in domains.items():
-        if not isinstance(domain_key, str) or not isinstance(domain, dict):
+        if not isinstance(domain, dict):
             raise ModelError("corrupt_store", "domain")
-        try:
-            domain_id = int(domain_key)
-        except ValueError as exc:
-            raise ModelError("corrupt_store", "domain key") from exc
-        if domain_id <= 0 or set(domain.keys()) != {"nonce"}:
+        _parse_canonical_id(domain_key, 0xFFFF, "corrupt_store", "domain key")
+        if set(domain.keys()) != {"nonce"}:
             raise ModelError("corrupt_store", "domain fields")
-        if not isinstance(domain["nonce"], int) or domain["nonce"] < 0:
+        nonce = domain["nonce"]
+        if not _is_int(nonce) or not 1 <= nonce <= MASK64:
             raise ModelError("corrupt_store", "nonce")
     seen_ids: set[int] = set()
     for branch_key, branch in branches.items():
-        if not isinstance(branch_key, str) or not isinstance(branch, dict):
+        if not isinstance(branch, dict):
             raise ModelError("corrupt_store", "branch")
-        try:
-            branch_id = int(branch_key)
-        except ValueError as exc:
-            raise ModelError("corrupt_store", "branch key") from exc
-        if branch_id <= 0 or set(branch.keys()) != {"domain", "objects"}:
+        _parse_canonical_id(branch_key, 0xFFFF, "corrupt_store", "branch key")
+        if set(branch.keys()) != {"domain", "objects"}:
             raise ModelError("corrupt_store", "branch fields")
-        if str(branch["domain"]) not in domains:
+        branch_domain = branch["domain"]
+        if (
+            not _is_int(branch_domain)
+            or not 1 <= branch_domain <= 0xFFFF
+            or str(branch_domain) not in domains
+        ):
             raise ModelError("corrupt_store", "branch domain")
         objects = branch["objects"]
         if not isinstance(objects, list) or len(objects) > 4:
@@ -610,19 +656,21 @@ def _validate_storage_state(state: Any) -> None:
         for obj in objects:
             if not isinstance(obj, dict) or set(obj.keys()) != {"id", "name", "data", "tag"}:
                 raise ModelError("corrupt_store", "object fields")
-            if not isinstance(obj["id"], int) or obj["id"] < 1 or obj["id"] >= next_id:
+            if (
+                not _is_int(obj["id"])
+                or obj["id"] < 1
+                or obj["id"] >= next_id
+                or obj["id"] in seen_ids
+            ):
                 raise ModelError("corrupt_store", "object id")
-            if obj["id"] in seen_ids:
-                raise ModelError("corrupt_store", "duplicate object id")
             seen_ids.add(obj["id"])
             if not isinstance(obj["name"], str) or obj["name"] in names:
                 raise ModelError("corrupt_store", "object name")
             names.add(obj["name"])
-            for field in ("name", "data"):
-                if not isinstance(obj[field], str):
-                    raise ModelError("corrupt_store", field)
-            if not isinstance(obj["tag"], str):
-                raise ModelError("corrupt_store", "tag")
+            _validate_object_name(obj["name"], "corrupt_store")
+            _validate_object_data(obj["data"], "corrupt_store")
+            if not _valid_tag(obj["tag"]):
+                raise ModelError("corrupt_store", "object tag")
 
 
 class StorageServiceModel:
@@ -663,7 +711,7 @@ class StorageServiceModel:
         if len(self.state["domains"]) >= 3:
             raise ModelError("domain_limit_reached")
         next_state = json.loads(json.dumps(self.state))
-        next_state["domains"][str(domain)] = {"nonce": 0}
+        next_state["domains"][str(domain)] = {"nonce": 1}
         self._commit(next_state)
 
     def create_branch(self, domain: int, branch: int) -> None:
@@ -717,7 +765,9 @@ class StorageServiceModel:
     def read_object(self, domain: int, branch: int, object_id: int) -> bytes:
         for obj in self._branch(domain, branch)["objects"]:
             if obj["id"] == object_id:
-                data = base64.b64decode(obj["data"])
+                data = _validate_object_data(obj["data"], "corrupt_store")
+                if not _valid_tag(obj["tag"]):
+                    raise ModelError("corrupt_store", "object tag")
                 key = _domain_key(self.master_key, domain)
                 expected = _object_tag(key, domain, data)
                 if not hmac.compare_digest(obj["tag"], expected):
@@ -759,14 +809,16 @@ class StorageServiceModel:
         if schema != EXPORT_SCHEMA_VERSION:
             raise ModelError("unsupported_export_schema")
         domain = struct.unpack_from("<H", export, 12)[0]
+        header_branch = struct.unpack_from("<H", export, 14)[0]
+        nonce = struct.unpack_from("<Q", export, 16)[0]
         payload_len = struct.unpack_from("<I", export, 24)[0]
         if len(export) != 28 + payload_len + 32:
             raise ModelError("corrupt_export", "length")
         body = export[: 28 + payload_len]
         if hashlib.sha256(body).digest() != export[28 + payload_len :]:
             raise ModelError("corrupt_export", "checksum")
-        if domain == 0:
-            raise ModelError("corrupt_export", "domain")
+        if domain == 0 or header_branch == 0:
+            raise ModelError("corrupt_export", "header")
         try:
             payload_obj = json.loads(export[28 : 28 + payload_len].decode("utf-8"))
         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
@@ -776,6 +828,12 @@ class StorageServiceModel:
             "objects",
         }:
             raise ModelError("corrupt_export", "payload schema")
+        if (
+            not _is_int(payload_obj["branch"])
+            or payload_obj["branch"] != header_branch
+            or not 1 <= payload_obj["branch"] <= 0xFFFF
+        ):
+            raise ModelError("corrupt_export", "branch")
         objects = payload_obj["objects"]
         if not isinstance(objects, list) or len(objects) > 4:
             raise ModelError("corrupt_export", "objects")
@@ -786,31 +844,31 @@ class StorageServiceModel:
         for obj in objects:
             if not isinstance(obj, dict) or set(obj.keys()) != {"id", "name", "data", "tag"}:
                 raise ModelError("corrupt_export", "object fields")
-            if not isinstance(obj["id"], int) or obj["id"] < 1 or obj["id"] in seen_ids:
+            if (
+                not _is_int(obj["id"])
+                or obj["id"] < 1
+                or obj["id"] >= MASK64
+                or obj["id"] in seen_ids
+            ):
                 raise ModelError("corrupt_export", "object id")
             seen_ids.add(obj["id"])
             max_id = max(max_id, obj["id"])
-            if (
-                not isinstance(obj["name"], str)
-                or obj["name"] in seen_names
-                or not isinstance(obj["data"], str)
-                or not isinstance(obj["tag"], str)
-            ):
-                raise ModelError("corrupt_export", "object value")
+            if not isinstance(obj["name"], str) or obj["name"] in seen_names:
+                raise ModelError("corrupt_export", "object name")
+            _validate_object_name(obj["name"], "corrupt_export")
             seen_names.add(obj["name"])
-            try:
-                data = base64.b64decode(obj["data"], validate=True)
-            except ValueError as exc:
-                raise ModelError("corrupt_export", "base64") from exc
-            if hmac.compare_digest(obj["tag"], _object_tag(key, domain, data)):
-                continue
-            raise ModelError("decryption_failed")
+            data = _validate_object_data(obj["data"], "corrupt_export")
+            if not _valid_tag(obj["tag"]):
+                raise ModelError("corrupt_export", "object tag")
+            expected = _object_tag(key, domain, data)
+            if not hmac.compare_digest(obj["tag"], expected):
+                raise ModelError("decryption_failed")
         block = BlockServiceModel.open(disk)
         if block.root.entries:
             raise ModelError("target_not_empty")
         state = empty_storage_state()
         state["next_object_id"] = max_id + 1
-        state["domains"][str(domain)] = {"nonce": 0}
+        state["domains"][str(domain)] = {"nonce": max(1, nonce)}
         state["branches"][str(new_branch)] = {"domain": domain, "objects": objects}
         encoded = encode_storage_state(state)
         block.publish_entry(STATE_ENTRY_ID, encoded)
@@ -877,7 +935,14 @@ def decode_update_image(image: bytes) -> dict[str, Any]:
 def encode_update_meta(
     sequence: int, active: int, pending: int, hashes: tuple[bytes, bytes]
 ) -> bytes:
-    if active not in (0, 1) or pending not in (0, 1, UPDATE_PENDING_NONE):
+    if (
+        sequence == 0
+        or active not in (0, 1)
+        or pending not in (0, 1, UPDATE_PENDING_NONE)
+        or (pending != UPDATE_PENDING_NONE and pending == active)
+        or len(hashes[0]) != 32
+        or len(hashes[1]) != 32
+    ):
         raise ModelError("invalid_argument")
     sector = bytearray(SECTOR_SIZE)
     sector[0:8] = UPDATE_META_MAGIC
