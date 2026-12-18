@@ -1,0 +1,66 @@
+{
+  "schema_version": 1,
+  "task": "G4",
+  "configurations": [
+    {
+      "id": "host-aarch64-apple-darwin",
+      "role": "development_and_verification_host",
+      "target": "aarch64-apple-darwin",
+      "status": "available",
+      "physical_hardware": false,
+      "auxos_native": false,
+      "notes": "Current development host for manifest digest verification, prior report aggregation, and software-only rehearsal. It is not an AuxOS self-hosted environment or an independent clean machine."
+    },
+    {
+      "id": "self-host-auxos",
+      "role": "auxos_self_host",
+      "target": "x86_64-unknown-uefi",
+      "status": "blocked",
+      "physical_hardware": false,
+      "auxos_native": true,
+      "blocker": "No AuxOS-native compiler/toolchain or bootable next-release AuxOS build exists in this worktree; self-hosting the next release on AuxOS cannot run."
+    },
+    {
+      "id": "clean-machine",
+      "role": "independent_clean_machine",
+      "target": "x86_64-unknown-uefi",
+      "status": "blocked",
+      "physical_hardware": false,
+      "auxos_native": false,
+      "blocker": "No independent second clean machine is attached or supplied; repeating the self-host build and boot comparison there cannot run."
+    },
+    {
+      "id": "qemu-q35-reference",
+      "role": "emulated_vm_reference",
+      "target": "x86_64-unknown-uefi",
+      "status": "emulated_declared",
+      "physical_hardware": false,
+      "auxos_native": false,
+      "declared_board": true,
+      "board_id": "qemu-q35-reference",
+      "notes": "Pinned QEMU 10.2.1/OVMF reference declared in platform/boards/registry.json. It is emulated only and is not booted by this software gate."
+    },
+    {
+      "id": "primary-x86_64",
+      "role": "physical_reference_workstation",
+      "target": "x86_64-unknown-uefi",
+      "status": "blocked",
+      "physical_hardware": true,
+      "auxos_native": false,
+      "declared_board": true,
+      "board_id": "primary-x86_64",
+      "blocker": "Declared Lenovo ThinkStation P3 Tiny Gen 2 physical board is not attached; physical boot, serial, interrupt activation and restore are unverified."
+    },
+    {
+      "id": "alternate-x86_64",
+      "role": "physical_alternate_workstation",
+      "target": "x86_64-unknown-uefi",
+      "status": "blocked",
+      "physical_hardware": true,
+      "auxos_native": false,
+      "declared_board": true,
+      "board_id": "alternate-x86_64",
+      "blocker": "Declared Framework Desktop Strix Halo alternate physical board is not attached; second physical configuration and AArch64 qualification remain unavailable."
+    }
+  ]
+}
