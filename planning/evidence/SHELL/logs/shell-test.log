@@ -1,0 +1,32 @@
+$ cargo +stable test --manifest-path /private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-shell-clean/Cargo.toml -p auxos-shell --offline --locked --target-dir /var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-shell-verify-kqq_bl5s/target -- --nocapture
+exit_code=0
+--- stdout ---
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 3 tests
+test spring_reduced_motion_scaling_and_bidi_layout_rules ... ok
+test keyboard_workflow_covers_launcher_windows_editor_terminal_notifications_tasks_search_workspaces ... ok
+SHELL_DRILL status=pass keyboard_workflow=1 launcher=1 windows=1 files=1 search=1 editor=1 terminal=1 task_inspector=1 notifications=1 workspaces=1 ime=1 scaling=1 bidi=1 screen_reader=1 reduced_motion=1 persistence_restart=1 store_branch=1
+test persistent_edits_survive_restart_via_encrypted_store_snapshot ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+--- stderr ---
+   Compiling auxos-boot-handoff v0.1.0 (/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-shell-clean/boot/handoff)
+   Compiling auxos-identity-service v0.1.0 (/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-shell-clean/services/identity)
+   Compiling auxos-block-service v0.1.0 (/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-shell-clean/services/block)
+   Compiling auxos-storage-service v0.1.0 (/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-shell-clean/services/storage)
+   Compiling auxos-shell v0.1.0 (/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-shell-clean/ui/shell)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.81s
+     Running unittests src/lib.rs (/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-shell-verify-kqq_bl5s/target/debug/deps/auxos_shell-47011b42a85d60b4)
+     Running tests/shell_contract.rs (/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-shell-verify-kqq_bl5s/target/debug/deps/shell_contract-fc30c6b7d4a49b90)
+   Doc-tests auxos_shell

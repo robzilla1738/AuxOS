@@ -1,0 +1,75 @@
+{
+  "artifacts": {
+    "drill_marker": "SHELL_DRILL status=pass",
+    "test_log": "logs/shell-test.log",
+    "test_log_sha256": "fd3e4f747efd9d5d125a1f20288a9852a0b21f24a33fa47ad91a849184525e2e"
+  },
+  "clean_inputs": true,
+  "command": [
+    "/opt/homebrew/opt/python@3.14/bin/python3.14",
+    "/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-shell-clean/build/verify.py",
+    "verify-shell",
+    "--out-dir",
+    "/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-shell-clean/out-shell"
+  ],
+  "dirty_inputs": [],
+  "pins": {
+    "cargo_dependencies": {
+      "external_package_count": 0,
+      "lockfile_sha256": "95837c847638bae36693afc1b33eeb763650df964905168a7c8805fa3f05d14a",
+      "package_count": 16
+    },
+    "darwin_linker": {
+      "cc_version": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+      "ld_project": "ld-27106.1",
+      "sdk_build_version": "26B118",
+      "sdk_version": "27.2"
+    },
+    "firmware_sha256": {
+      "edk2_i386_vars": "5d2ac383371b408398accee7ec27c8c09ea5b74a0de0ceea6513388b15be5d1e",
+      "edk2_x86_64_code": "33090cc07675baa5190d9f1e84bf5176b33bcbfa9bacac522961150cdb6dbb2a"
+    },
+    "handoff_sha256": {
+      "graph": "2bd548987a4bcdeac68cde117d3650c2da16a1d62aa03c3e46f47b87acd5248b",
+      "roadmap": "cc022a25f98047c03b00b5640622f03da71aeadfda2b5412c81925acfa282c7b"
+    },
+    "pins_manifest_sha256": "91c1ffe6aeb6306aaa9fe9eee11ec489eabc354a966b8504f43439d3a6e7787f",
+    "python": "3.14",
+    "qemu_version": "10.2.1",
+    "rust_host": {
+      "commit_hash": "58cf8f9c35b355199727627d07ae34a4e2846d67",
+      "host": "aarch64-apple-darwin",
+      "llvm_version": "23.1.1",
+      "release": "1.99.1",
+      "toolchain": "stable"
+    },
+    "rust_kernel_nightly": {
+      "commit_hash": "4d56d8a174171b8c8cdb218d8c633e3aa280b647",
+      "host": "aarch64-apple-darwin",
+      "llvm_version": "23.1.7",
+      "release": "1.102.0-nightly",
+      "toolchain": "nightly"
+    },
+    "source_date_epoch": 1760313600
+  },
+  "revision": "f2467745d41d12de11d98bff82bd0cef65009f97",
+  "status": "passed",
+  "steps": [
+    {
+      "log_file": "shell-fmt.log",
+      "log_sha256": "0c8fe9d7892530a58d9fc722a09b2b85785282d8295949291f72f25c90d3d860",
+      "name": "shell_fmt"
+    },
+    {
+      "log_file": "shell-clippy.log",
+      "log_sha256": "1773f310c841431b1cde05723658bfe8f20e4530ca099e773f0ed5ead4384873",
+      "name": "shell_clippy"
+    },
+    {
+      "log_file": "shell-test.log",
+      "log_sha256": "fd3e4f747efd9d5d125a1f20288a9852a0b21f24a33fa47ad91a849184525e2e",
+      "name": "shell_test"
+    }
+  ],
+  "task": "SHELL"
+}

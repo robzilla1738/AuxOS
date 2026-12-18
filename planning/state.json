@@ -105,6 +105,14 @@
       "revision": "d4d6c9f9caed0f0e9059ce57ee0acf86fbcf73f7",
       "sha256": "50e0deaa923cf80d22e9f2736192b253099ff06cf2a735559e7f5bbe9f05f74e"
     },
+    "SHELL": {
+      "artifact": "evidence/SHELL/report.json",
+      "command": "python3 -B build/verify.py verify-shell --out-dir <clean-clone>/out-shell (recorded command in evidence/SHELL/report.json)",
+      "environment": "macOS aarch64-apple-darwin; rustc stable 1.99.1 (58cf8f9c3, LLVM 23.1.1); Python 3.14.6; offline --locked; 0 external crates",
+      "review": "Independent clean-clone verification on f2467745d41d12de11d98bff82bd0cef65009f97 (fresh git clone, clean_inputs=true): protected build/verify.py verify-shell passed fmt, clippy -D warnings, and 3 shell contract tests covering keyboard-only launcher/window/editor/IME commit/files/search/terminal/notifications/task-inspector/workspace workflow, scaling 100/125/150 physical rects, spring animation vs reduced-motion snap, bidi logical/visual runs, screen-reader announcements and accessibility order, and STORE-backed persistence/restart (two saved branches, branch-not-empty and missing-session corruption checks); asserted marker SHELL_DRILL status=pass keyboard_workflow=1 launcher=1 windows=1 files=1 search=1 editor=1 terminal=1 task_inspector=1 notifications=1 workspaces=1 ime=1 scaling=1 bidi=1 screen_reader=1 reduced_motion=1 persistence_restart=1 store_branch=1.",
+      "revision": "f2467745d41d12de11d98bff82bd0cef65009f97",
+      "sha256": "b4d2e4f4b1d002d201800385c44a2a0e28e313392702875ba182fe9c4ff14bb8"
+    },
     "SPEC": {
       "artifact": "evidence/SPEC/report.json",
       "command": "python3 -B build/verify.py verify-spec --out-dir /tmp/final-vspec-out/SPEC",
