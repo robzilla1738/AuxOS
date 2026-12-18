@@ -34,6 +34,14 @@ python3 -B runtime/auxos/tools/build_port.py \
   --target-dir /tmp/auxos-port-target/stage-target \
   --report /tmp/auxos-port-target/port-build-report.json
 
+# Build the interactive VM preview desktop ELF (unprivileged Ring-3 Rune UI).
+python3 -B runtime/auxos/tools/build_port.py \
+  --bin auxos-vm-desktop \
+  --output /tmp/auxos-port-target/auxos-vm-desktop \
+  --work-dir /tmp/auxos-port-target/stage \
+  --target-dir /tmp/auxos-port-target/stage-target \
+  --report /tmp/auxos-port-target/vm-desktop-build-report.json
+
 # Full cold-QEMU PORT verification (builds ELF + port-enabled kernel, audits symbols, 2 cold boots).
 python3 -B -O boot/qemu/run_port_test.py \
   --target-dir /tmp/auxos-port-target \

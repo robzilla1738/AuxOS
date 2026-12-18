@@ -43,19 +43,19 @@
   },
   "python": {
     "min_version": "3.10",
-    "pinned_major_minor": "3.14"
+    "pinned_major_minor": "3.15"
   },
   "darwin_linker": {
     "cc_binary": "/usr/bin/cc",
-    "cc_version": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+    "cc_version": "Apple clang version 21.0.0 (clang-2100.3.34.2)",
     "ld_binary": "/usr/bin/ld",
-    "ld_project": "ld-27106.1",
-    "sdk_version": "27.2",
-    "sdk_build_version": "26B118"
+    "ld_project": "ld-27037.1",
+    "sdk_version": "27.0",
+    "sdk_build_version": "26A425"
   },
   "qemu": {
     "binary": "/opt/homebrew/bin/qemu-system-x86_64",
-    "version": "10.2.1",
+    "version": "11.1.4",
     "firmware": {
       "edk2_x86_64_code": {
         "path": "/opt/homebrew/share/qemu/edk2-x86_64-code.fd",
@@ -63,7 +63,7 @@
       },
       "edk2_i386_vars": {
         "path": "/opt/homebrew/share/qemu/edk2-i386-vars.fd",
-        "sha256": "5d2ac383371b408398accee7ec27c8c09ea5b74a0de0ceea6513388b15be5d1e"
+        "sha256": "413945934a114b2acae0615bbf1f338fa5c5080f02ec43a5dad492eb5d1afc4b"
       }
     }
   },

@@ -468,7 +468,11 @@ def find_bytemuck_root(explicit: Path | None) -> Path:
 
 
 def stage_workspace(
-    rune_root: Path, bytemuck_root: Path, work_dir: Path, include_surface: bool = False
+    rune_root: Path,
+    bytemuck_root: Path,
+    work_dir: Path,
+    include_surface: bool = False,
+    bin_name: str = "auxos-port-runtime",
 ) -> Path:
     global RUNE, AUX
     RUNE = rune_root
@@ -633,6 +637,13 @@ def stage_workspace(
                 "path": "src/surface_inspector.rs",
             }
         ]
+    elif bin_name == "auxos-vm-desktop":
+        root["bin"] = [
+            {
+                "name": "auxos-vm-desktop",
+                "path": "src/vm_desktop.rs",
+            }
+        ]
     (AUX / "Cargo.toml").write_text(toml_dump(root), encoding="utf-8")
     return AUX
 
@@ -720,9 +731,9 @@ def main() -> int:
     parser.add_argument("--report", type=Path, default=None, help="Optional JSON provenance/build report")
     parser.add_argument(
         "--bin",
-        choices=("auxos-port-runtime", "auxos-surface-inspector"),
+        choices=("auxos-port-runtime", "auxos-surface-inspector", "auxos-vm-desktop"),
         default="auxos-port-runtime",
-        help="Userspace binary to build (surface inspector includes ui/platform)",
+        help="Userspace binary to build (surface inspector includes ui/platform; vm desktop is the preview UI)",
     )
     args = parser.parse_args()
 
@@ -739,7 +750,13 @@ def main() -> int:
         work_dir.mkdir(parents=True, exist_ok=True)
     target_dir = args.target_dir.resolve() if args.target_dir is not None else work_dir / "target"
     include_surface = args.bin == "auxos-surface-inspector"
-    stage_root = stage_workspace(rune_root, bytemuck_root, work_dir, include_surface=include_surface)
+    stage_root = stage_workspace(
+        rune_root,
+        bytemuck_root,
+        work_dir,
+        include_surface=include_surface,
+        bin_name=args.bin,
+    )
     info = build_user_elf(
         stage_root,
         target_dir,

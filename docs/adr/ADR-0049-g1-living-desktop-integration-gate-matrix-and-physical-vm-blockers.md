@@ -52,10 +52,10 @@ while keeping all physical and VM rows explicitly blocked or missing.
    - VM matrix entries (clean/upgraded/recovered) are `missing`/`passed=false`; no
      end-to-end QEMU desktop workflow binds `SHELL`+`STORE`+`DIRECT`+`UPDATE` to
      emulated display/input/NVMe/NIC devices.
-   - The Release 1 matrix records `DMA`/`IO` as `missing` because the runner was authored
-     before the wave-2 simulation crates; those crates now exist but are simulation-only
-     (`physical_isolation=blocked`, `physical_devices=blocked`) and do not clear any
-     physical/VM row.
+   - The Release 1 matrix runs simulated-only `DMA` (`auxos-kernel-devices`) and `IO`
+     (`auxos-native-drivers`) protocol fixtures and requires their honest
+     `qualification=simulated_fixture` plus `physical_isolation=blocked` /
+     `physical_devices=blocked` markers; they never clear any physical/VM row.
 3. **Explicit software/simulation/physical blockers**:
    - **Physical**: no physical reference workstation (primary or alternate), display,
      NIC, NVMe/storage, input, IOMMU, ACPI/power-cut, or verified A/B firmware/TPM/
@@ -96,7 +96,7 @@ while keeping all physical and VM rows explicitly blocked or missing.
   - `python3 -B verify/g1/drill.py --recovery-scenarios 100 --seed 0x1234 --report /tmp/auxos-g1-report.json`
   - `python3 -B -m unittest discover -s verify/g1/tests -v`
 - Default marker:
-  `G1_DRILL status=incomplete physical_target=blocked clean_software=pass clean_physical=blocked clean_vm=missing upgraded_software=pass upgraded_physical=blocked upgraded_vm=missing recovered_software=pass recovered_physical=blocked recovered_vm=missing fixtures_required_passed=7/7 fixtures_passed=10/10 matrix_tasks=13 matrix_software_passed=10 matrix_software_missing=2 physical_cases=8 physical_cases_blocked=8 physical_cases_passed=0 vm_workflows_missing=3 failures=0 transcript_sha256=<digest>`.
+  `G1_DRILL status=incomplete physical_target=blocked clean_software=pass clean_physical=blocked clean_vm=missing upgraded_software=pass upgraded_physical=blocked upgraded_vm=missing recovered_software=pass recovered_physical=blocked recovered_vm=missing fixtures_required_passed=7/7 fixtures_passed=12/12 matrix_tasks=13 matrix_software_passed=12 matrix_software_missing=0 physical_cases=8 physical_cases_blocked=8 physical_cases_passed=0 vm_workflows_missing=3 failures=0 transcript_sha256=<digest>`.
 - Tests validate parser/report honesty, roadmap matrix completeness, physical/VM
   blockers, deterministic transcript hashing, failure handling, and a focused workflow
   harness integration.

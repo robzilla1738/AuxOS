@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import copy
+import hashlib
+import io
 import json
 import os
 from pathlib import Path
@@ -236,6 +238,67 @@ class BaseVerificationTests(unittest.TestCase):
         self.assertEqual(payload["empty_state"]["ready"], ["BASE"])
         self.assertTrue((self.out_dir / "check-graph.json").is_file())
         self.assertTrue((self.out_dir / "logs" / "graph-unittest.log").is_file())
+
+    def test_verify_r0_propagates_full_task_and_gate_blockers(self) -> None:
+        reports = {
+            "TASK": {"status": "passed", "clean_inputs": True, "dirty_inputs": []},
+            "METAL": {
+                "status": "passed",
+                "full_task_passed": False,
+                "physical_status": "blocked",
+                "software_only": True,
+                "clean_inputs": True,
+                "dirty_inputs": [],
+            },
+            "G0": {
+                "status": "passed",
+                "full_task_passed": False,
+                "full_gate_passed": False,
+                "physical_status": "blocked",
+                "clean_inputs": True,
+                "dirty_inputs": [],
+            },
+        }
+
+        def make_executor(task_id: str):
+            def executor(pins, pin_report, repo_root, out_dir, invoked_command):
+                out_dir.mkdir(parents=True, exist_ok=True)
+                payload = {"task": task_id, **reports[task_id]}
+                (out_dir / "report.json").write_text(
+                    json.dumps(payload), encoding="utf-8"
+                )
+                return payload
+
+            return executor
+
+        executors = {task_id: make_executor(task_id) for task_id in reports}
+        with (
+            mock.patch.object(verify, "check_pins", return_value=({}, {})),
+            mock.patch.object(
+                verify,
+                "git_source_state",
+                return_value={
+                    "revision": "a" * 40,
+                    "clean_inputs": True,
+                    "dirty_inputs": [],
+                },
+            ),
+            mock.patch.object(
+                verify, "R0_TASK_ORDER", ("TASK", "METAL", "G0")
+            ),
+            mock.patch.dict(verify.TASK_EXECUTORS, executors, clear=False),
+        ):
+            report = verify.run_verify_r0(
+                PINS_FILE, self.work, self.out_dir / "R0", ["verify.py", "verify-r0"]
+            )
+        self.assertEqual(report["tasks"]["TASK"]["status"], "passed")
+        self.assertEqual(report["status"], "incomplete")
+        self.assertEqual(report["tasks"]["METAL"]["status"], "incomplete")
+        self.assertEqual(report["tasks"]["METAL"]["software_status"], "passed")
+        self.assertFalse(report["tasks"]["METAL"]["full_task_passed"])
+        self.assertEqual(report["tasks"]["G0"]["status"], "incomplete")
+        self.assertFalse(report["tasks"]["G0"]["full_gate_passed"])
+        self.assertEqual(report["tasks"]["G0"]["software_status"], "passed")
 
     def test_verify_board_passes_into_isolated_out_dir(self) -> None:
         proc = self.run_verify(["verify-board", "--out-dir", str(self.out_dir)])
@@ -590,6 +653,672 @@ class BaseVerificationTests(unittest.TestCase):
         self.assertEqual(payload["builds"][1]["host_path_leaks"], [])
         self.assertTrue((self.out_dir / "repro-build.json").is_file())
         self.assertFalse((REPO_ROOT / "build" / "fixture" / "target").exists())
+
+    def _fake_logged_result(self, log_path: Path, stdout: str = "") -> dict:
+        log_path.parent.mkdir(parents=True, exist_ok=True)
+        log_path.write_text(f"mock log {log_path.name}\n", encoding="utf-8")
+        return {
+            "command": ["mock"],
+            "exit_code": 0,
+            "log_file": log_path.name,
+            "log_sha256": verify.sha256_file(log_path),
+            "stdout": stdout,
+            "stderr": "",
+        }
+
+    def _write_fake_vm_preview_build(
+        self, build_dir: Path, variant: str = "base"
+    ) -> None:
+        build_dir.mkdir(parents=True, exist_ok=True)
+        payloads = {
+            "auxos-vm-desktop.elf": f"elf-{variant}".encode(),
+            "target/x86_64-unknown-uefi/release/auxos-uefi-loader.efi": f"loader-{variant}".encode(),
+            "target/x86_64-unknown-none/release/auxos-boot-kernel": f"kernel-{variant}".encode(),
+            "auxos-vm-preview.img": f"raw-{variant}".encode(),
+            "auxos-vm-preview.iso": f"iso-{variant}".encode(),
+        }
+        workspace = {}
+        for rel, data in payloads.items():
+            path = build_dir / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
+            workspace[rel] = (verify.sha256_bytes(data), len(data))
+        loader_rel = "target/x86_64-unknown-uefi/release/auxos-uefi-loader.efi"
+        kernel_rel = "target/x86_64-unknown-none/release/auxos-boot-kernel"
+        report = {
+            "schema": "auxos.vm_image.report.v1",
+            "loader": {"sha256": workspace[loader_rel][0], "size": workspace[loader_rel][1]},
+            "kernel": {"sha256": workspace[kernel_rel][0], "size": workspace[kernel_rel][1]},
+            "raw": {
+                "sha256": workspace["auxos-vm-preview.img"][0],
+                "size": workspace["auxos-vm-preview.img"][1],
+            },
+            "iso": {
+                "sha256": workspace["auxos-vm-preview.iso"][0],
+                "size": workspace["auxos-vm-preview.iso"][1],
+            },
+        }
+        (build_dir / "report.json").write_text(
+            json.dumps(report, sort_keys=True) + "\n", encoding="utf-8"
+        )
+
+    def _mock_vm_preview_run_checked(self, config: dict | None = None):
+        cfg = {
+            "marker": "normal",
+            "persistence_override": None,
+            "module_fail": False,
+            "vm_image_fail": False,
+            "entropy_fail": False,
+            "net_fail": False,
+            "ab_fail": False,
+        }
+        if config:
+            cfg.update(config)
+        calls = []
+
+        def side_effect(cmd, cwd, env, log_path, label):
+            calls.append({"cmd": list(cmd), "label": label, "log_path": str(log_path)})
+            cmd_text = " ".join(str(part) for part in cmd)
+            if "verify/vm_preview/tests" in cmd_text and "unittest" in cmd_text:
+                return self._fake_logged_result(Path(log_path))
+            if "build/tests/test_vm_image.py" in cmd_text:
+                if cfg.get("vm_image_fail"):
+                    raise verify.VerificationError("VM_PREVIEW image tests failed")
+                return self._fake_logged_result(
+                    Path(log_path), stdout="Ran 15 tests in 0.010s\n\nOK\n"
+                )
+            if "run_module_tests.py" in cmd_text:
+                report_path = Path(cmd[cmd.index("--report") + 1])
+                report_path.parent.mkdir(parents=True, exist_ok=True)
+                status = "failed" if cfg.get("module_fail") else "passed"
+                report_path.write_text(
+                    json.dumps(
+                        {
+                            "schema": 1,
+                            "aggregate": {
+                                "status": status,
+                                "modules_failed": 1 if cfg.get("module_fail") else 0,
+                            },
+                        },
+                        sort_keys=True,
+                    )
+                    + "\n",
+                    encoding="utf-8",
+                )
+                return self._fake_logged_result(Path(log_path))
+            if "build_vm_preview.py" in cmd_text:
+                build_dir = Path(cmd[cmd.index("--out-dir") + 1])
+                self._write_fake_vm_preview_build(
+                    build_dir, variant=cfg.get("build_variant", "base")
+                )
+                return self._fake_logged_result(Path(log_path))
+            if any(
+                script in cmd_text
+                for script in (
+                    "entropy_drill.py",
+                    "net_drill.py",
+                    "ab_drill.py",
+                )
+            ):
+                report_path = Path(cmd[cmd.index("--report") + 1])
+                report_path.parent.mkdir(parents=True, exist_ok=True)
+                if "ab_drill.py" in cmd_text:
+                    if cfg.get("ab_fail"):
+                        raise verify.VerificationError(
+                            "VM_PREVIEW extended ab drill failed"
+                        )
+                    payload = {
+                        "schema": verify.VM_PREVIEW_EXTENDED_SCHEMAS["ab"],
+                        "status": "pass",
+                        "summary": {"total": 1, "passed": 1, "failed": 0},
+                        "cases": [{"name": "case", "status": "pass"}],
+                    }
+                    report_text = json.dumps(payload, indent=2, sort_keys=True) + "\n"
+                    report_path.write_text(report_text, encoding="utf-8")
+                    digest = hashlib.sha256(report_text.encode()).hexdigest()
+                    stdout = (
+                        "VM_AB_DRILL status=pass mode=fat32 cases=1 "
+                        f"passed=1 failed=0 report_sha256={digest}\n"
+                    )
+                    return self._fake_logged_result(Path(log_path), stdout=stdout)
+                kind = "entropy" if "entropy_drill.py" in cmd_text else "net"
+                if cfg.get(f"{kind}_fail"):
+                    raise verify.VerificationError(
+                        f"VM_PREVIEW extended {kind} drill failed"
+                    )
+                payload = {
+                    "schema": verify.VM_PREVIEW_EXTENDED_SCHEMAS[kind],
+                    "result": "pass",
+                    "errors": [],
+                    "cases": {},
+                }
+                report_path.write_text(
+                    json.dumps(payload, sort_keys=True) + "\n", encoding="utf-8"
+                )
+                stdout = json.dumps({"result": "pass", "errors": []}) + "\n"
+                return self._fake_logged_result(Path(log_path), stdout=stdout)
+            if "verify/vm_preview/drill.py" in cmd_text:
+                mode = cmd[cmd.index("--mode") + 1]
+                mode_out = Path(cmd[cmd.index("--out-dir") + 1])
+                report_path = Path(cmd[cmd.index("--report") + 1])
+                mode_out.mkdir(parents=True, exist_ok=True)
+                shots = []
+                png = "screen-0-home.png"
+                (mode_out / png).write_bytes(b"png-home")
+                shots.append({"stage": "home", "png": png, "sha256": "c" * 64})
+                checked = cfg.get("persistence_override")
+                if checked is None:
+                    checked = mode == "raw"
+                persistence = (
+                    {"checked": bool(checked)}
+                    if mode == "raw"
+                    else {"checked": False, "reason": "iso is read-only"}
+                )
+                key_sequence = ["tab", "ret", "r", "tab", "ret"]
+                payload = {
+                    "status": "pass",
+                    "mode": mode,
+                    "image": cmd[cmd.index("--image") + 1],
+                    "screenshots": shots,
+                    "key_sequence": key_sequence,
+                    "persistence": persistence,
+                    "frame_hashes": ["d" * 64],
+                    "serial": [f"serial-{mode}.log"],
+                }
+                report_path.write_text(
+                    json.dumps(payload, sort_keys=True) + "\n", encoding="utf-8"
+                )
+                digest = hashlib.sha256(
+                    json.dumps(payload, sort_keys=True).encode()
+                ).hexdigest()
+                marker_line = (
+                    f"VM_PREVIEW_DRILL status=pass mode={mode} "
+                    f"screenshots={len(shots)} keys={len(key_sequence)} "
+                    f"persistence={1 if persistence.get('checked') else 0} "
+                    f"report_sha256={digest}"
+                )
+                stdout = marker_line + "\n"
+                if cfg.get("marker") == "missing":
+                    stdout = "no drill marker here\n"
+                elif cfg.get("marker") == "status_fail":
+                    stdout = marker_line.replace("status=pass", "status=fail") + "\n"
+                return self._fake_logged_result(Path(log_path), stdout=stdout)
+            raise AssertionError(f"unexpected command: {cmd}")
+
+        return side_effect, calls
+
+    def test_vm_preview_subcommands_parse_and_dispatch(self) -> None:
+        self.assertIn("build/auxfs.py", verify.VM_PREVIEW_INPUTS)
+        parser = verify.build_parser()
+        args = parser.parse_args(
+            [
+                "vm-preview",
+                "--modes",
+                "both",
+                "--skip-build",
+                "--skip-drill",
+                "--extended",
+                "--qemu",
+                "/bin/qemu",
+                "--code-firmware",
+                "/fw/code.fd",
+                "--vars-template",
+                "/fw/vars.fd",
+                "--rune-source",
+                "/src/rune",
+                "--bytemuck-source",
+                "/src/bytemuck",
+                "--rune-vendor-dir",
+                "/src/vendor",
+                "--task-id",
+                "VM_PREVIEW_X",
+            ]
+        )
+        self.assertEqual(args.subcommand, "vm-preview")
+        self.assertEqual(args.modes, "both")
+        self.assertTrue(args.skip_build)
+        self.assertTrue(args.skip_drill)
+        self.assertTrue(args.extended)
+        self.assertEqual(args.qemu, "/bin/qemu")
+        self.assertEqual(args.code_firmware, Path("/fw/code.fd"))
+        self.assertEqual(args.vars_template, Path("/fw/vars.fd"))
+        self.assertEqual(args.rune_source, Path("/src/rune"))
+        self.assertEqual(args.bytemuck_source, Path("/src/bytemuck"))
+        self.assertEqual(args.rune_vendor_dir, Path("/src/vendor"))
+        self.assertEqual(args.task_id, "VM_PREVIEW_X")
+
+        repro_args = parser.parse_args(["repro-vm-preview", "--out-dir", str(self.out_dir)])
+        self.assertEqual(repro_args.subcommand, "repro-vm-preview")
+        self.assertEqual(repro_args.out_dir, self.out_dir)
+
+        with (
+            mock.patch.object(
+                verify, "run_verify_vm_preview", return_value={"task": "VM_PREVIEW"}
+            ) as mock_vm,
+            mock.patch.object(sys, "stdout", new=io.StringIO()),
+        ):
+            rc = verify.main(
+                [
+                    "vm-preview",
+                    "--out-dir",
+                    str(self.out_dir),
+                    "--modes",
+                    "both",
+                    "--skip-build",
+                    "--extended",
+                ]
+            )
+        self.assertEqual(rc, 0)
+        mock_vm.assert_called_once()
+        call_kwargs = mock_vm.call_args.kwargs
+        self.assertEqual(call_kwargs["modes"], "both")
+        self.assertTrue(call_kwargs["skip_build"])
+        self.assertTrue(call_kwargs["extended"])
+        self.assertEqual(call_kwargs["task_id"], "VM_PREVIEW")
+
+        with (
+            mock.patch.object(
+                verify,
+                "run_repro_vm_preview",
+                return_value={"task": "VM_PREVIEW_REPRO"},
+            ) as mock_repro,
+            mock.patch.object(sys, "stdout", new=io.StringIO()),
+        ):
+            rc = verify.main(
+                ["repro-vm-preview", "--out-dir", str(self.out_dir), "--rune-source", "/src/rune"]
+            )
+        self.assertEqual(rc, 0)
+        mock_repro.assert_called_once()
+        self.assertEqual(
+            mock_repro.call_args.kwargs["rune_source"], Path("/src/rune")
+        )
+
+    def test_vm_preview_and_repro_pin_failure_short_circuits(self) -> None:
+        for runner, subcommand in (
+            (verify.run_verify_vm_preview, "vm-preview"),
+            (verify.run_repro_vm_preview, "repro-vm-preview"),
+        ):
+            with self.subTest(subcommand=subcommand):
+                out_dir = self.out_dir / subcommand
+                with (
+                    mock.patch.object(
+                        verify,
+                        "check_pins",
+                        side_effect=verify.VerificationError("pin gate boom"),
+                    ),
+                    mock.patch.object(verify, "run_checked") as run_checked,
+                ):
+                    with self.assertRaises(verify.VerificationError) as ctx:
+                        runner(PINS_FILE, REPO_ROOT, out_dir, ["verify.py", subcommand])
+                self.assertIn("pin gate boom", str(ctx.exception))
+                run_checked.assert_not_called()
+                self.assertFalse((out_dir / "report.json").exists())
+
+    def test_vm_preview_mocked_build_and_drill_success_report(self) -> None:
+        side_effect, calls = self._mock_vm_preview_run_checked()
+        with (
+            mock.patch.object(
+                verify,
+                "check_pins",
+                return_value=(self.base_pins, {"pins_manifest_sha256": "0" * 64}),
+            ),
+            mock.patch.object(
+                verify,
+                "git_source_state",
+                return_value={
+                    "revision": "a" * 40,
+                    "clean_inputs": True,
+                    "dirty_inputs": [],
+                },
+            ),
+            mock.patch.object(verify, "run_checked", side_effect=side_effect),
+        ):
+            report = verify.run_verify_vm_preview(
+                PINS_FILE,
+                REPO_ROOT,
+                self.out_dir,
+                ["verify.py", "vm-preview", "--modes", "both"],
+                modes="both",
+                qemu="/mock/qemu",
+                code_firmware=Path("/mock/code.fd"),
+                vars_template=Path("/mock/vars.fd"),
+            )
+        self.assertEqual(report["task"], "VM_PREVIEW")
+        self.assertEqual(report["status"], "passed")
+        self.assertTrue(report["software_only"])
+        self.assertEqual(report["physical_status"], "blocked")
+        self.assertEqual(report["qualification"], "vm_preview_only")
+        self.assertFalse(report["full_task_passed"])
+        self.assertEqual(report["blockers"][0]["id"], "physical_hardware")
+        self.assertEqual(set(report["drills"]), {"raw", "iso"})
+        self.assertTrue(report["drills"]["raw"]["persistence_checked"])
+        self.assertFalse(report["drills"]["iso"]["persistence_checked"])
+        self.assertIn("VM_PREVIEW_DRILL status=pass mode=raw", report["markers"]["raw"])
+        self.assertIn("mode=iso", report["markers"]["iso"])
+        self.assertEqual(
+            len(report["build"]["artifacts"]["auxos_vm_desktop_elf"]["sha256"]), 64
+        )
+        self.assertEqual(
+            report["build"]["image_report_hashes"]["raw"],
+            report["build"]["artifacts"]["auxos_vm_preview_img"]["sha256"],
+        )
+        self.assertEqual(report["tests"]["module_tests"]["status"], "passed")
+        self.assertEqual(report["tests"]["vm_image_tests"]["status"], "passed")
+        self.assertEqual(report["tests"]["vm_image_tests"]["tests_run"], 15)
+        self.assertNotIn("extended", report)
+        self.assertTrue((self.out_dir / "report.json").is_file())
+        self.assertTrue((self.out_dir / "logs" / "vm-preview-unit-tests.log").is_file())
+        self.assertTrue(
+            (self.out_dir / "logs" / "vm-preview-vm-image-tests.log").is_file()
+        )
+        self.assertTrue((self.out_dir / "logs" / "vm-preview-module-tests.log").is_file())
+        self.assertTrue((self.out_dir / "logs" / "vm-preview-build.log").is_file())
+        self.assertTrue((self.out_dir / "logs" / "vm-preview-drill-raw.log").is_file())
+        self.assertTrue((self.out_dir / "raw" / "drill-report.json").is_file())
+        self.assertTrue((self.out_dir / "iso" / "drill-report.json").is_file())
+        vm_image_cmds = [
+            c for c in calls if "build/tests/test_vm_image.py" in " ".join(c["cmd"])
+        ]
+        self.assertEqual(len(vm_image_cmds), 1)
+        self.assertFalse(
+            any(
+                any(
+                    script in " ".join(c["cmd"])
+                    for script in ("entropy_drill.py", "net_drill.py", "ab_drill.py")
+                )
+                for c in calls
+            )
+        )
+        drill_cmds = [c for c in calls if "drill.py" in " ".join(c["cmd"])]
+        self.assertEqual(len(drill_cmds), 2)
+        self.assertIn("/mock/qemu", drill_cmds[0]["cmd"])
+        self.assertIn("/mock/code.fd", drill_cmds[0]["cmd"])
+        self.assertIn("/mock/vars.fd", drill_cmds[0]["cmd"])
+        build_cmds = [c for c in calls if "build_vm_preview.py" in " ".join(c["cmd"])]
+        self.assertEqual(len(build_cmds), 1)
+        self.assertIn(str(self.out_dir / "build"), build_cmds[0]["cmd"])
+
+    def test_vm_preview_skip_build_and_skip_drill(self) -> None:
+        self._write_fake_vm_preview_build(self.out_dir / "build")
+        side_effect, calls = self._mock_vm_preview_run_checked()
+        with (
+            mock.patch.object(
+                verify,
+                "git_source_state",
+                return_value={
+                    "revision": "a" * 40,
+                    "clean_inputs": True,
+                    "dirty_inputs": [],
+                },
+            ),
+            mock.patch.object(verify, "run_checked", side_effect=side_effect),
+        ):
+            report = verify.execute_verify_vm_preview(
+                self.base_pins,
+                {"pins": True},
+                REPO_ROOT,
+                self.out_dir,
+                ["verify.py", "vm-preview", "--skip-build", "--skip-drill", "--extended"],
+                skip_build=True,
+                skip_drill=True,
+                extended=True,
+            )
+        self.assertEqual(report["status"], "passed")
+        self.assertEqual(report["build"]["status"], "skipped")
+        self.assertTrue(report["drill_skipped"])
+        self.assertEqual(report["drills"], {})
+        self.assertEqual(report["markers"], {})
+        self.assertEqual(report["extended"]["status"], "skipped")
+        self.assertEqual(report["extended"]["drills"], {})
+        self.assertFalse(
+            any("build_vm_preview.py" in " ".join(c["cmd"]) for c in calls)
+        )
+        self.assertFalse(any("drill.py" in " ".join(c["cmd"]) for c in calls))
+
+    def test_vm_preview_drill_failures_fail_closed(self) -> None:
+        cases = (
+            ({"marker": "missing"}, "marker missing"),
+            ({"marker": "status_fail"}, "did not pass"),
+            (
+                {"persistence_override": False},
+                "raw VM_PREVIEW drill did not verify AuxFS persistence",
+            ),
+        )
+        for index, (cfg, expected) in enumerate(cases):
+            with self.subTest(cfg=cfg):
+                out_dir = self.work / f"vm-preview-fail-{index}"
+                side_effect, _ = self._mock_vm_preview_run_checked(cfg)
+                with (
+                    mock.patch.object(
+                        verify,
+                        "git_source_state",
+                        return_value={
+                            "revision": "a" * 40,
+                            "clean_inputs": True,
+                            "dirty_inputs": [],
+                        },
+                    ),
+                    mock.patch.object(verify, "run_checked", side_effect=side_effect),
+                ):
+                    with self.assertRaises(verify.VerificationError) as ctx:
+                        verify.execute_verify_vm_preview(
+                            self.base_pins,
+                            {"pins": True},
+                            REPO_ROOT,
+                            out_dir,
+                            ["verify.py", "vm-preview"],
+                            modes="raw",
+                        )
+                self.assertIn(expected, str(ctx.exception))
+                payload = json.loads((out_dir / "report.json").read_text(encoding="utf-8"))
+                self.assertEqual(payload["status"], "failed")
+                self.assertFalse(payload["full_task_passed"])
+                self.assertTrue(payload["software_only"])
+
+    def test_vm_preview_extended_drills_mocked(self) -> None:
+        side_effect, calls = self._mock_vm_preview_run_checked()
+        with (
+            mock.patch.object(
+                verify,
+                "git_source_state",
+                return_value={
+                    "revision": "a" * 40,
+                    "clean_inputs": True,
+                    "dirty_inputs": [],
+                },
+            ),
+            mock.patch.object(verify, "run_checked", side_effect=side_effect),
+        ):
+            report = verify.execute_verify_vm_preview(
+                self.base_pins,
+                {"pins": True},
+                REPO_ROOT,
+                self.out_dir,
+                ["verify.py", "vm-preview", "--modes", "both", "--extended"],
+                modes="both",
+                extended=True,
+            )
+        self.assertEqual(report["status"], "passed")
+        self.assertEqual(report["extended"]["status"], "passed")
+        self.assertEqual(
+            set(report["extended"]["drills"]),
+            {"entropy", "net", "ab_raw", "ab_iso"},
+        )
+        for name, entry in report["extended"]["drills"].items():
+            self.assertEqual(entry["status"], "passed")
+            self.assertEqual(entry["result"], "pass")
+            self.assertTrue(entry["marker"])
+            self.assertEqual(len(entry["report_sha256"]), 64)
+            report_file = self.out_dir / entry["report"]
+            self.assertTrue(report_file.is_file())
+            self.assertEqual(entry["report_sha256"], verify.sha256_file(report_file))
+            self.assertTrue((self.out_dir / entry["log"]).is_file())
+        self.assertIn(
+            "VM_AB_DRILL status=pass", report["extended"]["markers"]["ab_raw"]
+        )
+        self.assertIn(
+            "VM_AB_DRILL status=pass", report["extended"]["markers"]["ab_iso"]
+        )
+        step_names = [step["name"] for step in report["steps"]]
+        for name in ("entropy", "net", "ab_raw", "ab_iso"):
+            self.assertIn(f"vm_preview_extended_{name}", step_names)
+
+        extended_cmds = [
+            call
+            for call in calls
+            if any(
+                script in " ".join(call["cmd"])
+                for script in ("entropy_drill.py", "net_drill.py", "ab_drill.py")
+            )
+        ]
+        self.assertEqual(len(extended_cmds), 4)
+        entropy_cmds = [
+            call for call in extended_cmds if "entropy_drill.py" in " ".join(call["cmd"])
+        ]
+        net_cmds = [
+            call for call in extended_cmds if "net_drill.py" in " ".join(call["cmd"])
+        ]
+        ab_cmds = [
+            call for call in extended_cmds if "ab_drill.py" in " ".join(call["cmd"])
+        ]
+        self.assertEqual(len(entropy_cmds), 1)
+        self.assertEqual(len(net_cmds), 1)
+        self.assertEqual(len(ab_cmds), 2)
+        self.assertIn("auxos-vm-preview.img", " ".join(entropy_cmds[0]["cmd"]))
+        self.assertIn("auxos-vm-preview.img", " ".join(net_cmds[0]["cmd"]))
+        ab_images = sorted(
+            call["cmd"][call["cmd"].index("--image") + 1] for call in ab_cmds
+        )
+        self.assertTrue(any(path.endswith("auxos-vm-preview.img") for path in ab_images))
+        self.assertTrue(any(path.endswith("auxos-vm-preview.iso") for path in ab_images))
+
+    def test_vm_preview_vm_image_test_failure_fails_run(self) -> None:
+        side_effect, calls = self._mock_vm_preview_run_checked({"vm_image_fail": True})
+        with (
+            mock.patch.object(
+                verify,
+                "git_source_state",
+                return_value={
+                    "revision": "a" * 40,
+                    "clean_inputs": True,
+                    "dirty_inputs": [],
+                },
+            ),
+            mock.patch.object(verify, "run_checked", side_effect=side_effect),
+        ):
+            with self.assertRaises(verify.VerificationError) as ctx:
+                verify.execute_verify_vm_preview(
+                    self.base_pins,
+                    {"pins": True},
+                    REPO_ROOT,
+                    self.out_dir,
+                    ["verify.py", "vm-preview"],
+                )
+        self.assertIn("VM_PREVIEW image tests failed", str(ctx.exception))
+        payload = json.loads(
+            (self.out_dir / "report.json").read_text(encoding="utf-8")
+        )
+        self.assertEqual(payload["status"], "failed")
+        self.assertTrue(payload["software_only"])
+        self.assertFalse(payload["full_task_passed"])
+        self.assertFalse(
+            any("build_vm_preview.py" in " ".join(call["cmd"]) for call in calls)
+        )
+
+    def test_repro_vm_preview_identical_and_mismatch(self) -> None:
+        def side_effect_ok(cmd, cwd, env, log_path, label):
+            build_dir = Path(cmd[cmd.index("--out-dir") + 1])
+            self._write_fake_vm_preview_build(build_dir, variant="same")
+            return self._fake_logged_result(Path(log_path))
+
+        ok_out = self.out_dir / "repro-ok"
+        with (
+            mock.patch.object(
+                verify,
+                "check_pins",
+                return_value=(self.base_pins, {"pins": True}),
+            ),
+            mock.patch.object(
+                verify,
+                "git_source_state",
+                return_value={
+                    "revision": "a" * 40,
+                    "clean_inputs": True,
+                    "dirty_inputs": [],
+                },
+            ),
+            mock.patch.object(verify, "run_checked", side_effect=side_effect_ok),
+        ):
+            report = verify.run_repro_vm_preview(
+                PINS_FILE,
+                REPO_ROOT,
+                ok_out,
+                ["verify.py", "repro-vm-preview"],
+            )
+        self.assertEqual(report["task"], "VM_PREVIEW_REPRO")
+        self.assertEqual(report["status"], "passed")
+        self.assertTrue(report["byte_identical"])
+        self.assertEqual(report["mismatches"], [])
+        self.assertEqual(set(report["artifacts"]), {"a", "b"})
+        artifacts_a = report["artifacts"]["a"]
+        artifacts_b = report["artifacts"]["b"]
+        for key in verify.VM_PREVIEW_REPRO_ARTIFACTS:
+            self.assertEqual(artifacts_a[key]["sha256"], artifacts_b[key]["sha256"])
+            self.assertEqual(artifacts_a[key]["size"], artifacts_b[key]["size"])
+        self.assertEqual(
+            artifacts_a["image_report"]["image_report_hashes"],
+            artifacts_b["image_report"]["image_report_hashes"],
+        )
+        self.assertTrue((ok_out / "report.json").is_file())
+        self.assertTrue((ok_out / "logs" / "repro-vm-preview-a.log").is_file())
+        self.assertEqual(report["blockers"][0]["id"], "physical_hardware")
+        self.assertTrue(report["software_only"])
+        self.assertEqual(report["physical_status"], "blocked")
+
+        build_count = {"n": 0}
+
+        def side_effect_mismatch(cmd, cwd, env, log_path, label):
+            build_dir = Path(cmd[cmd.index("--out-dir") + 1])
+            build_count["n"] += 1
+            self._write_fake_vm_preview_build(
+                build_dir, variant="same" if build_count["n"] == 1 else "different"
+            )
+            return self._fake_logged_result(Path(log_path))
+
+        bad_out = self.out_dir / "repro-bad"
+        with (
+            mock.patch.object(
+                verify,
+                "check_pins",
+                return_value=(self.base_pins, {"pins": True}),
+            ),
+            mock.patch.object(
+                verify,
+                "git_source_state",
+                return_value={
+                    "revision": "a" * 40,
+                    "clean_inputs": True,
+                    "dirty_inputs": [],
+                },
+            ),
+            mock.patch.object(verify, "run_checked", side_effect=side_effect_mismatch),
+        ):
+            with self.assertRaises(verify.VerificationError) as ctx:
+                verify.run_repro_vm_preview(
+                    PINS_FILE,
+                    REPO_ROOT,
+                    bad_out,
+                    ["verify.py", "repro-vm-preview"],
+                )
+        self.assertIn("mismatch", str(ctx.exception))
+        payload = json.loads((bad_out / "report.json").read_text(encoding="utf-8"))
+        self.assertEqual(payload["status"], "failed")
+        self.assertFalse(payload["byte_identical"])
+        self.assertIn("auxos_vm_preview_img", payload["mismatches"])
+        self.assertNotEqual(
+            payload["artifacts"]["a"]["auxos_vm_preview_img"]["sha256"],
+            payload["artifacts"]["b"]["auxos_vm_preview_img"]["sha256"],
+        )
 
 
 if __name__ == "__main__":

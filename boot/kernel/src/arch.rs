@@ -2,10 +2,14 @@
 
 use core::arch::{asm, global_asm};
 use core::mem::size_of;
-use core::sync::atomic::{AtomicU64, Ordering};
+use core::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use crate::serial::{self, EXIT_EXCEPTION_PANIC};
 use crate::serial_println;
+
+/// Set once boot enables CR4.SMAP; gates the `clac` on kernel entry so non-SMAP CPUs
+/// never execute an unsupported instruction.
+static SMAP_ACTIVE: AtomicBool = AtomicBool::new(false);
 
 const KERNEL_CS: u16 = 0x08;
 const KERNEL_DS: u16 = 0x10;
@@ -341,8 +345,22 @@ fn exception_name(vector: u64) -> &'static str {
     }
 }
 
+/// Clear EFLAGS.AC on every kernel entry when SMAP is active, so a Ring-3 task cannot
+/// leave AC set across a trap and disable SMAP for kernel accesses.
+#[inline(never)]
+fn clear_user_access_on_entry() {
+    if SMAP_ACTIVE.load(Ordering::Relaxed) {
+        // SAFETY: `SMAP_ACTIVE` is only set after boot enabled CR4.SMAP, so CLAC is a
+        // supported instruction here. It clears AC before any user pointer is touched.
+        unsafe {
+            asm!("clac", options(nostack));
+        }
+    }
+}
+
 #[unsafe(no_mangle)]
 extern "C" fn auxos_exception_dispatch(frame: &mut ExceptionFrame) {
+    clear_user_access_on_entry();
     if frame.vector == VECTOR_TIMER {
         let from_user = (frame.cs & 3) == 3;
         crate::sched::on_timer(from_user);
@@ -574,6 +592,9 @@ pub(crate) fn enable_write_protect_and_user_protections(smep: bool, smap: bool) 
     unsafe {
         asm!("mov cr4, {}", in(reg) cr4, options(nostack, preserves_flags));
     }
+    if smap {
+        SMAP_ACTIVE.store(true, Ordering::Release);
+    }
 }
 
 /// Execute a controlled `#BP` (`int3`) trap to verify live IDT dispatch and `iretq` recovery.
@@ -596,6 +617,8 @@ pub(crate) struct CpuInfo {
     pub(crate) smep: bool,
     pub(crate) smap: bool,
     pub(crate) nx: bool,
+    #[cfg_attr(not(feature = "vm-preview"), allow(dead_code))]
+    pub(crate) rdrand: bool,
 }
 
 impl CpuInfo {
@@ -639,8 +662,8 @@ pub(crate) fn read_cpu_info() -> CpuInfo {
     vendor[4..8].copy_from_slice(&edx.to_le_bytes());
     vendor[8..12].copy_from_slice(&ecx.to_le_bytes());
 
-    let (family, model, stepping) = if max_basic >= 1 {
-        let (sig, _, _, _) = cpuid(1, 0);
+    let (family, model, stepping, rdrand) = if max_basic >= 1 {
+        let (sig, _, feat_ecx, _) = cpuid(1, 0);
         let base_family = (sig >> 8) & 0xF;
         let ext_family = (sig >> 20) & 0xFF;
         let base_model = (sig >> 4) & 0xF;
@@ -655,9 +678,9 @@ pub(crate) fn read_cpu_info() -> CpuInfo {
         } else {
             base_model
         };
-        (family, model, sig & 0xF)
+        (family, model, sig & 0xF, feat_ecx & (1 << 30) != 0)
     } else {
-        (0, 0, 0)
+        (0, 0, 0, false)
     };
 
     let (smep, smap) = if max_basic >= 7 {
@@ -683,5 +706,12 @@ pub(crate) fn read_cpu_info() -> CpuInfo {
         smep,
         smap,
         nx,
+        rdrand,
     }
+}
+
+/// Report whether CPUID leaf 1 advertises support for `RDRAND` (ECX bit 30).
+#[cfg_attr(not(feature = "vm-preview"), allow(dead_code))]
+pub(crate) fn rdrand_supported() -> bool {
+    read_cpu_info().rdrand
 }

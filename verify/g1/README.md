@@ -14,10 +14,10 @@ G1_DRILL status=incomplete physical_target=blocked ...
 
 The runner combines the existing host-side software fixtures for `SHELL`, `DIRECT`,
 `KEYS`, `STORE`, `NET`, `UPDATE`, and `RECOVER` (plus matrix coverage fixtures for
-`COMP`, `SERV`, and `SMP`) with a real-crate Rust workflow drill covering clean,
-upgraded, and recovered desktop workflows. All software fixtures and workflows
-pass deterministically, while physical and VM desktop acceptance remain blocked or
-missing:
+`COMP`, `SERV`, `SMP`, and simulated-only `DMA`/`IO`) with a real-crate Rust workflow
+drill covering clean, upgraded, and recovered desktop workflows. All software fixtures
+and workflows pass deterministically, while physical and VM desktop acceptance remain
+blocked or missing:
 
 - **Physical target: blocked/missing.** No physical AuxOS reference workstation
   (Lenovo ThinkStation P3 Tiny Gen 2) or physical serial evidence is attached; the
@@ -39,11 +39,11 @@ missing:
   is `emulated_only`; per-task `BOOT`/`SMP`/`SURFACE` QEMU fixtures exist, but no
   end-to-end QEMU harness binds `SHELL` + `STORE` + `DIRECT` + `UPDATE` to emulated
   display/input/NVMe/NIC devices. G1 does not claim a VM desktop workflow pass.
-- **Release 1 matrix gaps: missing fixture results.** `SMP`, `SERV`, `KEYS`, `STORE`,
-  `NET`, `UPDATE`, `COMP`, `SHELL`, `DIRECT`, and `RECOVER` have passing software
-  fixtures; `DMA` (`kernel/devices`) and `IO` (`drivers/native`) exist only as
-  simulated-only protocol crates not integrated into G1 and are recorded as `missing`
-  software fixture results in the Release 1 matrix.
+- **Release 1 matrix software coverage.** `SMP`, `SERV`, `KEYS`, `STORE`, `NET`,
+  `UPDATE`, `COMP`, `SHELL`, `DIRECT`, and `RECOVER` have passing software fixtures;
+  `DMA` (`kernel/devices`) and `IO` (`drivers/native`) also run as simulated-only
+  protocol fixtures in the Release 1 matrix. Their physical qualification remains
+  blocked and they never claim hardware isolation or native driver support.
 - **Test fixtures are not production material.** `KEYS` and `UPDATE` fixture checks
   classify their test keys as `*_ONLY_NOT_FOR_PRODUCTION`.
 
@@ -74,14 +74,15 @@ No fixture source, root workspace file, or planning ledger is modified.
 
 ### Release 1 matrix coverage fixtures (non-G1-required)
 
-`COMP` (`auxos-compositor`), `SERV` (`auxos-supervisor-service`), and `SMP`
-(`auxos-kernel-smp` host model agreement) also run and populate the complete
-Release 1 matrix. `DMA` and `IO` are recorded as `missing` because G1 has no integrated
-fixture result for the simulated-only `kernel/devices`/`drivers/native` crates; their
-physical qualification remains blocked. The report's `release1_matrix` always contains all
-13 graph tasks (`SMP`, `DMA`, `IO`, `SERV`, `KEYS`, `STORE`, `NET`, `UPDATE`, `COMP`,
-`SHELL`, `DIRECT`, `RECOVER`, `G1`) and is checked against `planning/auxos.graph.json`
-by the unit tests.
+`COMP` (`auxos-compositor`), `SERV` (`auxos-supervisor-service`), `SMP`
+(`auxos-kernel-smp` host model agreement), `DMA` (`auxos-kernel-devices` simulated
+protocol fixture, `DMA_DRILL status=pass_simulated`), and `IO` (`auxos-native-drivers`
+simulated protocol fixture, `IO_DRILL status=pass_simulated`) also run and populate the
+complete Release 1 matrix. `DMA` and `IO` software passes never imply physical
+qualification; their physical blockers remain explicit. The report's
+`release1_matrix` always contains all 13 graph tasks (`SMP`, `DMA`, `IO`, `SERV`,
+`KEYS`, `STORE`, `NET`, `UPDATE`, `COMP`, `SHELL`, `DIRECT`, `RECOVER`, `G1`) and is
+checked against `planning/auxos.graph.json` by the unit tests.
 
 ### Clean / upgraded / recovered workflow drill
 
@@ -130,7 +131,7 @@ a real fixture/workflow/parse failure yields `G1_DRILL status=fail` and exit cod
 Example final marker (default run):
 
 ```text
-G1_DRILL status=incomplete physical_target=blocked clean_software=pass clean_physical=blocked clean_vm=missing upgraded_software=pass upgraded_physical=blocked upgraded_vm=missing recovered_software=pass recovered_physical=blocked recovered_vm=missing fixtures_required_passed=7/7 fixtures_passed=10/10 matrix_tasks=13 matrix_software_passed=10 matrix_software_missing=2 physical_cases=8 physical_cases_blocked=8 physical_cases_passed=0 vm_workflows_missing=3 failures=0 transcript_sha256=<deterministic sha256>
+G1_DRILL status=incomplete physical_target=blocked clean_software=pass clean_physical=blocked clean_vm=missing upgraded_software=pass upgraded_physical=blocked upgraded_vm=missing recovered_software=pass recovered_physical=blocked recovered_vm=missing fixtures_required_passed=7/7 fixtures_passed=12/12 matrix_tasks=13 matrix_software_passed=12 matrix_software_missing=0 physical_cases=8 physical_cases_blocked=8 physical_cases_passed=0 vm_workflows_missing=3 failures=0 transcript_sha256=<deterministic sha256>
 ```
 
 ## Reproduction
@@ -164,9 +165,10 @@ on-demand Rust workflow/recovery packages live in system temp directories.
    workflow statuses stay `blocked`. Passing host fixtures cannot change this.
 2. **No QEMU end-to-end desktop workflow.** `vm_matrix` and each workflow's
    `vm_path` stay `missing`; only per-task QEMU fixtures exist outside this harness.
-3. **No integrated Release 1 hardware driver fixture for `DMA`/`IO`.** `kernel/devices`
-   and `drivers/native` exist as simulated-only protocol crates but are not integrated
-   into G1; no DMA isolation or native driver claim is made.
+3. **DMA/IO software fixtures are simulated-only.** `kernel/devices` and
+   `drivers/native` run in the Release 1 matrix, but only as simulated protocol
+   fixtures (`physical_isolation=blocked`, `physical_devices=blocked`); no DMA
+   isolation or native driver claim is made.
 4. **No G0 gate evidence.** `verify/g0` harness exists but no accepted G0 report or
    physical serial evidence is present; `prerequisites.G0` is `missing`.
 5. **Software models are not hardware/security qualification.** `SimDisk` and

@@ -1,5 +1,62 @@
 # AuxOS Implementation Status
 
+> **Current no-hardware pivot (2026-12-18):** Physical `METAL`/`G0`/`G1` evidence is
+> deliberately deferred because no physical x86-64 reference workstation or peripheral rigs
+> are attached. Do not claim those gates passed and do not modify the planning ledger for
+> this pivot. The VM-first bootable developer preview is documented in
+> [VM_PREVIEW.md](VM_PREVIEW.md),
+> [VM_MODULES.md](VM_MODULES.md), [VM_SECURITY.md](VM_SECURITY.md),
+> [VM_ROADMAP.md](VM_ROADMAP.md), and
+> [ADR-0064](adr/ADR-0064-vm-first-bootable-preview-and-physical-gate-deferral.md):
+> `boot/kernel` feature `vm-preview` with framebuffer/PS2 keyboard/mouse, legacy
+> virtio-blk/virtio-net, RDRAND/virtio-rng entropy, capability handle table (`cap_table`,
+> 7 grants), read-only AuxFS v2 loader parsing `desktop.elf` with embedded fallback and a
+> streaming ELF loader (`fb.rs`, `input.rs`, `mouse.rs`, `block.rs`, `net.rs`, `rng.rs`,
+> `cap_table.rs`, `auxfs_ro.rs`, `port_user.rs`), UEFI loader A/B slot selection/fallback
+> (`BOOT.CFG` + `KERNEL_A/B.ELF`; see [VM_AB_SLOTS.md](VM_AB_SLOTS.md)), and
+> `runtime/auxos/src/vm_desktop.rs` with `vm_theme.rs`, `auxfs.rs`, `vm_crypto.rs`,
+> `vm_session.rs`, `vm_vault.rs`, `vm_vault_fs.rs`, `vm_effects.rs`, `vm_audit.rs`,
+> `vm_snapshot.rs`, `vm_snapshot_store.rs`, `vm_launcher.rs`, `vm_app_manifest.rs`,
+> `vm_supervisor.rs`, `vm_terminal.rs`, `vm_editor.rs`, `vm_assistant.rs`. It boots the
+> real kernel and an unprivileged Ring-3 Rune windowed desktop shell (menu bar with
+> Apps/`Net off`/`AuxFS`/clock chips, desktop icons, overlapping movable windows with
+> title-bar drag/close/maximize, centered dock, 28 px protected approval band at
+> `y = 372..400`) to the UEFI GOP framebuffer with PS/2 keyboard and mouse in UTM/QEMU:
+> eight apps (Home, Notes, Files, Terminal, Draft, Settings, System with 5 tabs, Grant),
+> flat light/dark palettes, passphrase login setup/unlock (PBKDF2-HMAC-SHA256 default
+> 120,000 clamped 10,000..=250,000, XChaCha20-Poly1305 101-byte `auth` record, hardware
+> entropy only via `SYS_RANDOM` with fail-closed `no_entropy`/degraded timer marker),
+> encrypted `VaultFs` workspace envelopes (fresh random nonce seed per write from
+> `SYS_RANDOM`; every workspace file including settings/audit/snapshots encrypted),
+> persistent encrypted `audit.log`, chunked snapshot store wired to Terminal
+> `snap save/list/restore/delete` and System Snapshots with approval-gated restore, Draft
+> apply via effect approval modal (Deny default, one-shot, 60 s TTL), apps manifest
+> overlay (preview-only statuses), and terminal serial logs redacted to digests only.
+> Persistence is AuxFS v2 on the raw 97 MiB image (32 MiB partition at LBA 131072, dual
+> superblocks, journaled metadata redo, CoW extents, bitmap validation, crash recovery,
+> deletion reclaim, 64 files, 8 MiB max file; desktop writes ≤16 KiB); ISO CD boot is
+> read-only and falls back to an in-memory workspace. Preview syscalls are
+> 1–7 general plus 8–16 capability-gated (`SYS_PRESENT=8` .. `SYS_MOUSE_READ=14`,
+> `SYS_RANDOM=15` Capability Random, `SYS_NET_INFO=16` Capability Net); no live TCP/IP
+> stack, storage/display service IPC, service supervisor process, separate app-process
+> launch, multi-user/key-recovery flow, agent/model/collaboration runtime, or physical
+> hardware claim exists. `AArch64` has a target scaffold
+> (`runtime/auxos/aarch64-auxos-user.json`, [AARCH64_TARGET.md](AARCH64_TARGET.md)) but no
+> built/booted port. V1 is substantially delivered in the preview; V2 is partially
+> delivered (login/vault, disk ELF load, capability syscalls, A/B loader fallback; still
+> no OS-driven update/supervisor/storage IPC/multi-user); V3 is partial (virtio-net status
+> driver + policy library, approvals/audit/snapshots, notes-to-draft approval; no TCP/IP,
+> live policy enforcement, agent/model/collab); V4 is partial (offline build wrapper,
+> verification suite, AArch64 notes + target scaffold; no built AArch64 port or recorded
+> clean-machine double-build proof beyond `verify.py repro-vm-preview`).
+> Final host verification status: module runner **165 passed / 16 modules**, Python tests
+> **43** (25 drill + 18 UI), image tests **15**, build verifier tests **26/26** (pinned
+> PATH wrapper), workspace Rust tests **301 passed across 44 members**; pins refreshed to
+> Python 3.15, clang 21.0.0, ld-27037.1, SDK 27.0/26A425, QEMU 11.1.4, edk2_i386_vars SHA
+> `4139...`, with `verify.py` probing via `xcrun --sdk macosx`. This is VM-scope evidence
+> only; the planning ledger remains untouched at 26/64 with `METAL` ready and physical
+> gates blocked.
+>
 > **Status snapshot:** post-wave-3 working tree (2026-12-18), after integration of the
 > `RADIO` software protocol, 64-task verifier subcommands, independent review fixes, and
 > the Ink & Lumen desktop theme. Derived from static inspection of the checked-in crates,

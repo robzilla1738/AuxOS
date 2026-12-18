@@ -2,8 +2,8 @@
 """AuxOS Release 1 integration gate G1 deterministic matrix runner/harness.
 
 Combines the existing software fixtures for SHELL, DIRECT, KEYS, STORE, NET,
-UPDATE, and RECOVER with matrix coverage fixtures for COMP, SERV, and SMP, runs
-the deterministic clean/upgraded/recovered desktop workflow drill in
+UPDATE, and RECOVER with matrix coverage fixtures for COMP, SERV, SMP, DMA, and
+IO, runs the deterministic clean/upgraded/recovered desktop workflow drill in
 ``workflow_drill.rs``, and publishes an honest Release 1 + physical + VM matrix.
 
 Physical target/display/NIC drivers and the QEMU end-to-end desktop workflow are
@@ -139,6 +139,26 @@ CARGO_FIXTURES: tuple[dict[str, Any], ...] = (
             "scripted_decisions_match_spec_and_kernel_models ... ok"
         ),
     },
+    {
+        "task": "DMA",
+        "package": "auxos-kernel-devices",
+        "required_for_g1": False,
+        "marker_prefix": "DMA_DRILL status=pass_simulated",
+        "marker_substrings": (
+            "qualification=simulated_fixture",
+            "physical_isolation=blocked",
+        ),
+    },
+    {
+        "task": "IO",
+        "package": "auxos-native-drivers",
+        "required_for_g1": False,
+        "marker_prefix": "IO_DRILL status=pass_simulated",
+        "marker_substrings": (
+            "qualification=simulated_fixture",
+            "physical_devices=blocked",
+        ),
+    },
 )
 
 RELEASE1_TASK_ORDER = (
@@ -170,25 +190,21 @@ RELEASE1_TASK_META: dict[str, dict[str, Any]] = {
     "DMA": {
         "requires": ["METAL", "SMP"],
         "suggested_path": "kernel/devices",
-        "software_source": "kernel/devices simulated protocol fixture exists; not integrated into G1",
-        "implementation_status": "simulated_fixture_not_integrated",
-        "missing_path": "verify/g1 integrated fixture for kernel/devices",
-        "blocker": (
-            "kernel/devices exists as a simulated-only protocol fixture (physical_isolation=blocked) "
-            "but is not integrated into the G1 software matrix; no physical PCI discovery, IOMMU "
-            "domains, interrupt isolation, device reset quarantine, or VT-d/AMD-Vi hardware"
+        "software_source": "cargo fixture auxos-kernel-devices (simulated protocol fixture)",
+        "physical_blocker": (
+            "simulated PCI/IOMMU protocol fixture only (physical_isolation=blocked); no physical "
+            "PCI discovery, IOMMU domains, interrupt isolation, device reset quarantine, or "
+            "VT-d/AMD-Vi hardware"
         ),
     },
     "IO": {
         "requires": ["DMA", "BLOCK"],
         "suggested_path": "drivers/native",
-        "software_source": "drivers/native simulated protocol fixture exists; not integrated into G1",
-        "implementation_status": "simulated_fixture_not_integrated",
-        "missing_path": "verify/g1 integrated fixture for drivers/native",
-        "blocker": (
-            "drivers/native exists as a simulated-only protocol fixture (physical_devices=blocked) "
-            "but is not integrated into the G1 software matrix; no supervised physical NVMe, USB "
-            "input, wired NIC, display scanout, or power-off driver and no physical peripherals"
+        "software_source": "cargo fixture auxos-native-drivers (simulated protocol fixture)",
+        "physical_blocker": (
+            "simulated driver-supervision protocol fixture only (physical_devices=blocked); no "
+            "supervised physical NVMe, USB input, wired NIC, display scanout, or power-off driver "
+            "and no physical peripherals"
         ),
     },
     "SERV": {
@@ -376,10 +392,11 @@ PHYSICAL_CASES: tuple[dict[str, Any], ...] = (
         ),
         "status": "blocked",
         "implementation": "missing",
-        "missing": ["integrated kernel/devices IOMMU fixture", "physical_IOMMU_hardware"],
+        "missing": ["physical_IOMMU_hardware", "physical_IOMMU_isolation_evidence"],
         "blocker": (
-            "kernel/devices exists as a simulated-only protocol fixture not integrated into G1, "
-            "and no physical IOMMU/VT-d hardware is available; no DMA isolation claim is made"
+            "kernel/devices is integrated into G1 only as a simulated protocol fixture "
+            "(physical_isolation=blocked), and no physical IOMMU/VT-d hardware is "
+            "available; no DMA isolation claim is made"
         ),
         "passed": False,
     },
@@ -588,7 +605,9 @@ def run_cargo_fixture(
     marker = None
     if spec.get("marker_prefix"):
         marker = extract_marker_line(output, spec["marker_prefix"])
-        marker_ok = marker is not None
+        marker_ok = marker is not None and all(
+            required in marker for required in spec.get("marker_substrings", ())
+        )
     else:
         marker_ok = bool(spec.get("required_substring")) and spec["required_substring"] in output
     tests_passed = parse_test_counts(output)
@@ -847,12 +866,6 @@ def build_release1_matrix(fixtures: dict[str, dict[str, Any]]) -> list[dict[str,
             row["software_status"] = software_status
             row["status"] = "incomplete" if software_status == "pass" else "fail"
             row["blocker"] = meta["blocker"]
-        elif task in ("DMA", "IO"):
-            row["software_status"] = "missing"
-            row["status"] = "missing"
-            row["implementation_status"] = meta["implementation_status"]
-            row["missing_path"] = meta["missing_path"]
-            row["blocker"] = meta["blocker"]
         else:
             fixture = fixtures.get(task)
             if not isinstance(fixture, dict):
@@ -868,6 +881,9 @@ def build_release1_matrix(fixtures: dict[str, dict[str, Any]]) -> list[dict[str,
                     "software_pass_physical_blocked"
                     if software_status == "pass"
                     else "fail"
+                )
+                row["blocker"] = meta.get(
+                    "physical_blocker", meta.get("blocker", PHYSICAL_TARGET_BLOCKER)
                 )
         rows.append(row)
     return rows
@@ -1154,7 +1170,7 @@ def main(argv: list[str] | None = None) -> int:
     except G1Error as exc:
         print(f"G1_DRILL status=fail error={exc}", file=sys.stderr)
         return 1
-    for task in G1_REQUIRED_FIXTURES + ("COMP", "SERV", "SMP"):
+    for task in G1_REQUIRED_FIXTURES + ("COMP", "SERV", "SMP", "DMA", "IO"):
         record = report["fixtures"].get(task, {})
         print(f"G1_FIXTURE task={task} status={record.get('status', 'missing')}")
     for workflow in WORKFLOW_NAMES:

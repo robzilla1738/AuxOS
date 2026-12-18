@@ -146,10 +146,15 @@ user_worker_fault_start:
     mov rax, 0x5A5A5A5A5A5A5A5A
     mov rcx, 0x40001000
     mov [rcx], rax
-    mov rcx, 4000000
+    mov eax, 5
+    int 0x80
+    mov r12, rax
+    add r12, 5
 1:
-    dec rcx
-    jnz 1b
+    mov eax, 5
+    int 0x80
+    cmp rax, r12
+    jb 1b
     mov rcx, 0x02000000
     mov rax, [rcx]
     mov edi, 99
@@ -169,10 +174,15 @@ user_worker_ok_start:
     mov esi, 21
     mov eax, 1
     int 0x80
-    mov rcx, 4000000
+    mov eax, 5
+    int 0x80
+    mov r12, rax
+    add r12, 5
 1:
-    dec rcx
-    jnz 1b
+    mov eax, 5
+    int 0x80
+    cmp rax, r12
+    jb 1b
     lea rdi, [rip + ok_msg_done]
     mov esi, 13
     mov eax, 1

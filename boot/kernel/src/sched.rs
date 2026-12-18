@@ -7,8 +7,11 @@ use core::sync::atomic::{AtomicU32, AtomicU64, AtomicUsize, Ordering};
 use auxos_kernel_memory::{FrameError, PAGE_SIZE, PAGE_SIZE_USIZE, PagePermissions};
 
 use crate::arch::{self, MAX_CPUS, USER_CS, USER_DS};
+use crate::cap_table::{self, CapKind, EMPTY_TABLE, HandleTable};
 use crate::memory;
 use crate::paging::{self, PagingError};
+#[cfg(feature = "vm-preview")]
+use crate::process::VM_PREVIEW_KIND;
 use crate::process::{
     MAX_USER_MESSAGE, PORT_KIND, SMP_WORKER_KIND, STATUS_FAULT, SURFACE_KIND, SURFACE_PEER_KIND,
     SysError, USER_CODE_BASE, USER_DATA_BASE, USER_STACK_BASE, USER_STACK_PAGES, USER_STACK_TOP,
@@ -31,11 +34,23 @@ const MAX_EVENT_MESSAGE: usize = MAX_USER_MESSAGE;
 const EXIT_SIGNAL_SPIN_LIMIT: u32 = 100_000_000;
 const REAP_SPIN_LIMIT: u32 = 400_000_000;
 /// High user stack region reserved for the unprivileged PORT runtime (2 MiB).
-#[cfg(any(feature = "port-runtime", feature = "surface-runtime"))]
+#[cfg(any(
+    feature = "port-runtime",
+    feature = "surface-runtime",
+    feature = "vm-preview"
+))]
 const PORT_STACK_BASE: u64 = 0x7F00_0000;
-#[cfg(any(feature = "port-runtime", feature = "surface-runtime"))]
+#[cfg(any(
+    feature = "port-runtime",
+    feature = "surface-runtime",
+    feature = "vm-preview"
+))]
 const PORT_STACK_PAGES: u64 = 512;
-#[cfg(any(feature = "port-runtime", feature = "surface-runtime"))]
+#[cfg(any(
+    feature = "port-runtime",
+    feature = "surface-runtime",
+    feature = "vm-preview"
+))]
 const PORT_STACK_TOP: u64 = PORT_STACK_BASE + PORT_STACK_PAGES * PAGE_SIZE;
 /// Anonymous heap window for PORT's `SYS_MAP_ANON` allocations.
 const PORT_HEAP_BASE: u64 = 0x5000_0000;
@@ -67,6 +82,7 @@ struct Task {
     anon_next: u64,
     affinity: u32,
     exit_cpu: u8,
+    handles: HandleTable,
 }
 
 impl Task {
@@ -87,6 +103,7 @@ impl Task {
             anon_next: 0,
             affinity: 0,
             exit_cpu: u8::MAX,
+            handles: EMPTY_TABLE,
         }
     }
 }
@@ -250,12 +267,37 @@ fn push_event_locked(entry: EventEntry) -> bool {
     true
 }
 
+fn legacy_zero_check_kind(kind: u64) -> bool {
+    #[cfg(feature = "vm-preview")]
+    if kind == VM_PREVIEW_KIND {
+        return false;
+    }
+    kind != PORT_KIND && kind != SURFACE_KIND
+}
+
+fn anon_heap_kind(kind: u64) -> bool {
+    if kind == PORT_KIND || kind == SURFACE_KIND || kind == SMP_WORKER_KIND {
+        return true;
+    }
+    #[cfg(feature = "vm-preview")]
+    {
+        kind == VM_PREVIEW_KIND
+    }
+    #[cfg(not(feature = "vm-preview"))]
+    {
+        false
+    }
+}
+
 /// Buffer one Ring-3 log message for deterministic per-process emission at completion.
 pub(crate) fn record_user_log(pid: u64, message: &[u8]) -> bool {
     if message.is_empty() || message.len() > MAX_EVENT_MESSAGE {
         return false;
     }
-    if message.starts_with(b"AUXOS_PORT_") || message.starts_with(b"AUXOS_SURFACE_") {
+    if message.starts_with(b"AUXOS_PORT_")
+        || message.starts_with(b"AUXOS_SURFACE_")
+        || message.starts_with(b"AUXOS_VM_")
+    {
         let Ok(text) = core::str::from_utf8(message) else {
             return false;
         };
@@ -318,7 +360,10 @@ fn flush_events() {
                 Ok(text) => text,
                 Err(_) => continue,
             };
-            if message.starts_with("AUXOS_PORT_") || message.starts_with("AUXOS_SURFACE_") {
+            if message.starts_with("AUXOS_PORT_")
+                || message.starts_with("AUXOS_SURFACE_")
+                || message.starts_with("AUXOS_VM_")
+            {
                 serial_println!("{}", message);
             } else {
                 serial_println!("AUXOS_VM_USER pid={} msg={}", entry.pid, message);
@@ -528,6 +573,7 @@ fn create_task(
         anon_next: 0,
         affinity,
         exit_cpu: u8::MAX,
+        handles: cap_table::for_kind(kind),
     };
     write_task(index, task);
     Ok(index)
@@ -662,7 +708,7 @@ pub(crate) fn ap_scheduler_loop(cpu: usize) -> ! {
             // SAFETY: Ring 0 idle loop on this AP stack with no lock held; sti/hlt/cli waits
             // for the next timer/IPI and returns with interrupts disabled.
             unsafe {
-                asm!("sti", "hlt", "cli", options(nomem, nostack));
+                asm!("sti", "hlt", "cli", options(nostack));
             }
         }
     }
@@ -748,7 +794,7 @@ fn terminate_current(code: u64, fault: Option<FaultRecord>) -> ! {
             vm_fail("exit_without_task");
         };
         let task = read_task(index);
-        let legacy_zero_check = task.kind != PORT_KIND && task.kind != SURFACE_KIND;
+        let legacy_zero_check = legacy_zero_check_kind(task.kind);
         let data_frame = if legacy_zero_check {
             paging::lookup_mapping(task.pml4, USER_DATA_BASE).map(|e| e.physical_address())
         } else {
@@ -784,6 +830,7 @@ fn terminate_current(code: u64, fault: Option<FaultRecord>) -> ! {
             t.status = status;
             t.pml4 = 0;
             t.exit_cpu = cpu as u8;
+            cap_table::revoke_all(&mut t.handles);
         });
         if let Some(parent) = task.parent {
             wake_parent(parent);
@@ -815,6 +862,35 @@ pub(crate) fn current_identity() -> Option<(u64, u64)> {
     }
 }
 
+/// True when the calling Ring-3 task holds a live capability of `kind`.
+#[cfg(feature = "vm-preview")]
+pub(crate) fn current_has_cap(kind: CapKind) -> bool {
+    let cpu = smp::current_cpu_index();
+    let _guard = SCHED_LOCK.lock();
+    let Some(index) = current_index_for(cpu) else {
+        return false;
+    };
+    let task = read_task(index);
+    if task.state == ThreadState::Unused || task.state == ThreadState::Zombie {
+        return false;
+    }
+    cap_table::has(&task.handles, kind)
+}
+
+/// Idle the current VM preview task for `ms` timer ticks with interrupts enabled for HLT.
+#[cfg(feature = "vm-preview")]
+pub(crate) fn sleep_ms(ms: u64) {
+    let target = TICKS.load(Ordering::SeqCst).saturating_add(ms);
+    while TICKS.load(Ordering::SeqCst) < target {
+        // SAFETY: `hlt` with the APIC timer armed and interrupts enabled wakes on the next
+        // timer tick; interrupts are masked again immediately on return. No scheduler lock
+        // is held at this call site.
+        unsafe {
+            asm!("sti", "hlt", "cli", options(nostack));
+        }
+    }
+}
+
 /// Monotonic timer tick count.
 pub(crate) fn tick_count() -> u64 {
     TICKS.load(Ordering::SeqCst)
@@ -843,10 +919,7 @@ pub(crate) fn map_anon_current(pages: u64) -> Result<u64, SysError> {
     let _guard = SCHED_LOCK.lock();
     let index = current_index_for(cpu).ok_or(SysError::NotFound)?;
     let mut task = read_task(index);
-    if task.state != ThreadState::Running
-        || (task.kind != PORT_KIND && task.kind != SURFACE_KIND && task.kind != SMP_WORKER_KIND)
-        || task.anon_next == 0
-    {
+    if task.state != ThreadState::Running || !anon_heap_kind(task.kind) || task.anon_next == 0 {
         return Err(SysError::NotPermitted);
     }
     let bytes = pages.checked_mul(PAGE_SIZE).ok_or(SysError::OutOfMemory)?;
@@ -1213,6 +1286,7 @@ pub(crate) fn run_port(elf: &[u8]) -> Result<(), PortError> {
                 anon_next: PORT_HEAP_BASE,
                 affinity: 1,
                 exit_cpu: u8::MAX,
+                handles: EMPTY_TABLE,
             },
         );
         index
@@ -1361,6 +1435,7 @@ pub(crate) fn run_surface(elf: &[u8]) -> Result<(), SurfaceError> {
                 anon_next: PORT_HEAP_BASE,
                 affinity: 1,
                 exit_cpu: u8::MAX,
+                handles: EMPTY_TABLE,
             },
         );
         let peer_index = match create_task(SURFACE_PEER_KIND, None, false, 1) {
@@ -1438,6 +1513,148 @@ pub(crate) fn run_surface(elf: &[u8]) -> Result<(), SurfaceError> {
         PORT_STACK_PAGES
     );
     Ok(())
+}
+
+/// Load the VM desktop ELF from AuxFS (`desktop.elf`) when present and valid, otherwise
+/// fall back to the embedded ELF (ISO/read-only or missing app image).
+#[cfg(feature = "vm-preview")]
+fn load_preview_image(embedded: &[u8]) -> Result<(u64, u64, &'static str, usize), &'static str> {
+    if crate::auxfs_ro::probe() {
+        match crate::auxfs_ro::find_file("desktop.elf") {
+            Ok(file) => {
+                let pml4 = paging::create_user_space().map_err(|_| "vm_preview_space")?;
+                match crate::port_user::load_from_source(pml4, &file) {
+                    Ok(entry) => return Ok((pml4, entry, "disk", file.size())),
+                    Err(err) => {
+                        let _ = paging::destroy_user_space(pml4);
+                        serial_println!(
+                            "AUXOS_VM_APP_LOAD_FAIL source=disk file=desktop.elf reason={} fallback=embedded",
+                            err.as_str()
+                        );
+                    }
+                }
+            }
+            Err(reason) => {
+                if reason != "not_found" {
+                    serial_println!(
+                        "AUXOS_VM_APP_LOAD_FAIL source=disk file=desktop.elf reason={} fallback=embedded",
+                        reason
+                    );
+                }
+            }
+        }
+    }
+    let pml4 = paging::create_user_space().map_err(|_| "vm_preview_space")?;
+    match crate::port_user::load_into(pml4, embedded) {
+        Ok(entry) => Ok((pml4, entry, "embedded", embedded.len())),
+        Err(err) => {
+            let _ = paging::destroy_user_space(pml4);
+            Err(err.as_str())
+        }
+    }
+}
+
+/// Load and run the interactive VM desktop preview ELF as an unprivileged Ring-3 task.
+#[cfg(feature = "vm-preview")]
+pub(crate) fn run_vm_preview(elf: &[u8]) -> Result<(), &'static str> {
+    let baseline = memory::stats().allocated;
+    let (pml4, entry, source, app_bytes) = load_preview_image(elf)?;
+    serial_println!(
+        "AUXOS_VM_APP_LOAD source={} file={} bytes={}",
+        source,
+        if source == "disk" {
+            "desktop.elf"
+        } else {
+            "embedded"
+        },
+        app_bytes
+    );
+    for page_index in 0..PORT_STACK_PAGES {
+        let vaddr = PORT_STACK_BASE + page_index * PAGE_SIZE;
+        let frame = match memory::alloc_frame() {
+            Ok(frame) => frame,
+            Err(_) => {
+                let _ = paging::destroy_user_space(pml4);
+                return Err("vm_preview_stack");
+            }
+        };
+        if paging::map_user_page(pml4, vaddr, frame, PagePermissions::USER_DATA).is_err() {
+            let _ = memory::free_frame(frame);
+            let _ = paging::destroy_user_space(pml4);
+            return Err("vm_preview_stack");
+        }
+    }
+    let index = {
+        let _guard = SCHED_LOCK.lock();
+        let Some(index) = find_free_task() else {
+            drop(_guard);
+            let _ = paging::destroy_user_space(pml4);
+            return Err("vm_preview_limit");
+        };
+        let pid = NEXT_PID.fetch_add(1, Ordering::SeqCst);
+        let stack_top = kernel_stack_top(index);
+        let saved_rsp = initialize_thread_stack(stack_top);
+        TASK_EXIT_SIGNAL[index].store(0, Ordering::Release);
+        write_task(
+            index,
+            Task {
+                pid,
+                parent: None,
+                state: ThreadState::Runnable,
+                status: 0,
+                pml4,
+                kernel_stack_top: stack_top,
+                saved_rsp,
+                user_entry: entry,
+                user_rsp: PORT_STACK_TOP,
+                quantum_left: QUANTUM_TICKS,
+                can_spawn: false,
+                kind: VM_PREVIEW_KIND,
+                anon_next: PORT_HEAP_BASE,
+                affinity: 1,
+                exit_cpu: u8::MAX,
+                handles: cap_table::for_kind(VM_PREVIEW_KIND),
+            },
+        );
+        index
+    };
+    serial_println!(
+        "AUXOS_VM_PREVIEW_KERNEL status=launched pid={} entry={:#x}",
+        read_task_pid(index),
+        entry
+    );
+    run_until_no_runnable();
+    let finished = {
+        let _guard = SCHED_LOCK.lock();
+        let finished = read_task(index);
+        write_task(index, Task::empty());
+        TASK_EXIT_SIGNAL[index].store(0, Ordering::Release);
+        finished
+    };
+    flush_events();
+    serial_println!(
+        "AUXOS_VM_PREVIEW_KERNEL status=exited pid={} exit_status={}",
+        finished.pid,
+        finished.status
+    );
+    if finished.state != ThreadState::Zombie {
+        return Err("vm_preview_task_state");
+    }
+    if finished.status != 0 {
+        return Err("vm_preview_exit_nonzero");
+    }
+    if RECLAIM_ERRORS.load(Ordering::SeqCst) != 0 {
+        return Err("vm_preview_reclaim");
+    }
+    if memory::stats().allocated != baseline {
+        return Err("vm_preview_frame_leak");
+    }
+    Ok(())
+}
+
+#[cfg(feature = "vm-preview")]
+fn read_task_pid(index: usize) -> u64 {
+    read_task(index).pid
 }
 
 fn vm_fail(reason: &'static str) -> ! {

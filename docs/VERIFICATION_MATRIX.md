@@ -31,12 +31,15 @@
 
 ## Exact verification commands
 
-Requirements are encoded in `build/pins.lock.json`: Rust `stable` **1.99.1** (commit
-`58cf8f9c...`, LLVM 23.1.1) and `nightly` **1.102.0-nightly** (commit `4d56d8a1...`, LLVM
-23.1.7), Apple clang 21.0.0 / ld-27106.1 / SDK 27.2 (26B118), Python 3.10+ (pinned 3.14),
-QEMU 10.2.1 with pinned EDK2 firmware digests, offline `--locked` Cargo with zero external
-crates, and pinned upstream Rune `4c14c01bdb1f54414f6956e2702d1a62677fbc49` for `ui/host`.
-All verification is offline.
+Requirements are encoded in `build/pins.lock.json` and refreshed to the actual host:
+Rust `stable` **1.99.1** (commit `58cf8f9c...`, LLVM 23.1.1) and `nightly`
+**1.102.0-nightly** (commit `4d56d8a1...`, LLVM 23.1.7), Apple clang **21.0.0** /
+**ld-27037.1** / SDK **27.0** (**26A425**), Python 3.10+ (pinned **3.15**; use `python3`),
+QEMU **11.1.4** with pinned EDK2 firmware digests (`edk2_x86_64_code`
+`33090cc0...`; `edk2_i386_vars` `41394593...`), offline `--locked` Cargo with zero
+external crates, and pinned upstream Rune `4c14c01bdb1f54414f6956e2702d1a62677fbc49` for
+`ui/host`. `build/verify.py` probes Darwin tools via `xcrun --sdk macosx`. All verification
+is offline.
 
 ```sh
 # Pre-compile pin gate (toolchains, linker, SDK, QEMU/firmware hashes, Cargo.lock, handoff)
@@ -107,6 +110,42 @@ python3 -B -m unittest discover -s toolchain/bootstrap/tests -v
    logs/artifacts and only then records a `passed` entry under `planning/evidence/<TASK>/
    report.json` and `planning/state.json` (with graph/roadmap hashes preserved). Do not mark
    physical acceptance from emulation/simulation; do not record this matrix as evidence.
+
+## VM developer-preview verification (VM-scope only; not a ledger task)
+
+The bootable VM preview is a separate virtual-machine-scope track ([ADR-0064](adr/ADR-0064-vm-first-bootable-preview-and-physical-gate-deferral.md),
+[VM_MODULES.md](VM_MODULES.md), [VM_TESTING.md](VM_TESTING.md)). It does **not** change
+the 64-task ledger/pass statuses above or clear any physical blocker; reports carry
+`qualification: vm_preview_only`, `physical_status: blocked`, `full_task_passed: false`,
+blocker `physical_hardware`.
+
+```sh
+# Pin-gated VM preview suite: 43 drill/UI Python tests, 15 image tests,
+# 16-module/165-test host module runner, offline build, QEMU raw/ISO drills
+python3 -B build/verify.py vm-preview --out-dir target/verify-out/VM_PREVIEW --modes both
+
+# Extended drills: entropy fail-closed, virtio-net present/absent, A/B raw+ISO
+python3 -B build/verify.py vm-preview --out-dir target/verify-out/VM_PREVIEW --modes both --extended
+
+# Two isolated offline builds compared by artifact/image-report SHA-256
+python3 -B build/verify.py repro-vm-preview --out-dir target/verify-out/VM_PREVIEW_REPRO
+```
+
+Current observed host status for this preview revision: module runner **165 passed / 16
+modules** (`vm_crypto` 8, `vm_session` 7, `vm_effects` 15, `vm_supervisor` 10,
+`vm_upgrade` 10, `vm_app_manifest` 9, `vm_net_policy` 12, `vm_fs_proto` 12,
+`vm_display_proto` 9, `vm_storage_service` 12, `vm_storage_client` 9, `vm_audit` 10,
+`vm_snapshot` 4, `vm_snapshot_store` 14, `vm_vault` 14, `vm_launcher` 10); Python tests
+**43** (`verify/vm_preview/tests/test_drill.py` 25 + `test_new_ui.py` 18); image builder
+tests **15** (`build/tests/test_vm_image.py`); build verifier tests **26/26**
+(`build/tests/test_verify.py` with pinned PATH wrapper); workspace Rust tests **301
+passed across 44 members**. Raw drill expects
+`VM_PREVIEW_DRILL status=pass mode=raw screenshots=20 keys=5 persistence=1
+report_sha256=...`; ISO expects `mode=iso screenshots=16 keys=5 persistence=0`. Drills
+check setup/unlock, wrong-passphrase rejection, encrypted persistence and plaintext
+canary absence, snapshot save/restore via approval modal, persistent audit load, entropy
+ready/degraded/`no_entropy`, net present/absent, and A/B slot fallback. All artifacts are
+VM/emulation evidence only; no `METAL`/`G0`/`G1` or physical qualification is claimed.
 
 ## Known limitations (verification-wide)
 
@@ -179,7 +218,7 @@ python3 -B -m unittest discover -s toolchain/bootstrap/tests -v
 | `SHELL` | 1 | `COMP`, `STORE` | `ui/shell/` (`src/lib.rs`, `tests/shell_contract.rs`) | `verify-shell`; marker `SHELL_DRILL status=pass keyboard_workflow=1 launcher=1 windows=1 files=1 search=1 editor=1 terminal=1 task_inspector=1 notifications=1 workspaces=1 ime=1 scaling=1 bidi=1 screen_reader=1 reduced_motion=1 persistence_restart=1 store_branch=1`. | **Passed** (`f246774`; `evidence/SHELL/report.json`) | Headless shell software model; no display/input/audio hardware qualification. |
 | `DIRECT` | 1 | `TASK`, `STORE`, `COMP` | `services/actions/` (`src/lib.rs`, `tests/actions_contract.rs`) | `verify-direct`; marker `DIRECT_DRILL status=pass structured_route=1 direct_control=1 restricted_adapter=1 approved_branch_diff_equal=1 stale_source_invalidated=1 approval_binding=1 local_transaction=1 offline_no_model=1`. | **Passed** (`73b15c1`; `evidence/DIRECT/report.json`) | Deterministic local transaction/software model; offline/no model; no physical claim. |
 | `RECOVER` | 1 | `UPDATE`, `STORE` | `verify/recovery/` (`drill.py`, `model.py`, `rust_drill.rs`, `tests/`) | `verify-recover`; `RECOVER_DRILL status=pass_seeded_software scenarios=10000 ... lost_acknowledged_writes=0 partial_roots=0 unbootable_slot_pairs=0 ... physical_power_interruption=blocked physical_critical_cases=8 physical_critical_cases_passed=0 physical_critical_cases_blocked=8`; `RECOVER_RUST_DRILL status=pass scenarios=9000`; `RECOVER_RUST_REGRESSION status=pass tests=8 block=pass storage=pass memory=pass update=not_integrated`; `RECOVER_PHYSICAL status=blocked physical_power_interruption=blocked cases=8 passed=0 blocked=8 reason=no_physical_hardware`. | **Not passed** | Seeded software drills only; **8 physical power-interruption critical cases blocked** (no physical hardware power-cut rig); `services/update` exists but is not integrated into the seeded Rust drill (`services_update=not_integrated`). |
-| `G1` | 1 | `G0`, `NET`, `SHELL`, `DIRECT`, `RECOVER` | `verify/g1/` (`drill.py`, `workflow_drill.rs`, `tests/`) | `verify-g1`; `python3 -B verify/g1/drill.py --report target/verify-out/G1/report.json`; marker `G1_DRILL status=incomplete physical_target=blocked clean_software=pass clean_physical=blocked clean_vm=missing upgraded_software=pass upgraded_physical=blocked upgraded_vm=missing recovered_software=pass recovered_physical=blocked recovered_vm=missing fixtures_required_passed=7/7 fixtures_passed=10/10 matrix_tasks=13 matrix_software_passed=10 matrix_software_missing=2 physical_cases=8 physical_cases_blocked=8 physical_cases_passed=0 vm_workflows_missing=3 failures=0 transcript_sha256=<digest>`; `G1_PHYSICAL status=blocked cases=8 passed=0 blocked=8 reason=no_physical_target_hardware_and_missing_native_drivers`. | **Not passed** | Software fixtures pass but gate incomplete: **no physical target/display/NIC/storage/input/power rig, no G0 evidence, VM workflow paths missing**; physical/VM rows blocked. |
+| `G1` | 1 | `G0`, `NET`, `SHELL`, `DIRECT`, `RECOVER` | `verify/g1/` (`drill.py`, `workflow_drill.rs`, `tests/`) | `verify-g1`; `python3 -B verify/g1/drill.py --report target/verify-out/G1/report.json`; marker `G1_DRILL status=incomplete physical_target=blocked clean_software=pass clean_physical=blocked clean_vm=missing upgraded_software=pass upgraded_physical=blocked upgraded_vm=missing recovered_software=pass recovered_physical=blocked recovered_vm=missing fixtures_required_passed=7/7 fixtures_passed=12/12 matrix_tasks=13 matrix_software_passed=12 matrix_software_missing=0 physical_cases=8 physical_cases_blocked=8 physical_cases_passed=0 vm_workflows_missing=3 failures=0 transcript_sha256=<digest>`; `G1_PHYSICAL status=blocked cases=8 passed=0 blocked=8 reason=no_physical_target_hardware_and_missing_native_drivers`. | **Not passed** | Software fixtures pass (including simulated-only `DMA`/`IO` matrix fixtures) but gate incomplete: **no physical target/display/NIC/storage/input/power rig, no G0 evidence, VM workflow paths missing**; physical/VM rows blocked. |
 
 ### Release 2
 

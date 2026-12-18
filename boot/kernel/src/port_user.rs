@@ -38,6 +38,15 @@ pub(crate) fn surface_elf() -> &'static [u8] {
     SURFACE_ELF
 }
 
+#[cfg(feature = "vm-preview")]
+static VM_PREVIEW_ELF: &[u8] = include_bytes!(env!("AUXOS_VM_USER_ELF"));
+
+/// Embedded VM desktop preview user ELF bytes compiled into the kernel image.
+#[cfg(feature = "vm-preview")]
+pub(crate) fn vm_elf() -> &'static [u8] {
+    VM_PREVIEW_ELF
+}
+
 /// Structured ELF validation or mapping failures.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum PortLoadError {
@@ -118,9 +127,36 @@ fn permissions(flags: u32) -> Option<PagePermissions> {
     }
 }
 
-fn map_segment(
+/// Random-access byte source for an ELF image (embedded slice or AuxFS file).
+pub(crate) trait ElfSource {
+    /// Total image length in bytes.
+    fn size(&self) -> usize;
+    /// Copy `out.len()` bytes starting at `offset`; returns false on any out-of-range read.
+    fn read_at(&self, offset: usize, out: &mut [u8]) -> bool;
+}
+
+struct SliceSource<'a>(&'a [u8]);
+
+impl ElfSource for SliceSource<'_> {
+    fn size(&self) -> usize {
+        self.0.len()
+    }
+
+    fn read_at(&self, offset: usize, out: &mut [u8]) -> bool {
+        let Some(end) = offset.checked_add(out.len()) else {
+            return false;
+        };
+        let Some(src) = self.0.get(offset..end) else {
+            return false;
+        };
+        out.copy_from_slice(src);
+        true
+    }
+}
+
+fn map_segment<S: ElfSource + ?Sized>(
     pml4: u64,
-    elf: &[u8],
+    source: &S,
     p_offset: u64,
     p_vaddr: u64,
     p_filesz: u64,
@@ -130,7 +166,7 @@ fn map_segment(
     let file_end = p_offset
         .checked_add(p_filesz)
         .ok_or(PortLoadError::SegmentOutOfRange)?;
-    if file_end > elf.len() as u64 || p_filesz > p_memsz {
+    if file_end > source.size() as u64 || p_filesz > p_memsz {
         return Err(PortLoadError::SegmentOutOfRange);
     }
     let code_start = p_vaddr.max(PORT_IMAGE_START);
@@ -162,17 +198,21 @@ fn map_segment(
         if copy_end > copy_start {
             let src_offset = p_offset
                 .checked_add(copy_start - p_vaddr)
-                .ok_or(PortLoadError::SegmentOutOfRange)? as usize;
-            let copy_len = (copy_end - copy_start) as usize;
-            let src = elf
-                .get(src_offset..src_offset.saturating_add(copy_len))
                 .ok_or(PortLoadError::SegmentOutOfRange)?;
+            let Ok(src_offset) = usize::try_from(src_offset) else {
+                let _ = memory::free_frame(frame);
+                return Err(PortLoadError::SegmentOutOfRange);
+            };
+            let copy_len = (copy_end - copy_start) as usize;
             let dst_offset = (copy_start - page) as usize;
             let dst = memory::phys_to_virt(frame).wrapping_add(dst_offset as u64) as *mut u8;
-            // SAFETY: `frame` is a fresh zeroed 4 KiB page owned by this loader; `src` is a
-            // validated subslice of the embedded ELF and `dst_offset + copy_len <= PAGE_SIZE`.
-            unsafe {
-                core::ptr::copy_nonoverlapping(src.as_ptr(), dst, copy_len);
+            // SAFETY: `frame` is a freshly allocated zeroed 4 KiB page owned by this loader;
+            // `dst_offset + copy_len <= PAGE_SIZE`, so the region stays inside that page and
+            // is valid for writes during this copy.
+            let dst_slice = unsafe { core::slice::from_raw_parts_mut(dst, copy_len) };
+            if !source.read_at(src_offset, dst_slice) {
+                let _ = memory::free_frame(frame);
+                return Err(PortLoadError::SegmentOutOfRange);
             }
         }
         if paging::map_user_page(pml4, page, frame, perms).is_err() {
@@ -186,27 +226,31 @@ fn map_segment(
     Ok(())
 }
 
-/// Validate and map every PT_LOAD segment of `elf` into `pml4`, returning the ELF entry point.
-pub(crate) fn load_into(pml4: u64, elf: &[u8]) -> Result<u64, PortLoadError> {
-    if elf.get(..4) != Some(&[0x7f, b'E', b'L', b'F']) {
+/// Validate and map every PT_LOAD segment of `source` into `pml4`, returning the ELF entry.
+pub(crate) fn load_from_source<S: ElfSource + ?Sized>(
+    pml4: u64,
+    source: &S,
+) -> Result<u64, PortLoadError> {
+    let mut header = [0u8; 64];
+    if !source.read_at(0, &mut header) {
+        return Err(PortLoadError::BadHeader);
+    }
+    if header.get(..4) != Some(&[0x7f, b'E', b'L', b'F']) {
         return Err(PortLoadError::BadMagic);
     }
-    if *elf.get(4).ok_or(PortLoadError::BadHeader)? != 2
-        || *elf.get(5).ok_or(PortLoadError::BadHeader)? != 1
-        || *elf.get(6).ok_or(PortLoadError::BadHeader)? != 1
-    {
+    if header[4] != 2 || header[5] != 1 || header[6] != 1 {
         return Err(PortLoadError::BadHeader);
     }
-    if read_u16(elf, 16) != Some(2) || read_u16(elf, 18) != Some(62) {
+    if read_u16(&header, 16) != Some(2) || read_u16(&header, 18) != Some(62) {
         return Err(PortLoadError::BadHeader);
     }
-    if read_u32(elf, 20) != Some(1) {
+    if read_u32(&header, 20) != Some(1) {
         return Err(PortLoadError::BadHeader);
     }
-    let entry = read_u64(elf, 24).ok_or(PortLoadError::BadHeader)?;
-    let phoff = read_u64(elf, 32).ok_or(PortLoadError::BadHeader)?;
-    let phentsize = read_u16(elf, 54).ok_or(PortLoadError::BadHeader)? as u64;
-    let phnum = read_u16(elf, 56).ok_or(PortLoadError::BadHeader)? as u64;
+    let entry = read_u64(&header, 24).ok_or(PortLoadError::BadHeader)?;
+    let phoff = read_u64(&header, 32).ok_or(PortLoadError::BadHeader)?;
+    let phentsize = u64::from(read_u16(&header, 54).ok_or(PortLoadError::BadHeader)?);
+    let phnum = u64::from(read_u16(&header, 56).ok_or(PortLoadError::BadHeader)?);
     if phentsize < 56 || phnum == 0 || phnum > 32 {
         return Err(PortLoadError::BadHeader);
     }
@@ -216,7 +260,7 @@ pub(crate) fn load_into(pml4: u64, elf: &[u8]) -> Result<u64, PortLoadError> {
     let table_end = phoff
         .checked_add(table_len)
         .ok_or(PortLoadError::BadHeader)?;
-    if table_end > elf.len() as u64 {
+    if table_end > source.size() as u64 {
         return Err(PortLoadError::BadHeader);
     }
 
@@ -228,17 +272,21 @@ pub(crate) fn load_into(pml4: u64, elf: &[u8]) -> Result<u64, PortLoadError> {
                     .checked_mul(phentsize)
                     .ok_or(PortLoadError::BadHeader)?,
             )
-            .ok_or(PortLoadError::BadHeader)? as usize;
-        let p_type = read_u32(elf, offset).ok_or(PortLoadError::BadProgramHeader)?;
-        let p_flags = read_u32(elf, offset + 4).ok_or(PortLoadError::BadProgramHeader)?;
-        let p_offset = read_u64(elf, offset + 8).ok_or(PortLoadError::BadProgramHeader)?;
-        let p_vaddr = read_u64(elf, offset + 16).ok_or(PortLoadError::BadProgramHeader)?;
-        let p_filesz = read_u64(elf, offset + 32).ok_or(PortLoadError::BadProgramHeader)?;
-        let p_memsz = read_u64(elf, offset + 40).ok_or(PortLoadError::BadProgramHeader)?;
-        if p_type != PT_LOAD {
-            continue;
+            .ok_or(PortLoadError::BadHeader)?;
+        let Ok(offset) = usize::try_from(offset) else {
+            return Err(PortLoadError::BadProgramHeader);
+        };
+        let mut ph = [0u8; 56];
+        if !source.read_at(offset, &mut ph) {
+            return Err(PortLoadError::BadProgramHeader);
         }
-        if p_memsz == 0 {
+        let p_type = read_u32(&ph, 0).ok_or(PortLoadError::BadProgramHeader)?;
+        let p_flags = read_u32(&ph, 4).ok_or(PortLoadError::BadProgramHeader)?;
+        let p_offset = read_u64(&ph, 8).ok_or(PortLoadError::BadProgramHeader)?;
+        let p_vaddr = read_u64(&ph, 16).ok_or(PortLoadError::BadProgramHeader)?;
+        let p_filesz = read_u64(&ph, 32).ok_or(PortLoadError::BadProgramHeader)?;
+        let p_memsz = read_u64(&ph, 40).ok_or(PortLoadError::BadProgramHeader)?;
+        if p_type != PT_LOAD || p_memsz == 0 {
             continue;
         }
         if p_flags & PF_W != 0 && p_flags & PF_X != 0 {
@@ -254,10 +302,16 @@ pub(crate) fn load_into(pml4: u64, elf: &[u8]) -> Result<u64, PortLoadError> {
         if p_flags & PF_X != 0 && entry >= p_vaddr && entry < seg_end {
             entry_executable = true;
         }
-        map_segment(pml4, elf, p_offset, p_vaddr, p_filesz, p_memsz, perms)?;
+        map_segment(pml4, source, p_offset, p_vaddr, p_filesz, p_memsz, perms)?;
     }
     if !entry_executable {
         return Err(PortLoadError::EntryNotExecutable);
     }
     Ok(entry)
+}
+
+/// Validate and map every PT_LOAD segment of `elf` into `pml4`, returning the ELF entry point.
+pub(crate) fn load_into(pml4: u64, elf: &[u8]) -> Result<u64, PortLoadError> {
+    let source = SliceSource(elf);
+    load_from_source(pml4, &source)
 }

@@ -19,7 +19,7 @@ fn enable_user_access() {
         // SAFETY: Setting EFLAGS.AC opens a bounded supervisor access window for user pages;
         // interrupts remain disabled in the kernel syscall handler.
         unsafe {
-            core::arch::asm!("stac", options(nomem, nostack, preserves_flags));
+            core::arch::asm!("stac", options(nostack));
         }
     }
 }
@@ -28,7 +28,7 @@ fn disable_user_access() {
     if smap_enabled() {
         // SAFETY: Clearing EFLAGS.AC closes the supervisor user-access window opened above.
         unsafe {
-            core::arch::asm!("clac", options(nomem, nostack, preserves_flags));
+            core::arch::asm!("clac", options(nostack));
         }
     }
 }
@@ -65,6 +65,19 @@ pub(crate) fn copy_from_user(pml4_phys: u64, dst: &mut [u8], src: u64) -> Result
     // full pages; `dst` is a distinct kernel buffer of the same length.
     unsafe {
         core::ptr::copy_nonoverlapping(src as *const u8, dst.as_mut_ptr(), dst.len());
+    }
+    disable_user_access();
+    Ok(())
+}
+
+/// Copy validated kernel bytes into user memory.
+pub(crate) fn copy_to_user(pml4_phys: u64, dst: u64, src: &[u8]) -> Result<(), SysError> {
+    validate_user_range(pml4_phys, dst, src.len(), true)?;
+    enable_user_access();
+    // SAFETY: `validate_user_range` proved all `src.len()` destination bytes are mapped
+    // writable user pages; the source slice is a distinct kernel buffer of the same length.
+    unsafe {
+        core::ptr::copy_nonoverlapping(src.as_ptr(), dst as *mut u8, src.len());
     }
     disable_user_access();
     Ok(())

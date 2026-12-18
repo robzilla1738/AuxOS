@@ -376,7 +376,10 @@ def verify_darwin_linker(pin: dict) -> dict:
             f"got {ld_match.group(1)!r}"
         )
 
-    actual_sdk = run_probe(["xcrun", "--show-sdk-version"], "xcrun --show-sdk-version").strip()
+    actual_sdk = run_probe(
+        ["xcrun", "--sdk", "macosx", "--show-sdk-version"],
+        "xcrun --show-sdk-version",
+    ).strip()
     if actual_sdk != pin["sdk_version"]:
         raise VerificationError(
             f"darwin_linker sdk_version mismatch: expected {pin['sdk_version']!r}, "
@@ -384,7 +387,8 @@ def verify_darwin_linker(pin: dict) -> dict:
         )
 
     actual_sdk_build = run_probe(
-        ["xcrun", "--show-sdk-build-version"], "xcrun --show-sdk-build-version"
+        ["xcrun", "--sdk", "macosx", "--show-sdk-build-version"],
+        "xcrun --show-sdk-build-version",
     ).strip()
     if actual_sdk_build != pin["sdk_build_version"]:
         raise VerificationError(
@@ -7250,6 +7254,916 @@ def run_verify_visual(
     return execute_verify_visual(pins, pin_report, repo_root, out_dir, invoked_command)
 
 
+VM_PREVIEW_INPUTS = BASE_BUILD_INPUTS + (
+    "boot",
+    "build/auxfs.py",
+    "build/build_vm_preview.py",
+    "build/vm_image.py",
+    "runtime/auxos",
+    "verify/vm_preview",
+)
+
+VM_PREVIEW_CORE_ARTIFACTS = (
+    ("auxos_vm_desktop_elf", "auxos-vm-desktop.elf"),
+    ("auxos_uefi_loader_efi", "target/x86_64-unknown-uefi/release/auxos-uefi-loader.efi"),
+    ("auxos_boot_kernel", "target/x86_64-unknown-none/release/auxos-boot-kernel"),
+    ("auxos_vm_preview_img", "auxos-vm-preview.img"),
+    ("auxos_vm_preview_iso", "auxos-vm-preview.iso"),
+)
+VM_PREVIEW_IMAGE_REPORT = "report.json"
+VM_PREVIEW_REPRO_ARTIFACTS = (
+    "auxos_vm_desktop_elf",
+    "auxos_uefi_loader_efi",
+    "auxos_boot_kernel",
+    "auxos_vm_preview_img",
+    "auxos_vm_preview_iso",
+    "image_report",
+)
+VM_PREVIEW_DRILL_MARKER_RE = re.compile(
+    r"^VM_PREVIEW_DRILL status=(?P<status>\S+) mode=(?P<mode>\S+) "
+    r"screenshots=(?P<screenshots>\d+) keys=(?P<keys>\d+) "
+    r"persistence=(?P<persistence>[01]) report_sha256=(?P<report_sha256>[0-9a-f]{64})$"
+)
+VM_PREVIEW_PHYSICAL_BLOCKER = {
+    "id": "physical_hardware",
+    "status": "blocked",
+    "detail": "VM preview only; no physical hardware qualification is claimed",
+}
+VM_PREVIEW_TEST_COUNT_RE = re.compile(r"Ran (\d+) tests? in ")
+VM_PREVIEW_AB_MARKER_RE = re.compile(
+    r"^VM_AB_DRILL status=(?P<status>\S+) mode=(?P<mode>\S+) "
+    r"cases=(?P<cases>\d+) passed=(?P<passed>\d+) failed=(?P<failed>\d+) "
+    r"report_sha256=(?P<report_sha256>[0-9a-f]{64})$"
+)
+VM_PREVIEW_EXTENDED_SCHEMAS = {
+    "entropy": "auxos.vm_preview.entropy_drill.v1",
+    "net": "auxos.vm_preview.net_drill.v1",
+    "ab": "auxos.vm_ab_drill.report.v1",
+}
+
+
+def vm_preview_mode_list(modes: str) -> tuple[str, ...]:
+    if modes == "both":
+        return ("raw", "iso")
+    if modes in ("raw", "iso"):
+        return (modes,)
+    raise VerificationError(f"invalid VM_PREVIEW mode set: {modes!r}")
+
+
+def vm_preview_build_command(
+    repo_root: Path,
+    build_dir: Path,
+    *,
+    rune_source: Path | None = None,
+    bytemuck_source: Path | None = None,
+    rune_vendor_dir: Path | None = None,
+) -> list[str]:
+    cmd = [
+        sys.executable,
+        "-B",
+        str(repo_root / "build" / "build_vm_preview.py"),
+        "--out-dir",
+        str(build_dir),
+    ]
+    if rune_source is not None:
+        cmd.extend(["--rune-source", str(rune_source)])
+    if bytemuck_source is not None:
+        cmd.extend(["--bytemuck-source", str(bytemuck_source)])
+    if rune_vendor_dir is not None:
+        cmd.extend(["--rune-vendor-dir", str(rune_vendor_dir)])
+    return cmd
+
+
+def collect_vm_preview_artifacts(
+    build_dir: Path, *, require_iso: bool
+) -> dict:
+    artifacts: dict[str, dict] = {}
+    for key, rel in VM_PREVIEW_CORE_ARTIFACTS:
+        path = build_dir / rel
+        if key == "auxos_vm_preview_iso" and not require_iso and not path.is_file():
+            continue
+        if not path.is_file():
+            raise VerificationError(f"VM_PREVIEW build artifact missing: {path}")
+        artifacts[key] = {
+            "path": rel,
+            "sha256": sha256_file(path),
+            "size": path.stat().st_size,
+        }
+
+    report_path = build_dir / VM_PREVIEW_IMAGE_REPORT
+    if not report_path.is_file():
+        raise VerificationError(f"VM_PREVIEW image report missing: {report_path}")
+    try:
+        image_report = json.loads(report_path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise VerificationError(f"VM_PREVIEW image report invalid JSON: {exc}") from exc
+    if image_report.get("schema") != "auxos.vm_image.report.v1":
+        raise VerificationError(
+            f"VM_PREVIEW image report schema mismatch: {image_report.get('schema')!r}"
+        )
+    image_report_hashes: dict[str, str] = {}
+    for report_key, artifact_key in (
+        ("loader", "auxos_uefi_loader_efi"),
+        ("kernel", "auxos_boot_kernel"),
+        ("raw", "auxos_vm_preview_img"),
+        ("iso", "auxos_vm_preview_iso"),
+    ):
+        artifact = artifacts.get(artifact_key)
+        if artifact is None:
+            continue
+        embedded = image_report.get(report_key)
+        if not isinstance(embedded, dict) or embedded.get("sha256") != artifact["sha256"]:
+            raise VerificationError(
+                f"VM_PREVIEW image report {report_key}.sha256 does not match built artifact"
+            )
+        if embedded.get("size") != artifact["size"]:
+            raise VerificationError(
+                f"VM_PREVIEW image report {report_key}.size does not match built artifact"
+            )
+        image_report_hashes[report_key] = embedded["sha256"]
+    artifacts["image_report"] = {
+        "path": VM_PREVIEW_IMAGE_REPORT,
+        "sha256": sha256_file(report_path),
+        "size": report_path.stat().st_size,
+        "image_report_hashes": image_report_hashes,
+    }
+    port_build = build_dir / "port-build.json"
+    if port_build.is_file():
+        artifacts["port_build_json"] = {
+            "path": "port-build.json",
+            "sha256": sha256_file(port_build),
+            "size": port_build.stat().st_size,
+        }
+    return {"artifacts": artifacts, "image_report": image_report}
+
+
+def parse_vm_preview_drill_marker(
+    stdout: str, mode: str, payload: dict
+) -> tuple[str, dict[str, str]]:
+    lines = [
+        line.strip()
+        for line in stdout.splitlines()
+        if line.strip().startswith("VM_PREVIEW_DRILL ")
+    ]
+    if not lines:
+        raise VerificationError(f"VM_PREVIEW drill marker missing for mode {mode}")
+    marker_line = lines[-1]
+    match = VM_PREVIEW_DRILL_MARKER_RE.match(marker_line)
+    if not match:
+        raise VerificationError(f"malformed VM_PREVIEW drill marker: {marker_line!r}")
+    fields = match.groupdict()
+    if fields["status"] != "pass":
+        raise VerificationError(f"VM_PREVIEW drill did not pass: {marker_line!r}")
+    if fields["mode"] != mode:
+        raise VerificationError(
+            f"VM_PREVIEW drill marker mode mismatch: expected {mode!r}, "
+            f"got {fields['mode']!r}"
+        )
+    expected_digest = hashlib.sha256(
+        json.dumps(payload, sort_keys=True).encode()
+    ).hexdigest()
+    if fields["report_sha256"] != expected_digest:
+        raise VerificationError(
+            "VM_PREVIEW drill marker report_sha256 does not match report JSON"
+        )
+    return marker_line, fields
+
+
+def validate_vm_preview_drill_result(
+    mode: str, mode_out_dir: Path, report_path: Path, stdout: str
+) -> dict:
+    if not report_path.is_file():
+        raise VerificationError(f"VM_PREVIEW drill report missing: {report_path}")
+    try:
+        payload = json.loads(report_path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise VerificationError(f"VM_PREVIEW drill report invalid JSON: {exc}") from exc
+    if payload.get("status") != "pass":
+        raise VerificationError(
+            f"VM_PREVIEW drill report did not pass: {payload.get('status')!r}"
+        )
+    if payload.get("mode") != mode:
+        raise VerificationError(
+            f"VM_PREVIEW drill report mode mismatch: expected {mode!r}, "
+            f"got {payload.get('mode')!r}"
+        )
+    persistence = payload.get("persistence")
+    if not isinstance(persistence, dict):
+        raise VerificationError("VM_PREVIEW drill report missing persistence record")
+    checked = persistence.get("checked")
+    if mode == "raw":
+        if checked is not True:
+            raise VerificationError(
+                "raw VM_PREVIEW drill did not verify AuxFS persistence "
+                "(persistence.checked must be true)"
+            )
+    elif checked is not False:
+        raise VerificationError(
+            "iso VM_PREVIEW drill must not claim persistence "
+            "(persistence.checked must be false)"
+        )
+    screenshots = payload.get("screenshots")
+    if not isinstance(screenshots, list) or not screenshots:
+        raise VerificationError("VM_PREVIEW drill report has no screenshots")
+    screenshot_files: list[str] = []
+    for shot in screenshots:
+        if not isinstance(shot, dict):
+            raise VerificationError("VM_PREVIEW drill screenshot record is not an object")
+        png = shot.get("png")
+        if not isinstance(png, str) or not png:
+            raise VerificationError("VM_PREVIEW drill screenshot missing png name")
+        png_path = mode_out_dir / png
+        if not png_path.is_file():
+            raise VerificationError(f"VM_PREVIEW drill screenshot missing: {png_path}")
+        screenshot_files.append(png)
+    marker_line, fields = parse_vm_preview_drill_marker(stdout, mode, payload)
+    if int(fields["screenshots"]) != len(screenshots):
+        raise VerificationError(
+            f"VM_PREVIEW drill marker screenshots={fields['screenshots']} "
+            f"does not match report count {len(screenshots)}"
+        )
+    expected_persistence = "1" if mode == "raw" else "0"
+    if fields["persistence"] != expected_persistence:
+        raise VerificationError(
+            f"VM_PREVIEW drill marker persistence={fields['persistence']} "
+            f"does not match mode {mode}"
+        )
+    key_sequence = payload.get("key_sequence")
+    if isinstance(key_sequence, list) and int(fields["keys"]) != len(key_sequence):
+        raise VerificationError(
+            f"VM_PREVIEW drill marker keys={fields['keys']} "
+            f"does not match report key_sequence length {len(key_sequence)}"
+        )
+    return {
+        "marker": marker_line,
+        "fields": fields,
+        "payload": payload,
+        "screenshot_files": screenshot_files,
+    }
+
+
+def vm_preview_vm_image_test_command(repo_root: Path) -> list[str]:
+    return [
+        sys.executable,
+        "-B",
+        str(repo_root / "build" / "tests" / "test_vm_image.py"),
+    ]
+
+
+def parse_vm_preview_test_count(output: str) -> int | None:
+    match = VM_PREVIEW_TEST_COUNT_RE.search(output)
+    return int(match.group(1)) if match else None
+
+
+def vm_preview_extended_commands(
+    repo_root: Path,
+    build_dir: Path,
+    out_dir: Path,
+    mode_list: tuple[str, ...],
+    qemu: str,
+    code_firmware: str,
+    vars_template: str,
+) -> dict[str, dict]:
+    raw_image = build_dir / "auxos-vm-preview.img"
+    iso_image = build_dir / "auxos-vm-preview.iso"
+    specs: list[tuple[str, str, Path]] = [
+        ("entropy", "entropy_drill.py", raw_image),
+        ("net", "net_drill.py", raw_image),
+        ("ab_raw", "ab_drill.py", raw_image),
+    ]
+    if "iso" in mode_list:
+        specs.append(("ab_iso", "ab_drill.py", iso_image))
+    commands: dict[str, dict] = {}
+    for name, script, image in specs:
+        drill_out = out_dir / "extended" / name
+        report_path = drill_out / "report.json"
+        command = [
+            sys.executable,
+            "-B",
+            str(repo_root / "verify" / "vm_preview" / script),
+            "--image",
+            str(image),
+            "--qemu",
+            qemu,
+            "--code-firmware",
+            code_firmware,
+            "--vars-template",
+            vars_template,
+            "--out-dir",
+            str(drill_out),
+            "--report",
+            str(report_path),
+        ]
+        commands[name] = {
+            "script": script,
+            "image": str(image),
+            "out_dir": drill_out,
+            "report_path": report_path,
+            "command": command,
+        }
+    return commands
+
+
+def validate_vm_preview_extended_drill(
+    name: str, report_path: Path, stdout: str, stderr: str
+) -> dict:
+    if not report_path.is_file():
+        raise VerificationError(
+            f"VM_PREVIEW extended {name} drill report missing: {report_path}"
+        )
+    try:
+        payload = json.loads(report_path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise VerificationError(
+            f"VM_PREVIEW extended {name} drill report invalid JSON: {exc}"
+        ) from exc
+    stdout_lines = [line.strip() for line in stdout.splitlines() if line.strip()]
+    combined_lines = stdout_lines + [
+        line.strip() for line in stderr.splitlines() if line.strip()
+    ]
+    if name in ("entropy", "net"):
+        expected_schema = VM_PREVIEW_EXTENDED_SCHEMAS[name]
+        if payload.get("schema") != expected_schema:
+            raise VerificationError(
+                f"VM_PREVIEW extended {name} drill schema mismatch: "
+                f"{payload.get('schema')!r}"
+            )
+        result = payload.get("result")
+        if result != "pass" or payload.get("errors"):
+            raise VerificationError(
+                f"VM_PREVIEW extended {name} drill did not pass: "
+                f"result={result!r} errors={payload.get('errors')!r}"
+            )
+        marker = stdout_lines[-1] if stdout_lines else (
+            combined_lines[-1] if combined_lines else ""
+        )
+        if not marker:
+            raise VerificationError(
+                f"VM_PREVIEW extended {name} drill produced no marker output"
+            )
+        return {"result": result, "marker": marker, "payload": payload}
+
+    expected_schema = VM_PREVIEW_EXTENDED_SCHEMAS["ab"]
+    if payload.get("schema") != expected_schema:
+        raise VerificationError(
+            f"VM_PREVIEW extended {name} drill schema mismatch: "
+            f"{payload.get('schema')!r}"
+        )
+    if payload.get("status") != "pass":
+        raise VerificationError(
+            f"VM_PREVIEW extended {name} drill did not pass: "
+            f"{payload.get('status')!r}"
+        )
+    summary = payload.get("summary", {})
+    if (
+        not isinstance(summary, dict)
+        or summary.get("failed") != 0
+        or not isinstance(summary.get("passed"), int)
+        or summary["passed"] < 1
+    ):
+        raise VerificationError(
+            f"VM_PREVIEW extended {name} drill summary mismatch: {summary!r}"
+        )
+    marker_lines = [
+        line.strip()
+        for line in combined_lines
+        if line.startswith("VM_AB_DRILL ")
+    ]
+    if not marker_lines:
+        raise VerificationError(
+            f"VM_PREVIEW extended {name} drill marker missing"
+        )
+    marker = marker_lines[-1]
+    match = VM_PREVIEW_AB_MARKER_RE.match(marker)
+    if not match:
+        raise VerificationError(
+            f"VM_PREVIEW extended {name} drill marker malformed: {marker!r}"
+        )
+    fields = match.groupdict()
+    if fields["status"] != "pass" or fields["failed"] != "0":
+        raise VerificationError(
+            f"VM_PREVIEW extended {name} drill marker did not pass: {marker!r}"
+        )
+    if fields["report_sha256"] != sha256_file(report_path):
+        raise VerificationError(
+            f"VM_PREVIEW extended {name} drill marker report_sha256 "
+            "does not match report file"
+        )
+    return {
+        "result": "pass",
+        "marker": marker,
+        "fields": fields,
+        "payload": payload,
+    }
+
+
+def execute_verify_vm_preview(
+    pins: dict,
+    pin_report: dict,
+    repo_root: Path,
+    out_dir: Path,
+    invoked_command: list[str],
+    *,
+    task_id: str = "VM_PREVIEW",
+    modes: str = "raw",
+    skip_build: bool = False,
+    skip_drill: bool = False,
+    extended: bool = False,
+    rune_source: Path | None = None,
+    bytemuck_source: Path | None = None,
+    rune_vendor_dir: Path | None = None,
+    qemu: str | None = None,
+    code_firmware: Path | None = None,
+    vars_template: Path | None = None,
+) -> dict:
+    mode_list = vm_preview_mode_list(modes)
+    source_state = git_source_state(repo_root, VM_PREVIEW_INPUTS)
+    logs_dir = out_dir / "logs"
+    env = task_env(pins)
+    build_dir = out_dir / "build"
+    steps: list[dict] = []
+
+    report = task_report_header(task_id, source_state, invoked_command, pin_report)
+    report.update(
+        {
+            "status": "failed",
+            "software_only": True,
+            "physical_status": "blocked",
+            "qualification": "vm_preview_only",
+            "full_task_passed": False,
+            "blockers": [dict(VM_PREVIEW_PHYSICAL_BLOCKER)],
+            "modes": list(mode_list),
+            "tests": {},
+            "build": {},
+            "drills": {},
+            "markers": {},
+            "steps": steps,
+        }
+    )
+    try:
+        unit_cmd = [
+            sys.executable,
+            "-B",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            str(repo_root / "verify" / "vm_preview" / "tests"),
+            "-v",
+        ]
+        vm_image_cmd = vm_preview_vm_image_test_command(repo_root)
+        module_report_path = out_dir / "module-tests" / "report.json"
+        module_cmd = [
+            sys.executable,
+            "-B",
+            str(repo_root / "verify" / "vm_preview" / "run_module_tests.py"),
+            "--report",
+            str(module_report_path),
+        ]
+        unit_res = run_checked(
+            unit_cmd,
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "vm-preview-unit-tests.log",
+            label="VM_PREVIEW drill/UI unit tests",
+        )
+        vm_image_res = run_checked(
+            vm_image_cmd,
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "vm-preview-vm-image-tests.log",
+            label="VM_PREVIEW image builder tests",
+        )
+        vm_image_test_count = parse_vm_preview_test_count(
+            vm_image_res["stdout"] + "\n" + vm_image_res["stderr"]
+        )
+        module_res = run_checked(
+            module_cmd,
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "vm-preview-module-tests.log",
+            label="VM_PREVIEW runtime module tests",
+        )
+        if not module_report_path.is_file():
+            raise VerificationError(
+                f"VM_PREVIEW module tests did not write report: {module_report_path}"
+            )
+        try:
+            module_payload = json.loads(module_report_path.read_text(encoding="utf-8"))
+        except json.JSONDecodeError as exc:
+            raise VerificationError(f"VM_PREVIEW module test report invalid JSON: {exc}") from exc
+        aggregate = module_payload.get("aggregate", {})
+        if aggregate.get("status") != "passed" or aggregate.get("modules_failed", 0):
+            raise VerificationError(
+                f"VM_PREVIEW module tests did not pass: {aggregate!r}"
+            )
+        steps.extend(
+            [
+                step_record("vm_preview_unit_tests", unit_res),
+                step_record("vm_preview_vm_image_tests", vm_image_res),
+                step_record("vm_preview_module_tests", module_res),
+            ]
+        )
+        report["tests"] = {
+            "status": "passed",
+            "drill_ui_tests": {
+                "status": "passed",
+                "log": f"logs/{unit_res['log_file']}",
+                "log_sha256": unit_res["log_sha256"],
+            },
+            "vm_image_tests": {
+                "status": "passed",
+                "tests_run": vm_image_test_count,
+                "log": f"logs/{vm_image_res['log_file']}",
+                "log_sha256": vm_image_res["log_sha256"],
+            },
+            "module_tests": {
+                "status": "passed",
+                "log": f"logs/{module_res['log_file']}",
+                "log_sha256": module_res["log_sha256"],
+                "report": module_report_path.relative_to(out_dir).as_posix(),
+                "report_sha256": sha256_file(module_report_path),
+                "summary": aggregate,
+            },
+        }
+
+        if skip_build:
+            build_log = logs_dir / "vm-preview-build.log"
+            build_log.parent.mkdir(parents=True, exist_ok=True)
+            build_log.write_text(
+                "skipped: --skip-build (reusing existing artifacts)\n",
+                encoding="utf-8",
+            )
+            build_entry = {
+                "status": "skipped",
+                "reason": "--skip-build",
+                "log": "logs/vm-preview-build.log",
+                "log_sha256": sha256_file(build_log),
+            }
+            steps.append(
+                {
+                    "name": "vm_preview_build",
+                    "status": "skipped",
+                    "log_file": build_log.name,
+                    "log_sha256": build_entry["log_sha256"],
+                }
+            )
+        else:
+            build_cmd = vm_preview_build_command(
+                repo_root,
+                build_dir,
+                rune_source=rune_source,
+                bytemuck_source=bytemuck_source,
+                rune_vendor_dir=rune_vendor_dir,
+            )
+            build_res = run_checked(
+                build_cmd,
+                cwd=repo_root,
+                env=env,
+                log_path=logs_dir / "vm-preview-build.log",
+                label="VM_PREVIEW offline build",
+            )
+            build_entry = {
+                "status": "passed",
+                "log": f"logs/{build_res['log_file']}",
+                "log_sha256": build_res["log_sha256"],
+                "command": build_cmd,
+            }
+            steps.append(step_record("vm_preview_build", build_res))
+
+        collected = collect_vm_preview_artifacts(
+            build_dir, require_iso=("iso" in mode_list)
+        )
+        build_entry["artifacts"] = collected["artifacts"]
+        build_entry["image_report_schema"] = collected["image_report"].get("schema")
+        build_entry["image_report_sha256"] = collected["artifacts"]["image_report"]["sha256"]
+        build_entry["image_report_hashes"] = collected["artifacts"]["image_report"][
+            "image_report_hashes"
+        ]
+        report["build"] = build_entry
+
+        if not skip_drill:
+            qemu_bin = str(qemu) if qemu is not None else pins["qemu"]["binary"]
+            code_fw = (
+                str(code_firmware)
+                if code_firmware is not None
+                else pins["qemu"]["firmware"]["edk2_x86_64_code"]["path"]
+            )
+            vars_tmpl = (
+                str(vars_template)
+                if vars_template is not None
+                else pins["qemu"]["firmware"]["edk2_i386_vars"]["path"]
+            )
+            for mode in mode_list:
+                image_name = (
+                    "auxos-vm-preview.img"
+                    if mode == "raw"
+                    else "auxos-vm-preview.iso"
+                )
+                image_path = build_dir / image_name
+                mode_out_dir = out_dir / mode
+                drill_report_path = mode_out_dir / "drill-report.json"
+                drill_cmd = [
+                    sys.executable,
+                    "-B",
+                    str(repo_root / "verify" / "vm_preview" / "drill.py"),
+                    "--image",
+                    str(image_path),
+                    "--mode",
+                    mode,
+                    "--qemu",
+                    qemu_bin,
+                    "--code-firmware",
+                    code_fw,
+                    "--vars-template",
+                    vars_tmpl,
+                    "--out-dir",
+                    str(mode_out_dir),
+                    "--report",
+                    str(drill_report_path),
+                ]
+                drill_res = run_checked(
+                    drill_cmd,
+                    cwd=repo_root,
+                    env=env,
+                    log_path=logs_dir / f"vm-preview-drill-{mode}.log",
+                    label=f"VM_PREVIEW drill ({mode})",
+                )
+                validation = validate_vm_preview_drill_result(
+                    mode, mode_out_dir, drill_report_path, drill_res["stdout"]
+                )
+                payload = validation["payload"]
+                report["drills"][mode] = {
+                    "status": "pass",
+                    "mode": mode,
+                    "image": f"build/{image_name}",
+                    "marker": validation["marker"],
+                    "fields": validation["fields"],
+                    "screenshots": int(validation["fields"]["screenshots"]),
+                    "keys": int(validation["fields"]["keys"]),
+                    "persistence": validation["fields"]["persistence"] == "1",
+                    "persistence_checked": payload["persistence"]["checked"],
+                    "report": f"{mode}/drill-report.json",
+                    "report_sha256": sha256_file(drill_report_path),
+                    "report_digest": validation["fields"]["report_sha256"],
+                    "screenshot_files": validation["screenshot_files"],
+                    "log": f"logs/{drill_res['log_file']}",
+                    "log_sha256": drill_res["log_sha256"],
+                    "command": drill_cmd,
+                }
+                report["markers"][mode] = validation["marker"]
+                steps.append(step_record(f"vm_preview_drill_{mode}", drill_res))
+
+            if extended:
+                extended_entry = {
+                    "enabled": True,
+                    "status": "passed",
+                    "drills": {},
+                    "markers": {},
+                }
+                report["extended"] = extended_entry
+                extended_commands = vm_preview_extended_commands(
+                    repo_root,
+                    build_dir,
+                    out_dir,
+                    mode_list,
+                    qemu_bin,
+                    code_fw,
+                    vars_tmpl,
+                )
+                for name, spec in extended_commands.items():
+                    ext_res = run_checked(
+                        spec["command"],
+                        cwd=repo_root,
+                        env=env,
+                        log_path=logs_dir / f"vm-preview-extended-{name}.log",
+                        label=f"VM_PREVIEW extended {name} drill",
+                    )
+                    validation = validate_vm_preview_extended_drill(
+                        name,
+                        spec["report_path"],
+                        ext_res["stdout"],
+                        ext_res["stderr"],
+                    )
+                    extended_entry["drills"][name] = {
+                        "status": "passed",
+                        "result": validation["result"],
+                        "marker": validation["marker"],
+                        "image": spec["image"],
+                        "script": f"verify/vm_preview/{spec['script']}",
+                        "report": spec["report_path"]
+                        .relative_to(out_dir)
+                        .as_posix(),
+                        "report_sha256": sha256_file(spec["report_path"]),
+                        "log": f"logs/{ext_res['log_file']}",
+                        "log_sha256": ext_res["log_sha256"],
+                        "command": spec["command"],
+                    }
+                    extended_entry["markers"][name] = validation["marker"]
+                    steps.append(
+                        step_record(f"vm_preview_extended_{name}", ext_res)
+                    )
+        else:
+            report["drill_skipped"] = True
+            if extended:
+                report["extended"] = {
+                    "enabled": True,
+                    "status": "skipped",
+                    "reason": "--skip-drill",
+                    "drills": {},
+                    "markers": {},
+                }
+
+        report["status"] = "passed"
+        write_json(out_dir / "report.json", report)
+        return report
+    except VerificationError as exc:
+        report["status"] = "failed"
+        report["error"] = str(exc)
+        report["steps"] = steps
+        write_json(out_dir / "report.json", report)
+        raise
+
+
+def run_verify_vm_preview(
+    pins_path: Path,
+    repo_root: Path,
+    out_dir: Path,
+    invoked_command: list[str],
+    *,
+    task_id: str = "VM_PREVIEW",
+    modes: str = "raw",
+    skip_build: bool = False,
+    skip_drill: bool = False,
+    extended: bool = False,
+    rune_source: Path | None = None,
+    bytemuck_source: Path | None = None,
+    rune_vendor_dir: Path | None = None,
+    qemu: str | None = None,
+    code_firmware: Path | None = None,
+    vars_template: Path | None = None,
+) -> dict:
+    # Pin gate MUST succeed before running tests, builds, or QEMU drills.
+    pins, pin_report = check_pins(pins_path, repo_root)
+    return execute_verify_vm_preview(
+        pins,
+        pin_report,
+        repo_root,
+        out_dir,
+        invoked_command,
+        task_id=task_id,
+        modes=modes,
+        skip_build=skip_build,
+        skip_drill=skip_drill,
+        extended=extended,
+        rune_source=rune_source,
+        bytemuck_source=bytemuck_source,
+        rune_vendor_dir=rune_vendor_dir,
+        qemu=qemu,
+        code_firmware=code_firmware,
+        vars_template=vars_template,
+    )
+
+
+def _vm_preview_artifact_fingerprint(entry: dict) -> dict:
+    fingerprint = {"sha256": entry.get("sha256"), "size": entry.get("size")}
+    if "image_report_hashes" in entry:
+        fingerprint["image_report_hashes"] = entry.get("image_report_hashes")
+    return fingerprint
+
+
+def compare_vm_preview_repro_artifacts(
+    run_a: dict, run_b: dict
+) -> list[str]:
+    mismatches: list[str] = []
+    for key in VM_PREVIEW_REPRO_ARTIFACTS:
+        entry_a = run_a.get(key)
+        entry_b = run_b.get(key)
+        if entry_a is None or entry_b is None:
+            mismatches.append(key)
+        elif _vm_preview_artifact_fingerprint(entry_a) != _vm_preview_artifact_fingerprint(entry_b):
+            mismatches.append(key)
+    return mismatches
+
+
+def execute_repro_vm_preview(
+    pins: dict,
+    pin_report: dict,
+    repo_root: Path,
+    out_dir: Path,
+    invoked_command: list[str],
+    *,
+    rune_source: Path | None = None,
+    bytemuck_source: Path | None = None,
+    rune_vendor_dir: Path | None = None,
+) -> dict:
+    source_state = git_source_state(repo_root, VM_PREVIEW_INPUTS)
+    logs_dir = out_dir / "logs"
+    env = task_env(pins)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    runs: dict[str, dict] = {}
+    mismatches: list[str] = []
+    failure: VerificationError | None = None
+    try:
+        for label in ("a", "b"):
+            with tempfile.TemporaryDirectory(
+                prefix=f"auxos-vm-preview-repro-{label}-", dir=out_dir
+            ) as tmp:
+                build_dir = Path(tmp)
+                build_cmd = vm_preview_build_command(
+                    repo_root,
+                    build_dir,
+                    rune_source=rune_source,
+                    bytemuck_source=bytemuck_source,
+                    rune_vendor_dir=rune_vendor_dir,
+                )
+                build_res = run_checked(
+                    build_cmd,
+                    cwd=repo_root,
+                    env=env,
+                    log_path=logs_dir / f"repro-vm-preview-{label}.log",
+                    label=f"VM_PREVIEW repro build ({label})",
+                )
+                collected = collect_vm_preview_artifacts(build_dir, require_iso=True)
+                runs[label] = {
+                    "log": f"logs/{build_res['log_file']}",
+                    "log_sha256": build_res["log_sha256"],
+                    "command": build_cmd,
+                    "artifacts": collected["artifacts"],
+                }
+        mismatches = compare_vm_preview_repro_artifacts(
+            runs["a"]["artifacts"], runs["b"]["artifacts"]
+        )
+    except VerificationError as exc:
+        failure = exc
+        mismatches = ["build"]
+
+    report = task_report_header(
+        "VM_PREVIEW_REPRO", source_state, invoked_command, pin_report
+    )
+    report.update(
+        {
+            "task": "VM_PREVIEW_REPRO",
+            "status": "passed" if failure is None and not mismatches else "failed",
+            "byte_identical": failure is None and not mismatches,
+            "mismatches": mismatches,
+            "runs": runs,
+            "artifacts": {
+                label: runs[label]["artifacts"] if label in runs else None
+                for label in ("a", "b")
+            },
+            "logs": {
+                label: {
+                    "log": runs[label]["log"],
+                    "log_sha256": runs[label]["log_sha256"],
+                }
+                if label in runs
+                else None
+                for label in ("a", "b")
+            },
+            "software_only": True,
+            "physical_status": "blocked",
+            "qualification": "vm_preview_only",
+            "full_task_passed": False,
+            "blockers": [dict(VM_PREVIEW_PHYSICAL_BLOCKER)],
+        }
+    )
+    if failure is not None:
+        report["error"] = str(failure)
+    write_json(out_dir / "report.json", report)
+    if failure is not None:
+        raise failure
+    if mismatches:
+        raise VerificationError(
+            f"VM_PREVIEW repro artifacts mismatch: {mismatches}"
+        )
+    return report
+
+
+def run_repro_vm_preview(
+    pins_path: Path,
+    repo_root: Path,
+    out_dir: Path,
+    invoked_command: list[str],
+    *,
+    rune_source: Path | None = None,
+    bytemuck_source: Path | None = None,
+    rune_vendor_dir: Path | None = None,
+) -> dict:
+    # Pin gate MUST succeed before building either reproducibility run.
+    pins, pin_report = check_pins(pins_path, repo_root)
+    return execute_repro_vm_preview(
+        pins,
+        pin_report,
+        repo_root,
+        out_dir,
+        invoked_command,
+        rune_source=rune_source,
+        bytemuck_source=bytemuck_source,
+        rune_vendor_dir=rune_vendor_dir,
+    )
+
+
 TASK_EXECUTORS = {
     "BASE": execute_verify_base,
     "BOARD": execute_verify_board,
@@ -7413,15 +8327,27 @@ def run_verify_r0(
         sub_out = out_dir / task_id
         sub_report = TASK_EXECUTORS[task_id](pins, pin_report, repo_root, sub_out, invoked_command)
         report_file = sub_out / "report.json"
-        task_summaries[task_id] = {
-            "status": sub_report["status"],
+        full_passed = (
+            sub_report.get("status") == "passed"
+            and sub_report.get("full_task_passed", True) is not False
+            and sub_report.get("full_gate_passed", True) is not False
+        )
+        summary = {
+            "status": "passed" if full_passed else "incomplete",
+            "software_status": sub_report.get("status"),
             "clean_inputs": sub_report["clean_inputs"],
             "dirty_inputs": sub_report["dirty_inputs"],
             "report_file": f"{task_id}/report.json",
             "report_sha256": sha256_file(report_file),
         }
+        for key in ("full_task_passed", "full_gate_passed", "physical_status", "hardware_status", "qualification", "software_only", "blockers"):
+            if key in sub_report:
+                summary[key] = sub_report[key]
+        task_summaries[task_id] = summary
 
     report = task_report_header("R0", source_state, invoked_command, pin_report)
+    if any(summary["status"] != "passed" for summary in task_summaries.values()):
+        report["status"] = "incomplete"
     report["tasks"] = task_summaries
     write_json(out_dir / "report.json", report)
     return report
@@ -7536,6 +8462,116 @@ def build_parser() -> argparse.ArgumentParser:
         default=DEFAULT_OUT_ROOT / "BASE",
         help="Isolated output directory",
     )
+
+    vm_preview_sub = subparsers.add_parser(
+        "vm-preview",
+        help="Run the pin-gated VM preview unit tests, offline build, and QEMU drills",
+    )
+    vm_preview_sub.add_argument(
+        "--pins", type=Path, default=DEFAULT_PINS, help="Path to pins.lock.json"
+    )
+    vm_preview_sub.add_argument(
+        "--out-dir",
+        type=Path,
+        default=DEFAULT_OUT_ROOT / "VM_PREVIEW",
+        help="Isolated output directory",
+    )
+    vm_preview_sub.add_argument(
+        "--modes",
+        choices=("raw", "iso", "both"),
+        default="raw",
+        help="Drill modes to run (default: raw)",
+    )
+    vm_preview_sub.add_argument(
+        "--skip-build",
+        action="store_true",
+        help="Reuse existing build artifacts under OUT/build instead of running the offline build",
+    )
+    vm_preview_sub.add_argument(
+        "--skip-drill",
+        action="store_true",
+        help="Skip QEMU drill runs (build and unit tests only)",
+    )
+    vm_preview_sub.add_argument(
+        "--extended",
+        action="store_true",
+        help=(
+            "Additionally run the slower extended entropy, network, and A/B "
+            "QEMU drills against the built raw image (and ISO when --modes includes iso)"
+        ),
+    )
+    vm_preview_sub.add_argument(
+        "--rune-source",
+        type=Path,
+        default=None,
+        help="Pinned Rune checkout override passed to build_vm_preview.py",
+    )
+    vm_preview_sub.add_argument(
+        "--bytemuck-source",
+        type=Path,
+        default=None,
+        help="Pinned bytemuck 1.25.2 source override passed to build_vm_preview.py",
+    )
+    vm_preview_sub.add_argument(
+        "--rune-vendor-dir",
+        type=Path,
+        default=None,
+        help="Vendor directory override passed to build_vm_preview.py",
+    )
+    vm_preview_sub.add_argument(
+        "--qemu",
+        default=None,
+        help="QEMU binary override (default: pins.qemu.binary)",
+    )
+    vm_preview_sub.add_argument(
+        "--code-firmware",
+        type=Path,
+        default=None,
+        help="UEFI code firmware override (default: pins.qemu.firmware.edk2_x86_64_code.path)",
+    )
+    vm_preview_sub.add_argument(
+        "--vars-template",
+        type=Path,
+        default=None,
+        help="UEFI vars template override (default: pins.qemu.firmware.edk2_i386_vars.path)",
+    )
+    vm_preview_sub.add_argument(
+        "--task-id",
+        default=None,
+        help="Optional task id label for the report (default: VM_PREVIEW)",
+    )
+
+    repro_vm_preview_sub = subparsers.add_parser(
+        "repro-vm-preview",
+        help="Run two isolated VM preview builds and compare artifact hashes",
+    )
+    repro_vm_preview_sub.add_argument(
+        "--pins", type=Path, default=DEFAULT_PINS, help="Path to pins.lock.json"
+    )
+    repro_vm_preview_sub.add_argument(
+        "--out-dir",
+        type=Path,
+        default=DEFAULT_OUT_ROOT / "VM_PREVIEW_REPRO",
+        help="Isolated output directory",
+    )
+    repro_vm_preview_sub.add_argument(
+        "--rune-source",
+        type=Path,
+        default=None,
+        help="Pinned Rune checkout override passed to build_vm_preview.py",
+    )
+    repro_vm_preview_sub.add_argument(
+        "--bytemuck-source",
+        type=Path,
+        default=None,
+        help="Pinned bytemuck 1.25.2 source override passed to build_vm_preview.py",
+    )
+    repro_vm_preview_sub.add_argument(
+        "--rune-vendor-dir",
+        type=Path,
+        default=None,
+        help="Vendor directory override passed to build_vm_preview.py",
+    )
     return parser
 
 
@@ -7625,6 +8661,34 @@ def main(argv: list[str] | None = None) -> int:
         elif args.subcommand == "verify-visual":
             result = run_verify_visual(
                 args.pins.resolve(), REPO_ROOT, out_dir, invoked_command
+            )
+        elif args.subcommand == "vm-preview":
+            result = run_verify_vm_preview(
+                args.pins.resolve(),
+                REPO_ROOT,
+                out_dir,
+                invoked_command,
+                task_id=args.task_id or "VM_PREVIEW",
+                modes=args.modes,
+                skip_build=args.skip_build,
+                skip_drill=args.skip_drill,
+                extended=args.extended,
+                rune_source=args.rune_source,
+                bytemuck_source=args.bytemuck_source,
+                rune_vendor_dir=args.rune_vendor_dir,
+                qemu=args.qemu,
+                code_firmware=args.code_firmware,
+                vars_template=args.vars_template,
+            )
+        elif args.subcommand == "repro-vm-preview":
+            result = run_repro_vm_preview(
+                args.pins.resolve(),
+                REPO_ROOT,
+                out_dir,
+                invoked_command,
+                rune_source=args.rune_source,
+                bytemuck_source=args.bytemuck_source,
+                rune_vendor_dir=args.rune_vendor_dir,
             )
         elif args.subcommand in VERIFY_SUBCOMMAND_TO_TASK:
             result = run_verify_task_by_id(

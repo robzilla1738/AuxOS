@@ -7,6 +7,7 @@ const COM1_BASE: u16 = 0x03F8;
 const ISA_DEBUG_EXIT_PORT: u16 = 0x00F4;
 
 /// QEMU `isa-debug-exit` codes. QEMU exits the host process with `(code << 1) | 1`.
+#[cfg(not(feature = "vm-preview"))]
 pub(crate) const EXIT_OK: u32 = 0x10; // host exit 33
 pub(crate) const EXIT_HANDOFF_REJECTED: u32 = 0x11; // host exit 35
 pub(crate) const EXIT_EXCEPTION_PANIC: u32 = 0x12; // host exit 37

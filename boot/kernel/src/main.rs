@@ -4,14 +4,34 @@
 #![no_main]
 
 mod arch;
+#[cfg(feature = "vm-preview")]
+mod auxfs_ro;
+#[cfg(feature = "vm-preview")]
+mod block;
+mod cap_table;
 mod caps;
+#[cfg(feature = "vm-preview")]
+mod fb;
+#[cfg(feature = "vm-preview")]
+mod input;
 mod ipc;
 mod layout;
 mod memory;
+#[cfg(feature = "vm-preview")]
+mod mouse;
+#[cfg(feature = "vm-preview")]
+#[allow(dead_code)]
+mod net;
 mod paging;
-#[cfg(any(feature = "port-runtime", feature = "surface-runtime"))]
+#[cfg(any(
+    feature = "port-runtime",
+    feature = "surface-runtime",
+    feature = "vm-preview"
+))]
 mod port_user;
 mod process;
+#[cfg(feature = "vm-preview")]
+mod rng;
 mod sched;
 mod serial;
 mod smp;
@@ -29,9 +49,9 @@ use core::panic::PanicInfo;
 use auxos_boot_handoff::sha256::Sha256;
 use auxos_boot_handoff::{BootHandoff, HandoffError};
 use layout::kernel_layout;
-use serial::{
-    EXIT_EXCEPTION_PANIC, EXIT_HANDOFF_REJECTED, EXIT_OK, EXIT_RUST_PANIC, EXIT_VM_FAILED,
-};
+#[cfg(not(feature = "vm-preview"))]
+use serial::EXIT_OK;
+use serial::{EXIT_EXCEPTION_PANIC, EXIT_HANDOFF_REJECTED, EXIT_RUST_PANIC, EXIT_VM_FAILED};
 
 // SAFETY: Entry point `_start` runs in 64-bit Ring 0 after UEFI `ExitBootServices` with
 // `rdi = handoff_ptr`. It masks interrupts, clears DF, establishes the 16-byte-aligned
@@ -85,6 +105,14 @@ fn reject_handoff(err: HandoffError, handoff_ptr: *const BootHandoff) -> ! {
 #[unsafe(no_mangle)]
 extern "C" fn kernel_main(handoff_ptr: *const BootHandoff) -> ! {
     serial::init();
+    #[cfg(feature = "vm-preview")]
+    {
+        input::init();
+        match mouse::init() {
+            Ok(()) => serial_println!("AUXOS_VM_MOUSE status=present"),
+            Err(reason) => serial_println!("AUXOS_VM_MOUSE status=unavailable reason={reason}"),
+        }
+    }
 
     // Install GDT/TSS/IDT before touching handoff memory so any unexpected fault reports
     // a structured `AUXOS_PANIC` frame rather than triple-faulting.
@@ -231,13 +259,55 @@ extern "C" fn kernel_main(handoff_ptr: *const BootHandoff) -> ! {
 
     serial_println!("AUXOS_IDT_SELFTEST status=pass bp_hits={bp_hits}");
 
+    #[cfg(feature = "vm-preview")]
+    if let Err(reason) = fb::init(handoff.framebuffer) {
+        serial_println!("AUXOS_VM_PREVIEW_FAIL reason={reason}");
+        serial::exit_machine(EXIT_VM_FAILED);
+    }
+
     if let Err(reason) = vm::run(&layout, &cpu, regions, handoff.rsdp_addr) {
         serial_println!("AUXOS_VM_FAIL reason={reason}");
         serial::exit_machine(EXIT_VM_FAILED);
     }
 
+    #[cfg(feature = "vm-preview")]
+    {
+        if let Err(reason) = fb::clear() {
+            serial_println!("AUXOS_VM_PREVIEW_FAIL reason={reason}");
+            serial::exit_machine(EXIT_VM_FAILED);
+        }
+        match block::init() {
+            Ok(()) => serial_println!(
+                "AUXOS_VM_STORAGE status=present sectors={}",
+                block::sector_count()
+            ),
+            Err(reason) => serial_println!("AUXOS_VM_STORAGE status=absent reason={reason}"),
+        }
+        rng::init();
+        let net_result = net::init();
+        net::log_status(net_result);
+    }
+
     serial_println!("AUXOS_BOOT_READY status=ok");
-    serial::exit_machine(EXIT_OK);
+
+    #[cfg(feature = "vm-preview")]
+    {
+        if !cap_table::selftest() {
+            serial_println!("AUXOS_VM_CAPS status=fail");
+            serial::exit_machine(EXIT_VM_FAILED);
+        }
+        serial_println!("AUXOS_VM_CAPS status=pass handles=7 selftest=ok");
+        serial_println!("AUXOS_VM_PREVIEW status=booting mode=interactive");
+        if let Err(reason) = sched::run_vm_preview(crate::port_user::vm_elf()) {
+            serial_println!("AUXOS_VM_PREVIEW_FAIL reason={reason}");
+            serial::exit_machine(EXIT_VM_FAILED);
+        }
+        serial::halt_forever();
+    }
+    #[cfg(not(feature = "vm-preview"))]
+    {
+        serial::exit_machine(EXIT_OK);
+    }
 }
 
 #[panic_handler]

@@ -20,6 +20,8 @@ test-fatal-exception = []
 port-runtime = []
 # Embeds and runs the unprivileged native SURFACE grant inspector and unrelated peer.
 surface-runtime = []
+# Boots to the interactive VM desktop preview on the UEFI GOP framebuffer with PS/2 input.
+vm-preview = []
 
 [lints]
 workspace = true

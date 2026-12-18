@@ -27,6 +27,39 @@ pub(crate) const SYS_CLOCK: u64 = 5;
 pub(crate) const SYS_CLOCK_NS: u64 = 6;
 /// Syscall number: map zeroed anonymous writable user pages for the PORT heap.
 pub(crate) const SYS_MAP_ANON: u64 = 7;
+/// Syscall number: scale and present a userspace BGRA8 frame to the VM preview framebuffer.
+#[cfg(feature = "vm-preview")]
+pub(crate) const SYS_PRESENT: u64 = 8;
+/// Syscall number: poll one translated PS/2 keyboard key for the VM preview.
+#[cfg(feature = "vm-preview")]
+pub(crate) const SYS_KEY_READ: u64 = 9;
+/// Syscall number: idle until the VM preview timer advances by the requested milliseconds.
+#[cfg(feature = "vm-preview")]
+pub(crate) const SYS_SLEEP_MS: u64 = 10;
+/// Syscall number: report attached VM block device sector count.
+#[cfg(feature = "vm-preview")]
+pub(crate) const SYS_BLK_INFO: u64 = 11;
+/// Syscall number: read one 512-byte sector into validated user memory.
+#[cfg(feature = "vm-preview")]
+pub(crate) const SYS_BLK_READ: u64 = 12;
+/// Syscall number: write one 512-byte sector from validated user memory.
+#[cfg(feature = "vm-preview")]
+pub(crate) const SYS_BLK_WRITE: u64 = 13;
+/// Syscall number: poll one packed PS/2 mouse event.
+#[cfg(feature = "vm-preview")]
+pub(crate) const SYS_MOUSE_READ: u64 = 14;
+/// Syscall number: fill a user buffer with kernel entropy (1..=256 bytes).
+#[cfg(feature = "vm-preview")]
+pub(crate) const SYS_RANDOM: u64 = 15;
+/// Syscall number: return packed virtio-net status.
+///
+/// Encoding (success, never a negative error code):
+/// - bits 0..8: flags, bit 0 = device present, bit 1 = link up;
+/// - bits 8..56: 6-byte MAC address, byte `i` at bits `8 + 8*i`.
+///
+/// An absent device returns 0; a missing `CapKind::Net` grant returns `NotPermitted`.
+#[cfg(feature = "vm-preview")]
+pub(crate) const SYS_NET_INFO: u64 = 16;
 
 /// Largest UTF-8 message accepted from a Ring-3 `SYS_LOG` call.
 pub(crate) const MAX_USER_MESSAGE: usize = 240;
@@ -46,6 +79,9 @@ pub(crate) const SURFACE_KIND: u64 = 4;
 pub(crate) const SURFACE_PEER_KIND: u64 = 5;
 /// Dedicated process image kind for SMP multicore scheduling/exit workers.
 pub(crate) const SMP_WORKER_KIND: u64 = 6;
+/// Dedicated process image kind for the interactive VM desktop preview.
+#[cfg(feature = "vm-preview")]
+pub(crate) const VM_PREVIEW_KIND: u64 = 7;
 
 /// Syscall errors encoded as negative return values (two's complement in `u64`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
