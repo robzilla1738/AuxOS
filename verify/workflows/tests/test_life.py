@@ -22,6 +22,7 @@ from life_engine import (  # noqa: E402
     ExternalEffectService,
     FaultInjector,
     LifeConflict,
+    LifeCorruption,
     LifeEngine,
     LocalCommitLedger,
     SimulatedNetwork,
@@ -48,6 +49,30 @@ def drive(engine: LifeEngine, service: ExternalEffectService, network: Simulated
         if transitions > 200:
             raise AssertionError("workflow did not quiesce")
     return transitions
+
+
+def append_history_event(history: list[dict], **overrides: object) -> dict:
+    previous = history[-1]["event_id"]
+    event = {
+        "schema": "auxos.life.event.v1",
+        "seq": len(history) + 1,
+        "prev_event_id": previous,
+        "cause_id": previous,
+        "kind": "task_ready",
+        "scope": "task",
+        "task_id": "prepare",
+        "effect_id": None,
+        "from_state": "PENDING",
+        "to_state": "READY",
+        "reason": "tampered",
+        "service_epoch": 1,
+        "details": {},
+    }
+    event.update(overrides)
+    core = dict(event)
+    event["event_id"] = sha256_hex(canonical_bytes(core))[:24]
+    history.append(event)
+    return event
 
 
 CANCEL_GRAPH = {
@@ -339,6 +364,129 @@ class EngineUnitTests(unittest.TestCase):
             self.assertFalse(result["ok"])
             self.assertTrue(any("illegal effect transition" in error for error in result["errors"]))
             self.assertTrue(any("from UNKNOWN != QUEUED" in error for error in result["errors"]))
+
+    def test_history_verifier_rejects_phantom_members_kind_and_epoch_drift(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="auxos-life-history-") as tmp:
+            root = Path(tmp)
+            engine = LifeEngine(root, FaultInjector())
+            engine.ensure_seeded(GRAPH_SPEC)
+            base_history = engine.state["history"]
+            base_state = engine.state
+
+            def assert_rejected(
+                overrides: dict,
+                expected_error: str,
+                *,
+                final_task_state: tuple[str, str] | None = None,
+                final_effect_state: tuple[str, str] | None = None,
+                final_epoch: int | None = None,
+            ) -> None:
+                history = copy.deepcopy(base_history)
+                append_history_event(history, **overrides)
+                final_state = copy.deepcopy(base_state)
+                if final_task_state is not None:
+                    task_id, state = final_task_state
+                    final_state["tasks"][task_id]["state"] = state
+                if final_effect_state is not None:
+                    effect_id, state = final_effect_state
+                    final_state["effects"][effect_id]["state"] = state
+                if final_epoch is not None:
+                    final_state["service_epoch"] = final_epoch
+                result = verify_causal_history(
+                    history,
+                    final_state=final_state,
+                    forbidden_markers=SECRET_MARKERS,
+                )
+                self.assertFalse(result["ok"], overrides)
+                self.assertTrue(
+                    any(expected_error in error for error in result["errors"]),
+                    result["errors"],
+                )
+
+            assert_rejected(
+                {
+                    "kind": "task_cancelled",
+                    "task_id": "ghost",
+                    "to_state": "CANCELLED",
+                    "reason": "cancellation_requested",
+                },
+                "unknown task",
+            )
+            assert_rejected(
+                {
+                    "kind": "effect_cancelled",
+                    "scope": "effect",
+                    "effect_id": "effect-ghost",
+                    "to_state": "CANCELLED",
+                },
+                "unknown effect",
+            )
+            assert_rejected(
+                {
+                    "kind": "dispatch_begin",
+                    "scope": "effect",
+                    "effect_id": "effect-prepare",
+                    "to_state": "DISPATCHING",
+                    "reason": "initial",
+                    "details": {"attempt": 1},
+                },
+                "local effect cannot emit",
+                final_effect_state=("effect-prepare", "DISPATCHING"),
+            )
+            assert_rejected(
+                {
+                    "task_id": "prepare",
+                    "service_epoch": 2,
+                },
+                "service_epoch 2 != current 1",
+                final_task_state=("prepare", "READY"),
+                final_epoch=2,
+            )
+            assert_rejected(
+                {
+                    "kind": "graph_seeded",
+                    "scope": "engine",
+                    "task_id": None,
+                    "from_state": "absent",
+                    "to_state": "seeded",
+                    "reason": "seed",
+                    "details": {"tasks": 7, "effects": 7},
+                },
+                "graph_seeded must be the first event",
+            )
+            assert_rejected(
+                {
+                    "task_id": "prepare",
+                    "cause_id": "genesis",
+                },
+                "genesis cause is only valid for the first event",
+                final_task_state=("prepare", "READY"),
+            )
+
+    def test_corrupt_persisted_documents_fail_closed(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="auxos-life-corrupt-") as tmp:
+            root = Path(tmp)
+            (root / "workflow.json").write_text("[]", encoding="utf-8")
+            with self.assertRaises(LifeCorruption):
+                LifeEngine(root, FaultInjector())
+            (root / "workflow.json").write_text(
+                '{"schema":"wrong"}', encoding="utf-8"
+            )
+            engine = LifeEngine(root, FaultInjector())
+            with self.assertRaises(LifeConflict):
+                engine.ensure_seeded(GRAPH_SPEC)
+            (root / "local_commits.json").write_text(
+                '{"schema":"wrong","commits":{}}', encoding="utf-8"
+            )
+            with self.assertRaises(LifeCorruption):
+                LocalCommitLedger(root).load()
+            (root / "remote_effects.json").write_text(
+                '{"schema":"auxos.life.remote.v1","records":{},'
+                '"duplicate_deliveries":true}',
+                encoding="utf-8",
+            )
+            with self.assertRaises(LifeCorruption):
+                ExternalEffectService(root).load()
 
     def test_torn_temp_write_is_ignored_and_baseline_scenario_has_all_behaviors(self) -> None:
         with tempfile.TemporaryDirectory(prefix="auxos-life-torn-") as tmp:

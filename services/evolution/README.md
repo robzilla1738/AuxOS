@@ -43,16 +43,18 @@ deployer, hardware update system or production signing service:
   - `propose_patch(&mut store, PatchProposal { author, isolated_branch, edits }) -> ProposalRecord`:
     verifies base freshness, rejects an existing/non-isolated branch, pre-checks STORE object
     capacity, clones base to the isolated branch, and applies bounded `FileEdit`s by renaming
-    existing objects to reserved `_evold0`/`_evold1` names and putting the new contents. Base
-    and user-data branches are never mutated. The returned record binds author, branches,
-    edit count and canonical `branch_digest`.
+    existing objects to reserved `_evold0`/`_evold1` names and putting the new contents;
+    edits targeting those reserved names are rejected (`InvalidPatch`). Base and user-data
+    branches are never mutated. The returned record binds author, branches, edit count and
+    canonical `branch_digest`.
   - `review_proposal(store, &ProposalRecord) -> ReviewedCandidate`: recomputes proposal and
-    branch freshness; denies `StaleProposal`, `NoChanges`; checks the candidate `evaluator`
-    file equals the pinned digest (`EvaluatorModified`); parses the candidate `authority`
-    manifest and denies `AuthorityEscalation`; runs the pipeline-owned independent tests
-    (`TestsFailed` if any fail); runs the reproducible build; and returns a
-    `ReviewedCandidate` containing authority diff, test report, build record, evaluator
-    digest and `candidate_digest` binding all fields.
+    branch freshness; denies `StaleProposal` (including a missing isolated branch),
+    `NoChanges`; checks the candidate `evaluator` file equals the pinned digest
+    (`EvaluatorModified`); parses the candidate `authority` manifest and denies
+    `AuthorityEscalation`; runs the pipeline-owned independent tests (`TestsFailed` if any
+    fail); runs the reproducible build; and returns a `ReviewedCandidate` containing
+    authority diff, test report, build record, evaluator digest and `candidate_digest`
+    binding all fields.
   - `build_branch(store, domain, branch) -> BuildRecord`: two independent image derivations
     must yield identical digest/length (`reproducible = true`, `rebuilds = 2`,
     `recipe_digest`); mismatch fails with `BuildNotReproducible`.
@@ -153,8 +155,11 @@ PATCH_DRILL status=pass dry_run=1 isolated_branch=1 independent_tests=1 authorit
 
 The contract tests additionally verify: evaluator change denial leaves base/active/data
 untouched; authority escalation is denied while reductions/removals are allowed and encoded
-manifests reject malformed input; failed tests are denied; builds repeat identically; and a
-candidate branch mutated after approval is rejected by verify/stage without activation.
+manifests reject malformed input; failed tests are denied; builds repeat identically; a
+candidate branch mutated after approval or a missing/stale isolated branch is rejected;
+reserved `_evold*` edit names and invalid pipeline setup are rejected; approval binding
+(owner/key id/candidate/image digest tampering) and unauthorized direct test runs fail
+closed; and active/rollback branch tampering is rejected without changing pipeline state.
 
 ## Bounded Model Limits / Removal Plan
 

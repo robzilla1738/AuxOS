@@ -7,10 +7,10 @@ use auxos_evolution_service::{
     AUTHORITY_NAME, AuthorityGrant, AuthoritySet, EVALUATOR_NAME, EVOLUTION_DOMAIN, EvolutionError,
     EvolutionService, FileEdit, OwnerApproval, OwnerTestKey, PatchProposal, PipelinePolicy,
     SOURCE_NAME, TestCheck, TestSuite, USER_DATA_NAME, build_branch, compute_authority_diff,
-    encode_authority, parse_authority,
+    encode_authority, parse_authority, run_independent_tests,
 };
 use auxos_identity_service::{KeyId, PrincipalId};
-use auxos_storage_service::{BranchId, StorageService};
+use auxos_storage_service::{BranchId, StorageError, StorageService};
 
 const MASTER_KEY: [u8; 32] = [0x77; 32];
 const BASE_BRANCH: BranchId = 10;
@@ -553,4 +553,347 @@ fn failing_tests_and_post_approval_tampering_are_rejected() {
         read_file(&store, DATA_BRANCH, USER_DATA_NAME).as_slice(),
         USER_DATA
     );
+}
+
+#[test]
+fn invalid_setup_and_reserved_edit_names_are_rejected() {
+    let authority = authority_bytes(&BASE_AUTHORITY_GRANTS);
+    let mut store = seed_store(BASE_SOURCE, &authority, Some(USER_DATA));
+    let service = open_service(&store, default_suite());
+
+    for reserved in [b"_evold0".as_slice(), b"_evold1".as_slice()] {
+        let edit = FileEdit::new(reserved, b"hidden reserved payload");
+        assert_eq!(
+            must_err(service.propose_patch(
+                &mut store,
+                PatchProposal::new(AGENT, CANDIDATE_BRANCH, &[edit]),
+            )),
+            EvolutionError::InvalidPatch
+        );
+        assert!(matches!(
+            store.branch_object_count(EVOLUTION_DOMAIN, CANDIDATE_BRANCH),
+            Err(StorageError::BranchNotFound)
+        ));
+    }
+
+    assert_eq!(
+        must_err(OwnerTestKey::new(0, OWNER_KEY_ID, OWNER_TEST_KEY)),
+        EvolutionError::InvalidOwnerKey
+    );
+    assert_eq!(
+        must_err(OwnerTestKey::new(OWNER, 0, OWNER_TEST_KEY)),
+        EvolutionError::InvalidOwnerKey
+    );
+    assert_eq!(
+        must_err(OwnerTestKey::new(OWNER, OWNER_KEY_ID, [0u8; 32])),
+        EvolutionError::InvalidOwnerKey
+    );
+    let mismatched_key = must_ok(OwnerTestKey::new(AGENT, OWNER_KEY_ID, OWNER_TEST_KEY));
+    assert_eq!(
+        must_err(EvolutionService::new(
+            &store,
+            default_policy(),
+            mismatched_key,
+            default_suite()
+        )),
+        EvolutionError::InvalidOwnerKey
+    );
+    assert_eq!(
+        must_err(EvolutionService::new(
+            &store,
+            default_policy(),
+            owner_key(),
+            TestSuite::new()
+        )),
+        EvolutionError::InvalidTestSuite
+    );
+    let colliding_branches = PipelinePolicy::new(EVOLUTION_DOMAIN, BASE_BRANCH, BASE_BRANCH, OWNER);
+    assert_eq!(
+        must_err(EvolutionService::new(
+            &store,
+            colliding_branches,
+            owner_key(),
+            default_suite()
+        )),
+        EvolutionError::InvalidBranches
+    );
+    let zero_domain = PipelinePolicy::new(0, BASE_BRANCH, DATA_BRANCH, OWNER);
+    assert_eq!(
+        must_err(EvolutionService::new(
+            &store,
+            zero_domain,
+            owner_key(),
+            default_suite()
+        )),
+        EvolutionError::InvalidBranches
+    );
+
+    let mut no_base = open_store(formatted_disk());
+    must_ok(no_base.create_domain(EVOLUTION_DOMAIN));
+    must_ok(no_base.create_branch(EVOLUTION_DOMAIN, DATA_BRANCH));
+    assert_eq!(
+        must_err(EvolutionService::new(
+            &no_base,
+            default_policy(),
+            owner_key(),
+            default_suite()
+        )),
+        EvolutionError::BaseBranchMissing
+    );
+
+    let mut no_data = open_store(formatted_disk());
+    must_ok(no_data.create_domain(EVOLUTION_DOMAIN));
+    must_ok(no_data.create_branch(EVOLUTION_DOMAIN, BASE_BRANCH));
+    assert_eq!(
+        must_err(EvolutionService::new(
+            &no_data,
+            default_policy(),
+            owner_key(),
+            default_suite()
+        )),
+        EvolutionError::DataBranchMissing
+    );
+
+    let mut partial_base = open_store(formatted_disk());
+    must_ok(partial_base.create_domain(EVOLUTION_DOMAIN));
+    must_ok(partial_base.create_branch(EVOLUTION_DOMAIN, BASE_BRANCH));
+    must_ok(partial_base.create_branch(EVOLUTION_DOMAIN, DATA_BRANCH));
+    let _ =
+        must_ok(partial_base.put_object(EVOLUTION_DOMAIN, BASE_BRANCH, SOURCE_NAME, BASE_SOURCE));
+    assert_eq!(
+        must_err(EvolutionService::new(
+            &partial_base,
+            default_policy(),
+            owner_key(),
+            default_suite()
+        )),
+        EvolutionError::InvalidBase
+    );
+}
+
+#[test]
+fn stale_proposal_missing_branch_and_direct_runner_denials() {
+    let authority = authority_bytes(&BASE_AUTHORITY_GRANTS);
+    let mut store = seed_store(BASE_SOURCE, &authority, Some(USER_DATA));
+    let service = open_service(&store, default_suite());
+    let edit = FileEdit::new(SOURCE_NAME, IMPROVED_SOURCE);
+    let proposal = must_ok(service.propose_patch(
+        &mut store,
+        PatchProposal::new(AGENT, CANDIDATE_BRANCH, &[edit]),
+    ));
+
+    let other_store = seed_store(BASE_SOURCE, &authority, Some(USER_DATA));
+    let other_service = open_service(&other_store, default_suite());
+    assert_eq!(
+        must_err(other_service.review_proposal(&other_store, &proposal)),
+        EvolutionError::StaleProposal
+    );
+
+    let source_id =
+        must_ok(store.object_id_by_name(EVOLUTION_DOMAIN, CANDIDATE_BRANCH, SOURCE_NAME));
+    must_ok(store.rename_object(
+        EVOLUTION_DOMAIN,
+        CANDIDATE_BRANCH,
+        source_id,
+        b"moved_source",
+    ));
+    assert_eq!(
+        must_err(service.review_proposal(&store, &proposal)),
+        EvolutionError::StaleProposal
+    );
+
+    let mut runner_store = seed_store(BASE_SOURCE, &authority, Some(USER_DATA));
+    let runner_service = open_service(&runner_store, default_suite());
+    let runner_proposal = must_ok(runner_service.propose_patch(
+        &mut runner_store,
+        PatchProposal::new(AGENT, CANDIDATE_BRANCH, &[edit]),
+    ));
+    let _ = must_ok(runner_service.review_proposal(&runner_store, &runner_proposal));
+    let evaluator_digest = runner_service.evaluator_digest();
+    let report = must_ok(run_independent_tests(
+        &runner_store,
+        EVOLUTION_DOMAIN,
+        CANDIDATE_BRANCH,
+        &evaluator_digest,
+        &default_suite(),
+    ));
+    assert_eq!(report.passed_count, 2);
+    assert_eq!(report.failed_count, 0);
+    assert_eq!(
+        must_err(run_independent_tests(
+            &runner_store,
+            EVOLUTION_DOMAIN,
+            CANDIDATE_BRANCH,
+            &evaluator_digest,
+            &TestSuite::new(),
+        )),
+        EvolutionError::InvalidTestSuite
+    );
+    let evaluator_id =
+        must_ok(runner_store.object_id_by_name(EVOLUTION_DOMAIN, CANDIDATE_BRANCH, EVALUATOR_NAME));
+    must_ok(runner_store.rename_object(
+        EVOLUTION_DOMAIN,
+        CANDIDATE_BRANCH,
+        evaluator_id,
+        b"moved_evaluator",
+    ));
+    assert_eq!(
+        must_err(run_independent_tests(
+            &runner_store,
+            EVOLUTION_DOMAIN,
+            CANDIDATE_BRANCH,
+            &evaluator_digest,
+            &default_suite(),
+        )),
+        EvolutionError::EvaluatorModified
+    );
+    assert_eq!(
+        must_err(run_independent_tests(
+            &runner_store,
+            EVOLUTION_DOMAIN,
+            CANDIDATE_BRANCH,
+            &[0x42; 32],
+            &default_suite(),
+        )),
+        EvolutionError::EvaluatorModified
+    );
+}
+
+#[test]
+fn owner_test_key_debug_redacts_material() {
+    let key = owner_key();
+    let rendered = format!("{key:?}");
+    assert!(rendered.contains("OwnerTestKey"));
+    assert!(rendered.contains("<redacted-test-key>"));
+    assert!(!rendered.contains("165"));
+}
+
+#[test]
+fn approval_binding_and_stage_state_negatives_fail_closed() {
+    let authority = authority_bytes(&BASE_AUTHORITY_GRANTS);
+    let mut store = seed_store(BASE_SOURCE, &authority, Some(USER_DATA));
+    let mut service = open_service(&store, default_suite());
+    let edit = FileEdit::new(SOURCE_NAME, IMPROVED_SOURCE);
+    let proposal = must_ok(service.propose_patch(
+        &mut store,
+        PatchProposal::new(AGENT, CANDIDATE_BRANCH, &[edit]),
+    ));
+    let candidate = must_ok(service.review_proposal(&store, &proposal));
+    let approval = must_ok(service.approve_owner(&store, &candidate, OWNER));
+
+    let outsider = OwnerApproval {
+        signer: OUTSIDER,
+        ..approval
+    };
+    assert_eq!(
+        must_err(service.verify_approval(&store, &candidate, &outsider)),
+        EvolutionError::NotOwner
+    );
+    let wrong_key = OwnerApproval {
+        key_id: OWNER_KEY_ID + 1,
+        ..approval
+    };
+    assert_eq!(
+        must_err(service.verify_approval(&store, &candidate, &wrong_key)),
+        EvolutionError::InvalidSignature
+    );
+    let wrong_candidate = OwnerApproval {
+        candidate_digest: [0x22; 32],
+        ..approval
+    };
+    assert_eq!(
+        must_err(service.verify_approval(&store, &candidate, &wrong_candidate)),
+        EvolutionError::ApprovalMismatch
+    );
+    let wrong_image = OwnerApproval {
+        image_digest: [0x33; 32],
+        ..approval
+    };
+    assert_eq!(
+        must_err(service.verify_approval(&store, &candidate, &wrong_image)),
+        EvolutionError::ApprovalMismatch
+    );
+
+    let mut tampered = candidate;
+    tampered.author = OUTSIDER;
+    assert_eq!(
+        must_err(service.approve_owner(&store, &tampered, OWNER)),
+        EvolutionError::CandidateMismatch
+    );
+    assert_eq!(
+        must_err(service.verify_approval(&store, &tampered, &approval)),
+        EvolutionError::CandidateMismatch
+    );
+
+    let stage = must_ok(service.stage(&store, &candidate, &approval));
+    assert!(stage.data_preserved);
+    assert_eq!(
+        must_err(service.stage(&store, &candidate, &approval)),
+        EvolutionError::StageAlreadyPending
+    );
+    let activation = must_ok(service.activate(&store));
+    assert_eq!(activation.active.branch, CANDIDATE_BRANCH);
+    assert_eq!(
+        must_err(service.activate(&store)),
+        EvolutionError::NoStagedUpdate
+    );
+    let rollback = must_ok(service.rollback(&store));
+    assert_eq!(rollback.active, activation.previous_active);
+    assert_eq!(
+        must_err(service.rollback(&store)),
+        EvolutionError::NoRollbackAvailable
+    );
+}
+
+#[test]
+fn corrupt_active_or_rollback_versions_fail_without_state_changes() {
+    let authority = authority_bytes(&BASE_AUTHORITY_GRANTS);
+    let edit = FileEdit::new(SOURCE_NAME, IMPROVED_SOURCE);
+
+    let mut store = seed_store(BASE_SOURCE, &authority, Some(USER_DATA));
+    let mut service = open_service(&store, default_suite());
+    let proposal = must_ok(service.propose_patch(
+        &mut store,
+        PatchProposal::new(AGENT, CANDIDATE_BRANCH, &[edit]),
+    ));
+    let candidate = must_ok(service.review_proposal(&store, &proposal));
+    let approval = must_ok(service.approve_owner(&store, &candidate, OWNER));
+    let _ = must_ok(service.stage(&store, &candidate, &approval));
+    let before = service.status();
+    let base_source_id =
+        must_ok(store.object_id_by_name(EVOLUTION_DOMAIN, BASE_BRANCH, SOURCE_NAME));
+    must_ok(store.rename_object(EVOLUTION_DOMAIN, BASE_BRANCH, base_source_id, b"base_old"));
+    assert_eq!(
+        must_err(service.activate(&store)),
+        EvolutionError::ActiveVersionCorrupt
+    );
+    assert_eq!(service.status(), before);
+
+    let mut rollback_store = seed_store(BASE_SOURCE, &authority, Some(USER_DATA));
+    let mut rollback_service = open_service(&rollback_store, default_suite());
+    let rollback_proposal = must_ok(rollback_service.propose_patch(
+        &mut rollback_store,
+        PatchProposal::new(AGENT, CANDIDATE_BRANCH, &[edit]),
+    ));
+    let rollback_candidate =
+        must_ok(rollback_service.review_proposal(&rollback_store, &rollback_proposal));
+    let rollback_approval =
+        must_ok(rollback_service.approve_owner(&rollback_store, &rollback_candidate, OWNER));
+    let _ =
+        must_ok(rollback_service.stage(&rollback_store, &rollback_candidate, &rollback_approval));
+    let _ = must_ok(rollback_service.activate(&rollback_store));
+    let activated = rollback_service.status();
+    let rollback_base_id =
+        must_ok(rollback_store.object_id_by_name(EVOLUTION_DOMAIN, BASE_BRANCH, SOURCE_NAME));
+    must_ok(rollback_store.rename_object(
+        EVOLUTION_DOMAIN,
+        BASE_BRANCH,
+        rollback_base_id,
+        b"rollback_old",
+    ));
+    assert_eq!(
+        must_err(rollback_service.rollback(&rollback_store)),
+        EvolutionError::RollbackVersionCorrupt
+    );
+    assert_eq!(rollback_service.status(), activated);
 }

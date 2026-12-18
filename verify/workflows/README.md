@@ -53,7 +53,11 @@ explicitly `UNKNOWN` and blocked. A retry only follows an authoritative
 Payload inputs are hashed during graph seed; only SHA-256 digests are persisted.
 Causal history events are a fixed schema with an allowlisted detail vocabulary,
 previous-event hash chaining, causal `cause_id` links, and secret/payload
-markers are rejected by the history verifier and by a full store scan.
+markers are rejected by the history verifier and by a full store scan. The
+history verifier rejects phantom task/effect members, effect-kind/state
+mismatches, duplicate `graph_seeded` events, genesis-cause misuse outside the
+first event, and service-epoch drift from the replacement chain. Persisted
+ledgers reject invalid JSON/schema and invalid duplicate-delivery counters.
 
 ## Scenario & Exhaustive Fault Seeding
 
@@ -103,8 +107,9 @@ LIFE_DRILL status=pass transitions=42 fault_seeds=84 crash_before=42 crash_after
 
 The unittest suite also prints that `LIFE_DRILL status=pass ...` marker and runs
 negative controls for tampered history hashes, non-allowlisted secret details,
-illegal dispatch-from-`UNKNOWN`, local/remote conflict reuse, and torn temp
-writes.
+illegal dispatch-from-`UNKNOWN`, phantom history members, local/external effect
+kind mismatches, service-epoch drift, local/remote conflict reuse, corrupt
+persisted ledgers, and torn temp writes.
 
 ## Limits
 

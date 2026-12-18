@@ -78,6 +78,28 @@ EFFECT_TRANSITIONS: dict[str, set[tuple[str, str]]] = {
 ENGINE_EVENT_KINDS = {"graph_seeded", "service_replaced"}
 ALL_EVENT_KINDS = set(TASK_TRANSITIONS) | set(EFFECT_TRANSITIONS) | ENGINE_EVENT_KINDS
 
+LOCAL_EFFECT_KINDS = {"local_commit_begin", "local_commit_complete", "effect_cancelled"}
+EXTERNAL_EFFECT_KINDS = {
+    "dispatch_begin",
+    "dispatch_failed",
+    "recovered_inflight",
+    "dispatch_confirmed",
+    "reconcile_confirmed",
+    "reconcile_absent",
+    "retry_ready",
+    "effect_cancelled",
+}
+LOCAL_EFFECT_STATES = {"QUEUED", "COMMITTING", "COMMITTED", "CANCELLED"}
+EXTERNAL_EFFECT_STATES = {
+    "QUEUED",
+    "RETRY_READY",
+    "DISPATCHING",
+    "CONFIRMED",
+    "UNKNOWN",
+    "NOT_APPLIED",
+    "CANCELLED",
+}
+
 # Details are a strict allowlist: arbitrary values, including secrets or
 # payload bytes, are dropped and counted as redacted_fields.
 _DETAIL_TOKENS: dict[str, str] = {
@@ -449,10 +471,13 @@ class ExternalEffectService:
                 "records": {},
                 "duplicate_deliveries": 0,
             }
+        duplicate_deliveries = document.get("duplicate_deliveries")
         if (
             document.get("schema") != REMOTE_SCHEMA
             or not isinstance(document.get("records"), dict)
-            or not isinstance(document.get("duplicate_deliveries"), int)
+            or not isinstance(duplicate_deliveries, int)
+            or isinstance(duplicate_deliveries, bool)
+            or duplicate_deliveries < 0
         ):
             raise LifeCorruption("invalid remote effect ledger")
         return document
@@ -1230,12 +1255,18 @@ def verify_causal_history(
     effect_states: dict[str, str] = {}
     last_cancel_event: dict[str, tuple[int, str]] = {}
     previous_id = "genesis"
-    previous_epoch = 0
+    current_epoch = 1
     current_service = "svc-1"
+    final_tasks: dict[str, Any] | None = None
+    final_effects: dict[str, Any] | None = None
     task_owner_checked: dict[str, str] = {}
     if final_state is not None:
-        for effect_id, effect in final_state.get("effects", {}).items():
+        final_tasks = final_state.get("tasks", {})
+        final_effects = final_state.get("effects", {})
+        for effect_id, effect in final_effects.items():
             task_owner_checked[effect_id] = effect["task_id"]
+    if not history:
+        errors.append("history is empty")
 
     for position, event in enumerate(history, start=1):
         prefix = f"event[{position}]"
@@ -1269,13 +1300,14 @@ def verify_causal_history(
                 errors.append(f"{prefix}: first event must be graph_seeded")
             if cause != "genesis" or event.get("prev_event_id") != "genesis":
                 errors.append(f"{prefix}: genesis causality invalid")
+        elif cause == "genesis":
+            errors.append(f"{prefix}: genesis cause is only valid for the first event")
         epoch = event.get("service_epoch")
-        if not isinstance(epoch, int) or isinstance(epoch, bool) or epoch < 1:
+        epoch_valid = (
+            isinstance(epoch, int) and not isinstance(epoch, bool) and epoch >= 1
+        )
+        if not epoch_valid:
             errors.append(f"{prefix}: invalid service_epoch")
-        elif epoch < previous_epoch:
-            errors.append(f"{prefix}: service_epoch moved backwards")
-        else:
-            previous_epoch = epoch
 
         kind = event.get("kind")
         scope = event.get("scope")
@@ -1298,12 +1330,15 @@ def verify_causal_history(
                 if not isinstance(key, str) or not _valid_detail(key, value):
                     errors.append(f"{prefix}: invalid detail {key!r}")
 
+        is_replacement = scope == "engine" and kind == "service_replaced"
         if scope == "engine":
             if kind not in ENGINE_EVENT_KINDS:
                 errors.append(f"{prefix}: unknown engine event {kind!r}")
             if task_id is not None or effect_id is not None:
                 errors.append(f"{prefix}: engine event cannot name task/effect")
             if kind == "graph_seeded":
+                if position != 1:
+                    errors.append(f"{prefix}: graph_seeded must be the first event")
                 if from_state != "absent" or to_state != "seeded":
                     errors.append(f"{prefix}: bad graph_seeded states")
             elif kind == "service_replaced":
@@ -1316,8 +1351,10 @@ def verify_causal_history(
                     new_number = int(to_state.split("-")[1])
                     if from_state == to_state or new_number != old_number + 1:
                         errors.append(f"{prefix}: service replacement did not advance")
-                    if isinstance(epoch, int) and epoch != new_number:
+                    if epoch_valid and epoch != new_number:
                         errors.append(f"{prefix}: service epoch does not match replacement")
+                    elif epoch_valid:
+                        current_epoch = new_number
                     current_service = to_state
         elif scope == "task":
             if kind not in TASK_TRANSITIONS:
@@ -1325,6 +1362,12 @@ def verify_causal_history(
             if task_id is None:
                 errors.append(f"{prefix}: task event missing task_id")
             else:
+                if (
+                    final_tasks is not None
+                    and _valid_id(task_id)
+                    and task_id not in final_tasks
+                ):
+                    errors.append(f"{prefix}: unknown task {task_id!r}")
                 current = task_states.get(task_id, "PENDING")
                 if from_state != current:
                     errors.append(
@@ -1343,10 +1386,38 @@ def verify_causal_history(
         elif scope == "effect":
             if kind not in EFFECT_TRANSITIONS:
                 errors.append(f"{prefix}: unknown effect event {kind!r}")
+            if task_id is None:
+                errors.append(f"{prefix}: effect event missing task_id")
+            elif (
+                final_tasks is not None
+                and _valid_id(task_id)
+                and task_id not in final_tasks
+            ):
+                errors.append(f"{prefix}: unknown task {task_id!r}")
             if effect_id is None:
                 errors.append(f"{prefix}: effect event missing effect_id")
             else:
-                if final_state is not None:
+                if final_effects is not None:
+                    if _valid_id(effect_id) and effect_id not in final_effects:
+                        errors.append(f"{prefix}: unknown effect {effect_id!r}")
+                    else:
+                        effect_record = final_effects.get(effect_id)
+                        if isinstance(effect_record, dict):
+                            effect_kind = effect_record.get("kind")
+                            if effect_kind == "local":
+                                if kind not in LOCAL_EFFECT_KINDS:
+                                    errors.append(
+                                        f"{prefix}: local effect cannot emit {kind!r}"
+                                    )
+                            elif effect_kind == "external":
+                                if kind not in EXTERNAL_EFFECT_KINDS:
+                                    errors.append(
+                                        f"{prefix}: external effect cannot emit {kind!r}"
+                                    )
+                            else:
+                                errors.append(
+                                    f"{prefix}: unknown effect kind {effect_kind!r}"
+                                )
                     owner = task_owner_checked.get(effect_id)
                     if owner is not None and task_id != owner:
                         errors.append(f"{prefix}: effect task owner mismatch")
@@ -1365,6 +1436,10 @@ def verify_causal_history(
                     effect_states[effect_id] = to_state
         else:
             errors.append(f"{prefix}: invalid scope")
+        if epoch_valid and not is_replacement and epoch != current_epoch:
+            errors.append(
+                f"{prefix}: service_epoch {epoch} != current {current_epoch}"
+            )
 
         serialized = canonical_bytes(event).decode("utf-8")
         for marker in forbidden_markers:
@@ -1409,7 +1484,21 @@ def verify_causal_history(
                 errors.append(
                     f"effect {effect_id} final state {effect['state']} != history {tracked}"
                 )
-        if final_state.get("service_epoch") != previous_epoch:
+            effect_kind = effect.get("kind")
+            effect_state = effect["state"]
+            if effect_kind == "local":
+                if effect_state not in LOCAL_EFFECT_STATES:
+                    errors.append(
+                        f"effect {effect_id} has invalid local state {effect_state!r}"
+                    )
+            elif effect_kind == "external":
+                if effect_state not in EXTERNAL_EFFECT_STATES:
+                    errors.append(
+                        f"effect {effect_id} has invalid external state {effect_state!r}"
+                    )
+            else:
+                errors.append(f"effect {effect_id} has invalid kind {effect_kind!r}")
+        if final_state.get("service_epoch") != current_epoch:
             errors.append("final service epoch does not match last event epoch")
         if final_state.get("service_id") != current_service:
             errors.append("final service id does not match replacement history")

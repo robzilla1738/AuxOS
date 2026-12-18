@@ -1361,6 +1361,7 @@ impl EvolutionService {
             if edit.name.is_empty()
                 || edit.name.len() > MAX_NAME_BYTES
                 || edit.content.len() > MAX_FILE_BYTES
+                || OLD_NAMES.contains(&edit.name)
             {
                 return Err(EvolutionError::InvalidPatch);
             }
@@ -1464,7 +1465,13 @@ impl EvolutionService {
         }
         self.ensure_base(store)?;
         let current_branch_digest =
-            branch_digest(store, self.policy.domain, proposal.isolated_branch)?;
+            match branch_digest(store, self.policy.domain, proposal.isolated_branch) {
+                Ok(digest) => digest,
+                Err(EvolutionError::Storage(StorageError::BranchNotFound)) => {
+                    return Err(EvolutionError::StaleProposal);
+                }
+                Err(error) => return Err(error),
+            };
         if current_branch_digest != proposal.branch_digest {
             return Err(EvolutionError::StaleProposal);
         }
