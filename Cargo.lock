@@ -48,6 +48,15 @@ name = "auxos-kernel-memory"
 version = "0.1.0"
 
 [[package]]
+name = "auxos-memory-service"
+version = "0.1.0"
+dependencies = [
+ "auxos-block-service",
+ "auxos-boot-handoff",
+ "auxos-storage-service",
+]
+
+[[package]]
 name = "auxos-storage-service"
 version = "0.1.0"
 dependencies = [

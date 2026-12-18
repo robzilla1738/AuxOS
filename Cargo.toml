@@ -8,6 +8,7 @@ members = [
     "kernel/memory",
     "services/block",
     "services/identity",
+    "services/memory",
     "services/storage",
     "services/supervisor",
     "spec/authority",

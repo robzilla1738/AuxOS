@@ -36,6 +36,7 @@ BASE_BUILD_INPUTS = (
     "kernel/memory",
     "services/block",
     "services/identity",
+    "services/memory",
     "services/storage",
     "services/supervisor",
     "spec/authority",
@@ -62,6 +63,7 @@ TASK_INPUTS = {
     "SERV": BASE_BUILD_INPUTS + ("services/supervisor", "kernel/caps"),
     "KEYS": BASE_BUILD_INPUTS + ("services/identity",),
     "STORE": BASE_BUILD_INPUTS + ("services/storage",),
+    "MEM": BASE_BUILD_INPUTS + ("services/memory",),
 }
 
 
@@ -619,6 +621,7 @@ ROOT_WORKSPACE_MEMBER_DIRS = (
     "kernel/memory",
     "services/block",
     "services/identity",
+    "services/memory",
     "services/storage",
     "services/supervisor",
     "spec/authority",
@@ -2682,6 +2685,113 @@ def execute_verify_store(
     return report
 
 
+def execute_verify_mem(
+    pins: dict,
+    pin_report: dict,
+    repo_root: Path,
+    out_dir: Path,
+    invoked_command: list[str],
+) -> dict:
+    mem_dir = repo_root / "services" / "memory"
+    mem_manifest = mem_dir / "Cargo.toml"
+    mem_lib = mem_dir / "src" / "lib.rs"
+    mem_test = mem_dir / "tests" / "memory_contract.rs"
+    root_manifest = repo_root / "Cargo.toml"
+    require_task_path(mem_manifest, "MEM")
+    require_task_path(mem_lib, "MEM")
+    require_task_path(mem_test, "MEM")
+
+    source_state = git_source_state(repo_root, TASK_INPUTS["MEM"])
+    logs_dir = out_dir / "logs"
+    env = task_env(pins)
+    stable = pins["rust_host"]["toolchain"]
+    drill_marker = "MEM_DRILL status=pass"
+
+    with tempfile.TemporaryDirectory(prefix="auxos-mem-verify-") as tmp:
+        tmp_root = Path(tmp)
+        target_dir = tmp_root / "target"
+        clippy_dir = tmp_root / "clippy"
+
+        fmt_mem = run_checked(
+            [
+                "cargo",
+                f"+{stable}",
+                "fmt",
+                "--manifest-path",
+                str(root_manifest),
+                "-p",
+                "auxos-memory-service",
+                "--",
+                "--check",
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "mem-fmt.log",
+            label="MEM cargo fmt",
+        )
+        clippy_mem = run_checked(
+            [
+                "cargo",
+                f"+{stable}",
+                "clippy",
+                "--manifest-path",
+                str(root_manifest),
+                "-p",
+                "auxos-memory-service",
+                "--all-targets",
+                "--offline",
+                "--locked",
+                "--target-dir",
+                str(clippy_dir),
+                "--",
+                "-D",
+                "warnings",
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "mem-clippy.log",
+            label="MEM cargo clippy",
+        )
+        test_mem = run_checked(
+            [
+                "cargo",
+                f"+{stable}",
+                "test",
+                "--manifest-path",
+                str(root_manifest),
+                "-p",
+                "auxos-memory-service",
+                "--offline",
+                "--locked",
+                "--target-dir",
+                str(target_dir),
+                "--",
+                "--nocapture",
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "mem-test.log",
+            label="MEM cargo test",
+        )
+        log_text = (logs_dir / "mem-test.log").read_text(encoding="utf-8")
+        if drill_marker not in log_text:
+            raise VerificationError("MEM drill summary marker missing from test log")
+
+    report = task_report_header("MEM", source_state, invoked_command, pin_report)
+    report["artifacts"] = {
+        "drill_marker": drill_marker,
+        "test_log": "logs/mem-test.log",
+        "test_log_sha256": sha256_file(logs_dir / "mem-test.log"),
+    }
+    report["steps"] = [
+        step_record("mem_fmt", fmt_mem),
+        step_record("mem_clippy", clippy_mem),
+        step_record("mem_test", test_mem),
+    ]
+    write_json(out_dir / "report.json", report)
+    return report
+
+
 TASK_EXECUTORS = {
     "BASE": execute_verify_base,
     "BOARD": execute_verify_board,
@@ -2696,6 +2806,7 @@ TASK_EXECUTORS = {
     "SERV": execute_verify_serv,
     "KEYS": execute_verify_keys,
     "STORE": execute_verify_store,
+    "MEM": execute_verify_mem,
 }
 
 R0_TASK_ORDER = (
@@ -2709,6 +2820,7 @@ R0_TASK_ORDER = (
     "SERV",
     "KEYS",
     "STORE",
+    "MEM",
     "SPEC",
     "TASK",
     "RUNE",
@@ -2778,6 +2890,7 @@ def build_parser() -> argparse.ArgumentParser:
         ("verify-serv", "Run the pin-gated SERV verification suite and write isolated report", "SERV"),
         ("verify-keys", "Run the pin-gated KEYS verification suite and write isolated report", "KEYS"),
         ("verify-store", "Run the pin-gated STORE verification suite and write isolated report", "STORE"),
+        ("verify-mem", "Run the pin-gated MEM verification suite and write isolated report", "MEM"),
         ("verify-r0", "Run all Release 0 task verifiers in dependency order", "R0"),
     )
     for name, help_text, default_task_dir in pin_subcommands:
@@ -2820,6 +2933,7 @@ VERIFY_SUBCOMMAND_TO_TASK = {
     "verify-serv": "SERV",
     "verify-keys": "KEYS",
     "verify-store": "STORE",
+    "verify-mem": "MEM",
 }
 
 
