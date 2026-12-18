@@ -125,6 +125,7 @@ pub struct AccessibilitySession {
     scanner: SwitchScanner,
     focus_history: Vec<String>,
     presented_modal: Option<String>,
+    presented_prompt: Option<String>,
 }
 
 impl AccessibilitySession {
@@ -157,6 +158,7 @@ impl AccessibilitySession {
             scanner: SwitchScanner::new(),
             focus_history: Vec::new(),
             presented_modal: None,
+            presented_prompt: None,
         };
         session.sync_scanner();
         if let Some(modal_id) = session.tree.active_modal() {
@@ -283,6 +285,7 @@ impl AccessibilitySession {
             .map(|node| (node.key.clone(), format_dialog_prompt(node)));
         if let Some((key, prompt)) = info {
             self.presented_modal = Some(key);
+            self.presented_prompt = Some(prompt.clone());
             let _ = self.reader.speak(&prompt, Politeness::Assertive);
         }
     }
@@ -390,6 +393,12 @@ impl AccessibilitySession {
             .active_modal()
             .and_then(|id| self.tree.node(id))
             .map(|node| node.key.clone());
+        let old_visible_keys: Vec<String> = self
+            .tree
+            .visible_preorder()
+            .into_iter()
+            .filter_map(|id| self.tree.node(id).map(|node| node.key.clone()))
+            .collect();
         let mut live_messages: Vec<(String, Politeness)> = Vec::new();
         for id in tree.visible_preorder() {
             let Some(new_node) = tree.node(id) else {
@@ -402,15 +411,18 @@ impl AccessibilitySession {
                 .tree
                 .by_key(&new_node.key)
                 .and_then(|old_id| self.tree.node(old_id));
+            let old_was_visible =
+                old_node.is_some() && old_visible_keys.iter().any(|key| key == &new_node.key);
             let changed = match old_node {
                 None => true,
                 Some(old) => {
-                    old.live != LiveKind::Off
-                        && (old.name != new_node.name
-                            || old.value != new_node.value
-                            || old.description != new_node.description
-                            || old.states.checked != new_node.states.checked
-                            || old.states.expanded != new_node.states.expanded)
+                    !old_was_visible
+                        || old.live != new_node.live
+                        || old.name != new_node.name
+                        || old.value != new_node.value
+                        || old.description != new_node.description
+                        || old.states.checked != new_node.states.checked
+                        || old.states.expanded != new_node.states.expanded
                 }
             };
             if changed {
@@ -436,23 +448,23 @@ impl AccessibilitySession {
         let resolved_focus: Option<NodeId>;
         let mut newly_presented_modal: Option<NodeId> = None;
         if let Some(modal_id) = new_modal {
+            let modal_order = self.tree.focus_order(Some(modal_id));
             let candidate = old_focus_key
                 .as_deref()
                 .and_then(|key| self.tree.by_key(key));
-            let valid_candidate = candidate.filter(|&id| {
-                self.tree.is_within(id, modal_id)
-                    && self.tree.node(id).is_some_and(|node| {
-                        node.states.focusable && !node.states.disabled && !node.states.hidden
-                    })
-            });
-            resolved_focus = valid_candidate
-                .or_else(|| self.tree.focus_order(Some(modal_id)).into_iter().next());
-            if new_modal_key != old_modal_key {
+            let valid_candidate = candidate.filter(|id| modal_order.contains(id));
+            resolved_focus = valid_candidate.or_else(|| modal_order.first().copied());
+            let prompt = self.tree.node(modal_id).map(format_dialog_prompt);
+            if new_modal_key != old_modal_key
+                || prompt.as_deref() != self.presented_prompt.as_deref()
+            {
                 self.presented_modal = None;
+                self.presented_prompt = None;
                 newly_presented_modal = Some(modal_id);
             }
         } else {
             self.presented_modal = None;
+            self.presented_prompt = None;
             let order = self.tree.focus_order(None);
             let candidate = old_focus_key
                 .as_deref()
@@ -476,6 +488,15 @@ impl AccessibilitySession {
             }
         }
         self.focus = resolved_focus;
+        let focus_accepts_text = self
+            .focus
+            .and_then(|id| self.tree.node(id))
+            .is_some_and(|node| {
+                node.role == Role::TextInput && !node.states.disabled && !node.states.hidden
+            });
+        if !focus_accepts_text {
+            self.ime.clear();
+        }
         self.sync_scanner();
         self.follow_magnifier_focus();
         if let Some(modal_id) = newly_presented_modal {
@@ -619,14 +640,23 @@ impl AccessibilitySession {
         }
         let cursor = self.scanner.cursor().min(order.len() - 1);
         let target = order.get(cursor).copied();
+        if let Some(id) = target
+            && self
+                .tree
+                .node(id)
+                .is_some_and(|node| node.action == Some(Action::Confirm))
+        {
+            self.check_protected_activation(source, id)?;
+        }
         let mut events = Vec::new();
         if let Some(id) = target
             && self.focus != Some(id)
         {
             events.extend(self.set_focus(Some(id), true));
         }
+        let activation = self.activate_focused(source)?;
         self.scanner.note_selection();
-        events.extend(self.activate_focused(source)?);
+        events.extend(activation);
         Ok(events)
     }
 
@@ -822,7 +852,10 @@ impl AccessibilitySession {
         {
             return Err(AccessError::ProtectedConfirmationNotArmed);
         }
-        if self.presented_modal.as_deref() != Some(modal.key.as_str()) {
+        let expected_prompt = format_dialog_prompt(modal);
+        if self.presented_modal.as_deref() != Some(modal.key.as_str())
+            || self.presented_prompt.as_deref() != Some(expected_prompt.as_str())
+        {
             return Err(AccessError::ProtectedConfirmationNotArmed);
         }
         if !self.tree.is_within(confirm_id, modal_id) {
@@ -965,6 +998,7 @@ impl AccessibilitySession {
             return;
         }
         self.contrast_mode = mode;
+        self.prefs.contrast_mode = mode;
         let _ = self
             .reader
             .speak(&format!("Contrast {}.", mode.label()), Politeness::Polite);
@@ -985,6 +1019,7 @@ impl AccessibilitySession {
             return;
         }
         self.reader.set_enabled(enabled);
+        self.prefs.screen_reader_enabled = enabled;
         if enabled {
             let _ = self
                 .reader
@@ -997,6 +1032,7 @@ impl AccessibilitySession {
             return;
         }
         self.reader.set_verbosity(verbosity);
+        self.prefs.speech_verbosity = verbosity;
         let _ = self.reader.speak(
             &format!("Speech verbosity {}.", verbosity.label()),
             Politeness::Polite,
@@ -1034,6 +1070,7 @@ impl AccessibilitySession {
         let focus_rect = self.focused_physical_rect();
         let reduced = self.prefs.reduced_motion;
         self.magnifier.set_enabled(enabled, focus_rect, reduced);
+        self.prefs.magnifier_enabled = enabled;
         let message = if enabled {
             format!("Magnifier on at {} percent.", self.magnifier.zoom_percent())
         } else {
@@ -1059,6 +1096,7 @@ impl AccessibilitySession {
         let reduced = self.prefs.reduced_motion;
         self.magnifier
             .set_zoom_percent(zoom_percent, focus_rect, reduced)?;
+        self.prefs.magnifier_zoom_percent = zoom_percent;
         let _ = self.reader.speak(
             &format!("Magnifier zoom {zoom_percent} percent."),
             Politeness::Polite,

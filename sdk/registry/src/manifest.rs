@@ -302,10 +302,10 @@ fn decode_permissions(value: &str) -> Result<Vec<Permission>, RegistryError> {
     }
     let mut permissions = Vec::new();
     for token in value.split(',') {
+        if permissions.len() >= MAX_PERMISSIONS {
+            return Err(RegistryError::InvalidPermission);
+        }
         permissions.push(Permission::parse(token)?);
-    }
-    if permissions.len() > MAX_PERMISSIONS {
-        return Err(RegistryError::InvalidPermission);
     }
     Ok(permissions)
 }
@@ -316,13 +316,13 @@ fn decode_state_entries(value: &str) -> Result<Vec<StateEntry>, RegistryError> {
     }
     let mut entries = Vec::new();
     for token in value.split(';') {
+        if entries.len() >= MAX_STATE_ENTRIES {
+            return Err(RegistryError::InvalidStateEntries);
+        }
         let Some((key, entry_value)) = token.split_once('=') else {
             return Err(RegistryError::InvalidStateEntries);
         };
         entries.push(StateEntry::new(key, entry_value)?);
-    }
-    if entries.len() > MAX_STATE_ENTRIES {
-        return Err(RegistryError::InvalidStateEntries);
     }
     Ok(entries)
 }
@@ -333,10 +333,10 @@ fn decode_migration_ops(value: &str) -> Result<Vec<MigrationOp>, RegistryError> 
     }
     let mut ops = Vec::new();
     for token in value.split(';') {
+        if ops.len() >= MAX_MIGRATION_OPS {
+            return Err(RegistryError::InvalidMigration);
+        }
         ops.push(MigrationOp::parse(token)?);
-    }
-    if ops.len() > MAX_MIGRATION_OPS {
-        return Err(RegistryError::InvalidMigration);
     }
     Ok(ops)
 }

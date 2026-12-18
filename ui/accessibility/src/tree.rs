@@ -317,11 +317,23 @@ impl AccessibleTree {
         order
     }
 
+    /// Visible nodes in semantic reading order. A hidden node hides its entire subtree.
     pub fn visible_preorder(&self) -> Vec<NodeId> {
-        self.preorder()
-            .into_iter()
-            .filter(|id| self.nodes.get(*id).is_some_and(|node| !node.states.hidden))
-            .collect()
+        let mut order = Vec::with_capacity(self.nodes.len());
+        let mut stack = vec![self.root_id()];
+        while let Some(id) = stack.pop() {
+            let Some(node) = self.nodes.get(id) else {
+                continue;
+            };
+            if node.states.hidden {
+                continue;
+            }
+            order.push(id);
+            for child in node.children.iter().rev() {
+                stack.push(*child);
+            }
+        }
+        order
     }
 
     pub fn depth(&self, id: NodeId) -> usize {
@@ -359,10 +371,10 @@ impl AccessibleTree {
 
     /// The single visible modal scope, if any. Validation rejects multiple visible modals.
     pub fn active_modal(&self) -> Option<NodeId> {
-        self.preorder().into_iter().rev().find(|id| {
-            self.nodes.get(*id).is_some_and(|node| {
-                node.states.modal && !node.states.hidden && node.role.is_modal_role()
-            })
+        self.visible_preorder().into_iter().rev().find(|id| {
+            self.nodes
+                .get(*id)
+                .is_some_and(|node| node.states.modal && node.role.is_modal_role())
         })
     }
 

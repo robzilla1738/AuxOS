@@ -139,6 +139,9 @@ impl Magnifier {
     fn retarget(&mut self, new_target: Point, reduced_motion: bool) {
         let clamped = self.clamp_origin(new_target);
         if clamped == self.target_origin {
+            if reduced_motion {
+                self.snap_to_target();
+            }
             return;
         }
         self.target_origin = clamped;
@@ -158,12 +161,16 @@ impl Magnifier {
         self.surface = surface;
         let target = self.clamp_origin(self.target_origin);
         let current = self.clamp_origin(self.current_origin);
+        self.target_origin = target;
         self.current_origin = current;
-        if reduced_motion || !self.enabled {
-            self.target_origin = target;
+        if reduced_motion || !self.enabled || current == target {
             self.snap_to_target();
         } else {
-            self.retarget(target, reduced_motion);
+            // Restart from the clamped position so a stale pre-resize origin can never
+            // interpolate outside the new surface bounds.
+            self.from_origin = current;
+            self.elapsed_ms = 0;
+            self.duration_ms = MOTION_DURATION_MS;
         }
     }
 
@@ -230,11 +237,20 @@ impl Magnifier {
         if let Some(rect) = focus {
             target = self.ensure_rect_visible(target, rect);
         }
-        if self.enabled {
-            self.retarget(target, reduced_motion);
-        } else {
+        if !self.enabled {
             self.target_origin = target;
             self.snap_to_target();
+            return Ok(());
+        }
+        let current = self.clamp_origin(self.current_origin);
+        self.target_origin = target;
+        self.current_origin = current;
+        if reduced_motion || current == target {
+            self.snap_to_target();
+        } else {
+            self.from_origin = current;
+            self.elapsed_ms = 0;
+            self.duration_ms = MOTION_DURATION_MS;
         }
         Ok(())
     }

@@ -71,12 +71,12 @@ native shell/compositor and assistive services consume.
   workflow outcome occur under every variant. Geometry mirrors exactly under RTL and scales
   linearly; reduced motion snaps magnification/focus-follow transitions with no intermediate
   animation frames.
-- **Live announcements**: polite live nodes announce on changed name/value/description/checked/
-  expanded; assertive live nodes clear pending polite speech. Status updates on inspect/back/
-  cancel/stop/finish are announced; text commits and deletions echo politely.
+- **Live announcements**: polite live nodes announce on becoming a visible live region or changing
+  name/value/description/checked/expanded; assertive live nodes clear pending polite speech. Status
+  updates on inspect/back/cancel/stop/finish are announced; text commits and deletions echo politely.
 - **Focus and modality**: tree sync preserves focus by node key, falls back through focus
-  history, restricts navigation/reading to an active modal, and never leaves focus on a hidden
-  or disabled node.
+  history, restricts navigation/reading to an active modal, and never leaves focus on a node in a
+  hidden subtree or on a disabled node. Hidden nodes hide their entire subtree.
 - **Input methods**: preedit/candidates are bounded, deterministic and cleared on focus change;
   invalid zoom/scale/voice/alternative-control requests return explicit `AccessError` variants.
 - **No production panics**: `#![forbid(unsafe_code)]`, no `unwrap`/`expect`/`panic` in production

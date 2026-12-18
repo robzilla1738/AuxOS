@@ -141,6 +141,9 @@ fn fixture_test_keys_and_wasm_artifact_bind_signed_component() {
 
     let mut registry = Registry::new();
     let key_id = ok(registry.register_publisher(PUBLISHER, &KEY_A));
+    let debug_registry = format!("{registry:?}");
+    assert!(debug_registry.contains("redacted"));
+    assert!(!debug_registry.contains("17, 17"));
     assert!(matches!(
         registry.register_publisher(PUBLISHER, &KEY_A),
         Err(RegistryError::PublisherAlreadyRegistered)
@@ -351,6 +354,60 @@ fn grants_are_explicit_consumer_and_manifest_bound() {
 }
 
 #[test]
+fn grants_are_still_binding_when_no_new_permissions_are_required() {
+    let mut registry = Registry::new();
+    let _ = ok(registry.register_publisher(PUBLISHER, &KEY_A));
+    let no_perms = signed_package(
+        PackageShape {
+            kind: PackageKind::Component,
+            name: "no-perms",
+            publisher: PUBLISHER,
+            version: Version::new(1, 0, 0),
+            schema: 1,
+            summary: "No permissions component",
+            permissions: &[],
+            initial_state: &[],
+            migration: None,
+        },
+        &KEY_A,
+    );
+    let _ = ok(registry.publish(no_perms.clone()));
+    let mut consumer_a = ok(Consumer::new(CONSUMER_A));
+    let consumer_b = ok(Consumer::new(CONSUMER_B));
+    let foreign_grant = ok(consumer_b.grant(&no_perms, &[]));
+    assert_eq!(
+        err(consumer_a.install(&registry, &no_perms, Some(&foreign_grant))),
+        RegistryError::GrantBindingMismatch
+    );
+    assert!(consumer_a.installed("no-perms").is_none());
+    let _ = ok(consumer_a.install(&registry, &no_perms, None));
+
+    let v1 = v1_component();
+    let v1_1 = build_component(
+        &KEY_A,
+        Version::new(1, 1, 0),
+        1,
+        &["fs.read:notes"],
+        &[("display_name", "notes"), ("mode", "local")],
+        None,
+    );
+    let _ = ok(registry.publish(v1.clone()));
+    let _ = ok(registry.publish(v1_1.clone()));
+    let grant_a = ok(consumer_a.grant(&v1, &["fs.read:notes"]));
+    let _ = ok(consumer_a.install(&registry, &v1, Some(&grant_a)));
+    let before = consumer_a.installed(PACKAGE).cloned();
+    let foreign_update_grant = ok(consumer_b.grant(&v1_1, &["fs.read:notes"]));
+    assert_eq!(
+        err(consumer_a.update(&registry, &v1_1, Some(&foreign_update_grant))),
+        RegistryError::GrantBindingMismatch
+    );
+    assert_eq!(consumer_a.installed(PACKAGE), before.as_ref());
+    let receipt = ok(consumer_a.update(&registry, &v1_1, None));
+    assert!(!receipt.migrated);
+    assert!(receipt.added_permissions.is_empty());
+}
+
+#[test]
 fn revoked_publisher_cannot_publish_or_ship_accepted_updates() {
     let mut registry = Registry::new();
     let _ = ok(registry.register_publisher(PUBLISHER, &KEY_A));
@@ -477,6 +534,8 @@ fn revoked_signing_key_blocks_stale_releases_and_rotation_continues() {
         err(registry.revoke_key(PUBLISHER, 0, "missing")),
         RegistryError::KeyNotFound
     );
+    assert!(Marketplace::listings(&registry).is_empty());
+    assert!(Marketplace::search(&registry, None, "notes").is_empty());
 
     let stale_publish = build_component(
         &KEY_A,
@@ -512,6 +571,14 @@ fn revoked_signing_key_blocks_stale_releases_and_rotation_continues() {
         None,
     );
     let _ = ok(registry.publish(v2.clone()));
+    let listings = Marketplace::listings(&registry);
+    assert_eq!(listings.len(), 1);
+    assert_eq!(
+        listings
+            .first()
+            .map(|listing| (listing.name.as_str(), listing.signing_key_id)),
+        Some((PACKAGE, key2_id))
+    );
     let receipt = ok(consumer.update(&registry, &v2, None));
     assert_eq!(receipt.to_version, Version::new(2, 0, 0));
     assert!(!receipt.migrated);
@@ -558,6 +625,38 @@ fn signed_manifest_canonical_artifact_and_validation_negatives() {
     assert_eq!(
         err(SignedPackage::parse(reordered.as_bytes(), WASM_ARTIFACT)),
         RegistryError::NonCanonicalManifest
+    );
+    let sorted_permissions = build_component(
+        &KEY_A,
+        Version::new(1, 0, 0),
+        1,
+        &["fs.read:notes", "fs.write:notes"],
+        &[],
+        None,
+    );
+    let sorted_permissions_text = ok(core::str::from_utf8(sorted_permissions.manifest_bytes()));
+    let distinct_unsorted = sorted_permissions_text.replace(
+        "permissions=fs.read:notes,fs.write:notes",
+        "permissions=fs.write:notes,fs.read:notes",
+    );
+    assert_ne!(distinct_unsorted, sorted_permissions_text);
+    assert_eq!(
+        err(SignedPackage::parse(
+            distinct_unsorted.as_bytes(),
+            WASM_ARTIFACT
+        )),
+        RegistryError::NonCanonicalManifest
+    );
+    let too_many_permissions = sorted_permissions_text.replace(
+        "permissions=fs.read:notes,fs.write:notes",
+        "permissions=fs.read:notes,fs.write:notes,a0,a1,a2,a3,a4,a5,a6",
+    );
+    assert_eq!(
+        err(SignedPackage::parse(
+            too_many_permissions.as_bytes(),
+            WASM_ARTIFACT
+        )),
+        RegistryError::InvalidPermission
     );
     assert_eq!(
         err(SignedPackage::parse(
@@ -1129,6 +1228,121 @@ fn schema_migration_conflicts_are_transactional_and_leave_state_intact() {
     assert_eq!(
         err(consumer.set_state_value(PACKAGE, "k7", "value")),
         RegistryError::StateLimitReached
+    );
+}
+
+#[test]
+fn same_schema_updates_skip_migration_ops_and_schema_jumps_are_refused() {
+    let mut registry = Registry::new();
+    let _ = ok(registry.register_publisher(PUBLISHER, &KEY_A));
+    let v1 = signed_package(
+        PackageShape {
+            kind: PackageKind::Component,
+            name: "migration-package",
+            publisher: PUBLISHER,
+            version: Version::new(1, 0, 0),
+            schema: 1,
+            summary: "Migration package v1",
+            permissions: &[],
+            initial_state: &[("display_name", "notes"), ("mode", "local")],
+            migration: None,
+        },
+        &KEY_A,
+    );
+    let v2 = signed_package(
+        PackageShape {
+            kind: PackageKind::Component,
+            name: "migration-package",
+            publisher: PUBLISHER,
+            version: Version::new(2, 0, 0),
+            schema: 2,
+            summary: "Migration package v2",
+            permissions: &[],
+            initial_state: &[("display_name", "notes"), ("mode", "local")],
+            migration: Some((
+                1,
+                vec![
+                    ok(MigrationOp::rename("display_name", "profile_name")),
+                    ok(MigrationOp::set("mode", "sync")),
+                ],
+            )),
+        },
+        &KEY_A,
+    );
+    let v2_1 = signed_package(
+        PackageShape {
+            kind: PackageKind::Component,
+            name: "migration-package",
+            publisher: PUBLISHER,
+            version: Version::new(2, 1, 0),
+            schema: 2,
+            summary: "Migration package v2.1",
+            permissions: &[],
+            initial_state: &[("display_name", "notes"), ("mode", "local")],
+            migration: Some((1, vec![ok(MigrationOp::set("mode", "should-not-run"))])),
+        },
+        &KEY_A,
+    );
+    let v3 = signed_package(
+        PackageShape {
+            kind: PackageKind::Component,
+            name: "migration-package",
+            publisher: PUBLISHER,
+            version: Version::new(3, 0, 0),
+            schema: 3,
+            summary: "Migration package v3",
+            permissions: &[],
+            initial_state: &[("display_name", "notes"), ("mode", "local")],
+            migration: Some((2, vec![ok(MigrationOp::set("mode", "final"))])),
+        },
+        &KEY_A,
+    );
+    let _ = ok(registry.publish(v1.clone()));
+    let _ = ok(registry.publish(v2.clone()));
+    let _ = ok(registry.publish(v2_1.clone()));
+    let _ = ok(registry.publish(v3.clone()));
+
+    let mut consumer = ok(Consumer::new(CONSUMER_A));
+    let _ = ok(consumer.install(&registry, &v1, None));
+    let receipt_v2 = ok(consumer.update(&registry, &v2, None));
+    assert!(receipt_v2.migrated);
+    assert_eq!(receipt_v2.migration_ops_applied, 2);
+    ok(consumer.set_state_value("migration-package", "profile_name", "alpha"));
+    let receipt_same = ok(consumer.update(&registry, &v2_1, None));
+    assert!(!receipt_same.migrated);
+    assert_eq!(receipt_same.migration_ops_applied, 0);
+    assert_eq!(
+        consumer.state_value("migration-package", "profile_name"),
+        Some("alpha")
+    );
+    assert_eq!(
+        consumer.state_value("migration-package", "mode"),
+        Some("sync")
+    );
+    assert_eq!(
+        consumer
+            .installed("migration-package")
+            .map(|installed| installed.update_count),
+        Some(2)
+    );
+    assert_eq!(
+        consumer
+            .installed("migration-package")
+            .map(|installed| installed.migration_count),
+        Some(1)
+    );
+
+    let mut jumper = ok(Consumer::new(CONSUMER_B));
+    let _ = ok(jumper.install(&registry, &v1, None));
+    let before_jump = jumper.installed("migration-package").cloned();
+    assert_eq!(
+        err(jumper.update(&registry, &v3, None)),
+        RegistryError::MigrationUnsupported
+    );
+    assert_eq!(jumper.installed("migration-package"), before_jump.as_ref());
+    assert_eq!(
+        jumper.state_value("migration-package", "mode"),
+        Some("local")
     );
 }
 

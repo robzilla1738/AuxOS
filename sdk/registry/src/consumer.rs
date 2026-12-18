@@ -309,11 +309,12 @@ impl Consumer {
         required: &[Permission],
         grant: Option<&PermissionGrant>,
     ) -> Result<(), RegistryError> {
-        if required.is_empty() {
-            return Ok(());
-        }
         let Some(grant) = grant else {
-            return Err(RegistryError::GrantRequired);
+            return if required.is_empty() {
+                Ok(())
+            } else {
+                Err(RegistryError::GrantRequired)
+            };
         };
         let manifest = signed.manifest();
         let binding_matches = grant.consumer == self.id

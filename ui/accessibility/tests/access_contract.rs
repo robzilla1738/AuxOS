@@ -17,13 +17,13 @@ use auxos_accessibility::input_method::{
     ImeKey, ImeOutcome, InputLanguage, InputMethod, pinyin_candidates,
 };
 use auxos_accessibility::magnifier::{
-    MAGNIFIER_ZOOM_STEPS, MAX_MAGNIFIER_ZOOM_PERCENT, MIN_MAGNIFIER_ZOOM_PERCENT,
+    MAGNIFIER_ZOOM_STEPS, MAX_MAGNIFIER_ZOOM_PERCENT, MIN_MAGNIFIER_ZOOM_PERCENT, Magnifier,
 };
 use auxos_accessibility::reader::{
     Politeness, ScreenReader, SpeechVerbosity, format_spoken_node, write_speech_projection,
 };
 use auxos_accessibility::session::{
-    AccessibilitySession, InputEvent, InputSource, Key, Preferences,
+    AccessibilitySession, InputEvent, InputSource, Key, Preferences, SessionEvent,
 };
 use auxos_accessibility::tree::{
     AccessibleNode, AccessibleTree, Action, LiveKind, MAX_DEPTH, MAX_NAME_BYTES, MAX_NODES, Role,
@@ -175,6 +175,47 @@ fn simple_session_tree() -> AccessibleTree {
         ),
     );
     tree
+}
+
+fn protected_confirmation_tree(description: &str) -> Result<AccessibleTree, AccessError> {
+    let mut tree = AccessibleTree::application("Prompt")?;
+    let root = tree.root_id();
+    let dialog = tree.add_child(
+        root,
+        AccessibleNode::new(
+            KEY_DIALOG,
+            Role::ProtectedConfirmation,
+            "Confirm",
+            Rect::new(80, 60, 480, 280),
+        )
+        .with_description(description)
+        .with_protected()
+        .with_modal(),
+    )?;
+    let _ = tree.add_child(
+        dialog,
+        AccessibleNode::new(
+            KEY_CANCEL,
+            Role::Button,
+            "Cancel",
+            Rect::new(104, 280, 180, 36),
+        )
+        .with_action(Action::Cancel)
+        .with_focusable(),
+    )?;
+    let _ = tree.add_child(
+        dialog,
+        AccessibleNode::new(
+            KEY_CONFIRM,
+            Role::Button,
+            "Confirm send",
+            Rect::new(316, 280, 220, 36),
+        )
+        .with_action(Action::Confirm)
+        .with_focusable()
+        .with_protected(),
+    )?;
+    Ok(tree)
 }
 
 fn protected_tree_with_missing_confirm() -> AccessibleTree {
@@ -1225,6 +1266,9 @@ fn input_methods_compose_candidates_dead_keys_and_bounded_preedit() {
     assert!(pinyin.is_composing());
     assert_eq!(pinyin.preedit(), "ni");
     assert_eq!(pinyin.candidates().len(), 3);
+    assert_eq!(pinyin.process_key(ImeKey::Char('\n')), ImeOutcome::Ignored);
+    assert_eq!(pinyin.preedit(), "ni");
+    assert_eq!(pinyin.candidates().len(), 3);
     assert_eq!(pinyin.selected_candidate(), Some("你"));
     assert!(must_some(pinyin.summary()).contains("Candidate 1 of 3: 你."));
     assert_eq!(
@@ -1291,6 +1335,9 @@ fn input_methods_compose_candidates_dead_keys_and_bounded_preedit() {
     assert_eq!(dead.process_key(ImeKey::Char('\'')), ImeOutcome::Updated);
     assert_eq!(dead.dead_key(), Some('\''));
     assert!(must_some(dead.summary()).contains("dead key"));
+    assert_eq!(dead.process_key(ImeKey::Char('\n')), ImeOutcome::Ignored);
+    assert_eq!(dead.dead_key(), Some('\''));
+    assert!(dead.is_composing());
     assert_eq!(
         dead.process_key(ImeKey::Char('e')),
         ImeOutcome::Committed("é".to_string())
@@ -1347,6 +1394,15 @@ fn screen_reader_speech_live_announcements_focus_history_and_projection() {
     write_speech_projection(&reader, &mut speech);
     assert!(speech.contains("1|polite|polite one"));
     assert!(speech.contains("3|assertive|alert"));
+    let mut escape_reader = ScreenReader::new(true, SpeechVerbosity::Standard);
+    assert!(
+        escape_reader
+            .speak("line|break\r\nnext", Politeness::Polite)
+            .is_some()
+    );
+    let mut escaped = String::new();
+    write_speech_projection(&escape_reader, &mut escaped);
+    assert_eq!(escaped, "1|polite|line\\|break\\r\\nnext\n");
 
     let tree = simple_session_tree();
     let alpha = must_some(tree.by_key("alpha"));
@@ -1700,11 +1756,18 @@ fn alternative_controls_voice_and_switch_complete_workflow_and_protected_confirm
     assert_eq!(switch.phase(), WorkflowPhase::Confirming);
     assert_eq!(switch.session().focused_key(), Some(KEY_CANCEL));
     scan_to(&mut switch, KEY_CONFIRM, "Confirm send");
+    let selections_before = switch.session().scanner().selections();
+    let focus_before = switch.session().focused_key().map(str::to_string);
     assert_eq!(
         must_err(switch.handle_input(InputSource::Synthetic, InputEvent::SwitchSelect)),
         AccessError::SyntheticProtectedInput
     );
     assert_eq!(switch.phase(), WorkflowPhase::Confirming);
+    assert_eq!(
+        switch.session().focused_key().map(str::to_string),
+        focus_before
+    );
+    assert_eq!(switch.session().scanner().selections(), selections_before);
     press_input(
         &mut switch,
         InputSource::AssistiveSwitch,
@@ -1712,6 +1775,10 @@ fn alternative_controls_voice_and_switch_complete_workflow_and_protected_confirm
     );
     assert_eq!(switch.phase(), WorkflowPhase::Finished);
     assert!(switch.is_finished());
+    assert_eq!(
+        switch.session().scanner().selections(),
+        selections_before + 1
+    );
     assert!(switch.session().scanner().selections() >= 4);
     assert!(all_spoken(&switch).contains("protected confirmation dialog"));
 }
@@ -1739,6 +1806,286 @@ fn workflow_bounds_draft_growth_and_keeps_semantic_status_live() {
     session.write_state_projection(&mut projection);
     assert!(projection.contains("status"));
     assert!(projection.contains("direction=left-to-right"));
+}
+
+#[test]
+fn hidden_subtrees_are_inaccessible_and_live_transitions_announce() {
+    let mut initial = must_ok(AccessibleTree::application("Transitions"));
+    let root = initial.root_id();
+    let _ = must_ok(
+        initial.add_child(
+            root,
+            AccessibleNode::new("status", Role::Status, "Status", Rect::new(10, 10, 300, 24))
+                .with_value("one"),
+        ),
+    );
+    let mut session = must_ok(AccessibilitySession::new(initial, Preferences::default()));
+    assert!(session.reader().last_utterance().is_none());
+    let mut live = must_ok(AccessibleTree::application("Transitions"));
+    let root = live.root_id();
+    let _ = must_ok(
+        live.add_child(
+            root,
+            AccessibleNode::new("status", Role::Status, "Status", Rect::new(10, 10, 300, 24))
+                .with_value("one")
+                .with_live(LiveKind::Polite),
+        ),
+    );
+    must_ok(session.sync_tree(live));
+    assert_eq!(last_session_spoken(&session), "one");
+
+    let mut tree = must_ok(AccessibleTree::application("Hidden"));
+    let root = tree.root_id();
+    let group = must_ok(
+        tree.add_child(
+            root,
+            AccessibleNode::new(
+                "group",
+                Role::Region,
+                "Hidden group",
+                Rect::new(10, 10, 500, 200),
+            )
+            .with_hidden(),
+        ),
+    );
+    let _ = must_ok(
+        tree.add_child(
+            group,
+            AccessibleNode::new(
+                "hidden-child",
+                Role::Button,
+                "Hidden child",
+                Rect::new(20, 20, 100, 30),
+            )
+            .with_action(Action::Inspect)
+            .with_focusable(),
+        ),
+    );
+    let _ = must_ok(
+        tree.add_child(
+            root,
+            AccessibleNode::new(
+                "visible",
+                Role::Button,
+                "Visible button",
+                Rect::new(20, 220, 100, 30),
+            )
+            .with_action(Action::Inspect)
+            .with_focusable(),
+        ),
+    );
+    must_ok(tree.validate());
+    let order: Vec<&str> = tree
+        .focus_order(None)
+        .iter()
+        .filter_map(|id| tree.node(*id))
+        .map(|node| node.key.as_str())
+        .collect();
+    assert_eq!(order, vec!["visible"]);
+    let mut session = must_ok(AccessibilitySession::new(tree, Preferences::default()));
+    assert_eq!(session.focused_key(), Some("visible"));
+    assert_eq!(
+        must_err(session.focus_key("hidden-child")),
+        AccessError::FocusNotAvailable
+    );
+    assert_eq!(session.read_all(), 1);
+    assert!(!all_session_spoken(&session).contains("Hidden child"));
+
+    let mut visible_tree = must_ok(AccessibleTree::application("Focus"));
+    let root = visible_tree.root_id();
+    let group = must_ok(visible_tree.add_child(
+        root,
+        AccessibleNode::new("group", Role::Region, "Group", Rect::new(10, 10, 500, 200)),
+    ));
+    let _ = must_ok(
+        visible_tree.add_child(
+            group,
+            AccessibleNode::new("child", Role::Button, "Child", Rect::new(20, 20, 100, 30))
+                .with_action(Action::Inspect)
+                .with_focusable(),
+        ),
+    );
+    let _ = must_ok(
+        visible_tree.add_child(
+            root,
+            AccessibleNode::new(
+                "outside",
+                Role::Button,
+                "Outside",
+                Rect::new(20, 220, 100, 30),
+            )
+            .with_action(Action::Inspect)
+            .with_focusable(),
+        ),
+    );
+    let mut focus_session = must_ok(AccessibilitySession::new(
+        visible_tree,
+        Preferences::default(),
+    ));
+    assert_eq!(focus_session.focused_key(), Some("child"));
+    let mut hidden_tree = must_ok(AccessibleTree::application("Focus"));
+    let root = hidden_tree.root_id();
+    let group = must_ok(
+        hidden_tree.add_child(
+            root,
+            AccessibleNode::new("group", Role::Region, "Group", Rect::new(10, 10, 500, 200))
+                .with_hidden(),
+        ),
+    );
+    let _ = must_ok(
+        hidden_tree.add_child(
+            group,
+            AccessibleNode::new("child", Role::Button, "Child", Rect::new(20, 20, 100, 30))
+                .with_action(Action::Inspect)
+                .with_focusable(),
+        ),
+    );
+    let _ = must_ok(
+        hidden_tree.add_child(
+            root,
+            AccessibleNode::new(
+                "outside",
+                Role::Button,
+                "Outside",
+                Rect::new(20, 220, 100, 30),
+            )
+            .with_action(Action::Inspect)
+            .with_focusable(),
+        ),
+    );
+    must_ok(focus_session.sync_tree(hidden_tree));
+    assert_eq!(focus_session.focused_key(), Some("outside"));
+    assert_eq!(focus_session.read_all(), 1);
+}
+
+#[test]
+fn changed_protected_modal_prompt_is_represented_and_unchanged_prompt_is_not_repeated() {
+    let mut session = must_ok(AccessibilitySession::new(
+        must_ok(protected_confirmation_tree("First review prompt.")),
+        Preferences::default(),
+    ));
+    assert_eq!(session.focused_key(), Some(KEY_CANCEL));
+    assert_eq!(session.presented_modal_key(), Some(KEY_DIALOG));
+    assert!(all_session_spoken(&session).contains("First review prompt."));
+    let transcript_len = session.reader().transcript().len();
+    must_ok(session.sync_tree(must_ok(protected_confirmation_tree("First review prompt."))));
+    assert_eq!(session.reader().transcript().len(), transcript_len);
+    must_ok(session.sync_tree(must_ok(protected_confirmation_tree(
+        "Second review prompt.",
+    ))));
+    assert!(session.reader().transcript().len() > transcript_len);
+    assert!(last_session_spoken(&session).contains("Second review prompt."));
+    assert_eq!(session.presented_modal_key(), Some(KEY_DIALOG));
+    let _ = must_ok(session.focus_key(KEY_CONFIRM));
+    let events = must_ok(session.handle_key(InputSource::Keyboard, Key::Enter));
+    assert!(events.iter().any(|event| matches!(
+        event,
+        SessionEvent::Activated {
+            action: Action::Confirm,
+            ..
+        }
+    )));
+}
+
+#[test]
+fn runtime_settings_updates_are_reflected_in_preferences() {
+    let mut workflow = must_ok(ReferenceWorkflow::new(Preferences::default()));
+    let session = workflow.session_mut();
+    session.set_contrast_mode(ContrastMode::High);
+    assert_eq!(session.preferences().contrast_mode, ContrastMode::High);
+    session.set_screen_reader_enabled(false);
+    assert!(!session.preferences().screen_reader_enabled);
+    session.set_speech_verbosity(SpeechVerbosity::Verbose);
+    assert_eq!(
+        session.preferences().speech_verbosity,
+        SpeechVerbosity::Verbose
+    );
+    session.set_screen_reader_enabled(true);
+    assert!(session.preferences().screen_reader_enabled);
+    must_ok(session.set_magnifier_enabled(true));
+    assert!(session.preferences().magnifier_enabled);
+    must_ok(session.set_magnifier_zoom(300));
+    assert_eq!(session.preferences().magnifier_zoom_percent, 300);
+    must_ok(session.set_magnifier_enabled(false));
+    assert!(!session.preferences().magnifier_enabled);
+}
+
+#[test]
+fn magnifier_surface_resize_and_reduced_follow_keep_bounds() {
+    let mut magnifier = Magnifier::new();
+    magnifier.set_surface(Rect::new(0, 0, 960, 600), true);
+    must_ok(magnifier.set_zoom_percent(300, None, true));
+    magnifier.set_enabled(true, Some(Rect::new(880, 520, 80, 40)), true);
+    assert_eq!(
+        magnifier.target_source_rect(),
+        Rect::new(640, 400, 320, 200)
+    );
+    magnifier.pan_by(-540, -300, false);
+    assert!(magnifier.is_animating());
+    magnifier.advance_motion(1, false);
+    magnifier.set_surface(Rect::new(0, 0, 640, 400), false);
+    magnifier.advance_motion(1, false);
+    let source = magnifier.source_rect();
+    assert!(source.x >= 0 && source.y >= 0);
+    assert!(source.right() <= 640 && source.bottom() <= 400);
+    let target = magnifier.target_source_rect();
+    magnifier.follow_focus(target, true);
+    assert!(!magnifier.is_animating());
+    assert_eq!(magnifier.source_rect(), magnifier.target_source_rect());
+
+    let mut zooming = Magnifier::new();
+    zooming.set_surface(Rect::new(0, 0, 960, 600), true);
+    must_ok(zooming.set_zoom_percent(300, None, true));
+    zooming.set_enabled(true, Some(Rect::new(880, 520, 80, 40)), true);
+    assert_eq!(zooming.target_source_rect(), Rect::new(640, 400, 320, 200));
+    must_ok(zooming.set_zoom_percent(150, Some(Rect::new(20, 20, 80, 40)), false));
+    let zoomed = zooming.source_rect();
+    assert!(zoomed.x >= 0 && zoomed.y >= 0);
+    assert!(zoomed.right() <= 960 && zoomed.bottom() <= 600);
+    zooming.advance_motion(1, false);
+    let zoomed = zooming.source_rect();
+    assert!(zoomed.x >= 0 && zoomed.y >= 0);
+    assert!(zoomed.right() <= 960 && zoomed.bottom() <= 600);
+}
+
+#[test]
+fn session_clears_ime_when_focus_stops_accepting_text() {
+    let mut tree = must_ok(AccessibleTree::application("ImeSync"));
+    let root = tree.root_id();
+    let _ = must_ok(
+        tree.add_child(
+            root,
+            AccessibleNode::new(
+                "field",
+                Role::TextInput,
+                "Field",
+                Rect::new(20, 20, 300, 40),
+            )
+            .with_focusable(),
+        ),
+    );
+    let prefs = Preferences {
+        input_language: InputLanguage::Pinyin,
+        ..Preferences::default()
+    };
+    let mut session = must_ok(AccessibilitySession::new(tree, prefs));
+    assert_eq!(session.focused_key(), Some("field"));
+    let _ = must_ok(session.handle_key(InputSource::Keyboard, Key::Char('n')));
+    assert!(session.input_method().is_composing());
+    let mut changed = must_ok(AccessibleTree::application("ImeSync"));
+    let root = changed.root_id();
+    let _ = must_ok(
+        changed.add_child(
+            root,
+            AccessibleNode::new("field", Role::Button, "Field", Rect::new(20, 20, 300, 40))
+                .with_action(Action::Inspect)
+                .with_focusable(),
+        ),
+    );
+    must_ok(session.sync_tree(changed));
+    assert_eq!(session.focused_key(), Some("field"));
+    assert!(!session.input_method().is_composing());
+    assert_eq!(session.input_method().preedit(), "");
 }
 
 #[test]

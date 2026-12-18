@@ -220,11 +220,16 @@ pub fn format_dialog_prompt(node: &AccessibleNode) -> String {
 /// Writes a deterministic projection of every recorded utterance.
 pub fn write_speech_projection(reader: &ScreenReader, out: &mut String) {
     for utterance in reader.transcript() {
+        let escaped = utterance
+            .text
+            .replace('\r', "\\r")
+            .replace('\n', "\\n")
+            .replace('|', "\\|");
         out.push_str(&format!(
             "{}|{}|{}\n",
             utterance.sequence,
             utterance.politeness.label(),
-            utterance.text.replace('\n', "\\n")
+            escaped
         ));
     }
 }

@@ -170,6 +170,9 @@ impl InputMethod {
     fn process_pinyin(&mut self, key: ImeKey) -> ImeOutcome {
         match key {
             ImeKey::Char(ch) => {
+                if ch.is_control() {
+                    return ImeOutcome::Ignored;
+                }
                 if ch.is_ascii_alphabetic() {
                     if self.preedit.chars().count() >= MAX_PREEDIT_CHARS {
                         return ImeOutcome::Ignored;
@@ -179,9 +182,6 @@ impl InputMethod {
                     return ImeOutcome::Updated;
                 }
                 if self.preedit.is_empty() {
-                    if ch.is_control() {
-                        return ImeOutcome::Ignored;
-                    }
                     return ImeOutcome::Committed(ch.to_string());
                 }
                 if let Some(digit) = ch.to_digit(10) {
@@ -256,6 +256,9 @@ impl InputMethod {
     fn process_dead_key(&mut self, key: ImeKey) -> ImeOutcome {
         match key {
             ImeKey::Char(ch) => {
+                if ch.is_control() {
+                    return ImeOutcome::Ignored;
+                }
                 if let Some(prefix) = self.dead_key {
                     self.clear();
                     if let Some(accented) = resolve_dead_key(prefix, ch) {
@@ -273,9 +276,6 @@ impl InputMethod {
                     self.candidates.clear();
                     self.selected = 0;
                     return ImeOutcome::Updated;
-                }
-                if ch.is_control() {
-                    return ImeOutcome::Ignored;
                 }
                 ImeOutcome::Committed(ch.to_string())
             }

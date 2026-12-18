@@ -4,6 +4,7 @@ use alloc::collections::BTreeMap;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 use core::cmp::Ordering;
+use core::fmt;
 
 use auxos_boot_handoff::sha256::Sha256;
 
@@ -17,10 +18,19 @@ struct RevocationDetail {
     reason: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 struct PublisherKey {
     key: [u8; 32],
     revoked: Option<RevocationDetail>,
+}
+
+impl fmt::Debug for PublisherKey {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("PublisherKey")
+            .field("key", &"redacted")
+            .field("revoked", &self.revoked)
+            .finish()
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
