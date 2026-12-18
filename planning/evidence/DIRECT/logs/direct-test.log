@@ -1,0 +1,31 @@
+$ cargo +stable test --manifest-path /private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-direct-clean/Cargo.toml -p auxos-actions-service --offline --locked --target-dir /var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-direct-verify-84gzr0pj/target -- --nocapture
+exit_code=0
+--- stdout ---
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 2 tests
+test structured_and_direct_routes_produce_identical_approved_branch_diff ... ok
+DIRECT_DRILL status=pass structured_route=1 direct_control=1 restricted_adapter=1 approved_branch_diff_equal=1 stale_source_invalidated=1 approval_binding=1 local_transaction=1 offline_no_model=1
+test stale_source_invalidates_plan_and_restricted_adapter_rejects_undeclared_controls ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+--- stderr ---
+   Compiling auxos-boot-handoff v0.1.0 (/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-direct-clean/boot/handoff)
+   Compiling auxos-identity-service v0.1.0 (/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-direct-clean/services/identity)
+   Compiling auxos-block-service v0.1.0 (/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-direct-clean/services/block)
+   Compiling auxos-storage-service v0.1.0 (/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-direct-clean/services/storage)
+   Compiling auxos-actions-service v0.1.0 (/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-direct-clean/services/actions)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.65s
+     Running unittests src/lib.rs (/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-direct-verify-84gzr0pj/target/debug/deps/auxos_actions_service-4210d5afdefeda15)
+     Running tests/actions_contract.rs (/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-direct-verify-84gzr0pj/target/debug/deps/actions_contract-47298bba9c4db100)
+   Doc-tests auxos_actions_service

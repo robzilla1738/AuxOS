@@ -1,0 +1,75 @@
+{
+  "artifacts": {
+    "drill_marker": "DIRECT_DRILL status=pass",
+    "test_log": "logs/direct-test.log",
+    "test_log_sha256": "b3a71fd00321e8a47708c767e3854f92576d523205bce0aa70b1ee0bf17a1850"
+  },
+  "clean_inputs": true,
+  "command": [
+    "/opt/homebrew/opt/python@3.14/bin/python3.14",
+    "/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-direct-clean/build/verify.py",
+    "verify-direct",
+    "--out-dir",
+    "/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-direct-clean/out-direct"
+  ],
+  "dirty_inputs": [],
+  "pins": {
+    "cargo_dependencies": {
+      "external_package_count": 0,
+      "lockfile_sha256": "5ad80880a7e28f0b3293f5090e07e29fb52950823f056ba086f52679f6534218",
+      "package_count": 15
+    },
+    "darwin_linker": {
+      "cc_version": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+      "ld_project": "ld-27106.1",
+      "sdk_build_version": "26B118",
+      "sdk_version": "27.2"
+    },
+    "firmware_sha256": {
+      "edk2_i386_vars": "5d2ac383371b408398accee7ec27c8c09ea5b74a0de0ceea6513388b15be5d1e",
+      "edk2_x86_64_code": "33090cc07675baa5190d9f1e84bf5176b33bcbfa9bacac522961150cdb6dbb2a"
+    },
+    "handoff_sha256": {
+      "graph": "2bd548987a4bcdeac68cde117d3650c2da16a1d62aa03c3e46f47b87acd5248b",
+      "roadmap": "cc022a25f98047c03b00b5640622f03da71aeadfda2b5412c81925acfa282c7b"
+    },
+    "pins_manifest_sha256": "ab8cb0b8d83be3df6b2f31ad0eb279c4d91fe703a072f62e209c8146a1d29fe2",
+    "python": "3.14",
+    "qemu_version": "10.2.1",
+    "rust_host": {
+      "commit_hash": "58cf8f9c35b355199727627d07ae34a4e2846d67",
+      "host": "aarch64-apple-darwin",
+      "llvm_version": "23.1.1",
+      "release": "1.99.1",
+      "toolchain": "stable"
+    },
+    "rust_kernel_nightly": {
+      "commit_hash": "4d56d8a174171b8c8cdb218d8c633e3aa280b647",
+      "host": "aarch64-apple-darwin",
+      "llvm_version": "23.1.7",
+      "release": "1.102.0-nightly",
+      "toolchain": "nightly"
+    },
+    "source_date_epoch": 1760313600
+  },
+  "revision": "73b15c1ff6d49f3bf6984d9e6c01218f00ed04c6",
+  "status": "passed",
+  "steps": [
+    {
+      "log_file": "direct-fmt.log",
+      "log_sha256": "812164873972135afaa3bed3c6e34ee16d89140b2527d309fc705d5d86de1eb2",
+      "name": "direct_fmt"
+    },
+    {
+      "log_file": "direct-clippy.log",
+      "log_sha256": "4b293111b3c4853e52f85446f563e1430887f4d6c2ff7cd7370490c1de3a3c49",
+      "name": "direct_clippy"
+    },
+    {
+      "log_file": "direct-test.log",
+      "log_sha256": "b3a71fd00321e8a47708c767e3854f92576d523205bce0aa70b1ee0bf17a1850",
+      "name": "direct_test"
+    }
+  ],
+  "task": "DIRECT"
+}
