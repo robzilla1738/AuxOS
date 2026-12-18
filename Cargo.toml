@@ -8,6 +8,7 @@ members = [
     "kernel/memory",
     "kernel/smp",
     "runtime/components",
+    "runtime/models",
     "services/accounting",
     "services/actions",
     "services/block",

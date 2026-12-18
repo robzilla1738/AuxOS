@@ -87,6 +87,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "auxos-local-models"
+version = "0.1.0"
+dependencies = [
+ "auxos-accounting-service",
+ "auxos-boot-handoff",
+ "auxos-identity-service",
+ "auxos-memory-service",
+]
+
+[[package]]
 name = "auxos-memory-service"
 version = "0.1.0"
 dependencies = [

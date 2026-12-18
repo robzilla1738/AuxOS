@@ -1,0 +1,3 @@
+AuxOS Local CPU Fixture Model License v1
+TEST FIXTURE ONLY: deterministic quantized transition weights for offline LOCAL verification.
+No production model weights are included.

@@ -45,6 +45,7 @@ BASE_BUILD_INPUTS = (
     "spec/authority",
     "spec/tasks",
     "runtime/components",
+    "runtime/models",
     "toolchain/host",
     "ui/compositor",
     "ui/platform",
@@ -83,6 +84,7 @@ TASK_INPUTS = {
     "HOST": BASE_BUILD_INPUTS + ("toolchain/host",),
     "BUDGET": BASE_BUILD_INPUTS + ("services/accounting",),
     "PROOF": BASE_BUILD_INPUTS + ("proofs/authority", "spec/authority"),
+    "LOCAL": BASE_BUILD_INPUTS + ("runtime/models",),
 }
 
 
@@ -640,6 +642,7 @@ ROOT_WORKSPACE_MEMBER_DIRS = (
     "kernel/memory",
     "kernel/smp",
     "runtime/components",
+    "runtime/models",
     "services/accounting",
     "services/actions",
     "services/block",
@@ -2759,6 +2762,154 @@ def execute_verify_proof(
     write_json(out_dir / "report.json", report)
     return report
 
+
+def execute_verify_local(
+    pins: dict,
+    pin_report: dict,
+    repo_root: Path,
+    out_dir: Path,
+    invoked_command: list[str],
+) -> dict:
+    local_dir = repo_root / "runtime" / "models"
+    local_manifest = local_dir / "Cargo.toml"
+    local_lib = local_dir / "src" / "lib.rs"
+    local_test = local_dir / "tests" / "local_contract.rs"
+    local_tool = local_dir / "tools" / "build_model_fixture.py"
+    fixtures_dir = local_dir / "fixtures"
+    fixture_names = (
+        "model_weights.bin",
+        "tokenizer.bin",
+        "license.txt",
+        "evaluation_set.bin",
+        "evaluation_results.bin",
+        "manifest.txt",
+    )
+    root_manifest = repo_root / "Cargo.toml"
+    require_task_path(local_manifest, "LOCAL")
+    require_task_path(local_lib, "LOCAL")
+    require_task_path(local_test, "LOCAL")
+    require_task_path(local_tool, "LOCAL")
+    for name in fixture_names:
+        require_task_path(fixtures_dir / name, "LOCAL")
+
+    source_state = git_source_state(repo_root, TASK_INPUTS["LOCAL"])
+    logs_dir = out_dir / "logs"
+    env = task_env(pins)
+    stable = pins["rust_host"]["toolchain"]
+    drill_marker = "LOCAL_DRILL status=pass signed_manifest=1 model_identity=1 tokenizer_identity=1 runtime_identity=1 license_identity=1 evaluation_set=5/5 streaming=1 cancellation_releases=1 domain_caches=2 offline_report=1 granted_sources_only=1 failed_load_manual_tools=1 budget_reconcile=1"
+
+    with tempfile.TemporaryDirectory(prefix="auxos-local-verify-") as tmp:
+        tmp_root = Path(tmp)
+        target_dir = tmp_root / "target"
+        clippy_dir = tmp_root / "clippy"
+        fixture_check = run_checked(
+            [sys.executable, "-B", str(local_tool), "--check"],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "local-fixture-check.log",
+            label="LOCAL fixture deterministic check",
+        )
+        # Independent regeneration into an isolated directory and byte comparison.
+        regenerated = tmp_root / "fixtures-regenerated"
+        run_checked(
+            [sys.executable, "-B", str(local_tool), "--out", str(regenerated)],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "local-fixture-regenerate.log",
+            label="LOCAL fixture regeneration",
+        )
+        for name in fixture_names:
+            if (fixtures_dir / name).read_bytes() != (regenerated / name).read_bytes():
+                raise VerificationError(f"LOCAL regenerated fixture differs: {name}")
+        fmt_local = run_checked(
+            [
+                "cargo",
+                f"+{stable}",
+                "fmt",
+                "--manifest-path",
+                str(root_manifest),
+                "-p",
+                "auxos-local-models",
+                "--",
+                "--check",
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "local-fmt.log",
+            label="LOCAL cargo fmt",
+        )
+        clippy_local = run_checked(
+            [
+                "cargo",
+                f"+{stable}",
+                "clippy",
+                "--manifest-path",
+                str(root_manifest),
+                "-p",
+                "auxos-local-models",
+                "--all-targets",
+                "--offline",
+                "--locked",
+                "--target-dir",
+                str(clippy_dir),
+                "--",
+                "-D",
+                "warnings",
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "local-clippy.log",
+            label="LOCAL cargo clippy",
+        )
+        test_local = run_checked(
+            [
+                "cargo",
+                f"+{stable}",
+                "test",
+                "--manifest-path",
+                str(root_manifest),
+                "-p",
+                "auxos-local-models",
+                "--offline",
+                "--locked",
+                "--target-dir",
+                str(target_dir),
+                "--",
+                "--nocapture",
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "local-test.log",
+            label="LOCAL cargo test",
+        )
+        log_text = (logs_dir / "local-test.log").read_text(encoding="utf-8")
+        if drill_marker not in log_text:
+            raise VerificationError("LOCAL drill summary marker missing from test log")
+        passed_count = log_text.count(" ... ok")
+        if passed_count < 2:
+            raise VerificationError(f"LOCAL expected at least 2 contract tests, saw {passed_count}")
+
+    fixture_hashes = {
+        name: sha256_file(fixtures_dir / name) for name in fixture_names
+    }
+    report = task_report_header("LOCAL", source_state, invoked_command, pin_report)
+    report["artifacts"] = {
+        "drill_marker": drill_marker,
+        "test_log": "logs/local-test.log",
+        "test_log_sha256": sha256_file(logs_dir / "local-test.log"),
+        "fixture_hashes": fixture_hashes,
+        "fixture_regeneration_byte_identical": True,
+        "contract_tests_passed": passed_count,
+    }
+    report["steps"] = [
+        step_record("local_fixture_check", fixture_check),
+        step_record("local_fmt", fmt_local),
+        step_record("local_clippy", clippy_local),
+        step_record("local_test", test_local),
+    ]
+    write_json(out_dir / "report.json", report)
+    return report
+
 def execute_verify_block(
     pins: dict,
     pin_report: dict,
@@ -4636,6 +4787,7 @@ TASK_EXECUTORS = {
     "HOST": execute_verify_host,
     "BUDGET": execute_verify_budget,
     "PROOF": execute_verify_proof,
+    "LOCAL": execute_verify_local,
     "BLOCK": execute_verify_block,
     "SERV": execute_verify_serv,
     "KEYS": execute_verify_keys,
@@ -4656,6 +4808,7 @@ R0_TASK_ORDER = (
     "SERV",
     "BUDGET",
     "PROOF",
+    "LOCAL",
     "COMP",
     "DIRECT",
     "SHELL",
@@ -4742,6 +4895,7 @@ def build_parser() -> argparse.ArgumentParser:
         ("verify-host", "Run the pin-gated HOST runtime surface and build isolation verification suite", "HOST"),
         ("verify-budget", "Run the pin-gated BUDGET task-tree accounting verification suite", "BUDGET"),
         ("verify-proof", "Run the pin-gated PROOF SMT proof recheck and pinned definitions suite", "PROOF"),
+        ("verify-local", "Run the pin-gated LOCAL signed CPU model verification suite", "LOCAL"),
         ("verify-block", "Run the pin-gated BLOCK verification suite and write isolated report", "BLOCK"),
         ("verify-serv", "Run the pin-gated SERV verification suite and write isolated report", "SERV"),
         ("verify-keys", "Run the pin-gated KEYS verification suite and write isolated report", "KEYS"),
@@ -4796,6 +4950,7 @@ VERIFY_SUBCOMMAND_TO_TASK = {
     "verify-host": "HOST",
     "verify-budget": "BUDGET",
     "verify-proof": "PROOF",
+    "verify-local": "LOCAL",
     "verify-block": "BLOCK",
     "verify-serv": "SERV",
     "verify-keys": "KEYS",

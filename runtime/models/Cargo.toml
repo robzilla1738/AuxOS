@@ -1,0 +1,15 @@
+[package]
+name = "auxos-local-models"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0 OR MIT"
+publish = false
+
+[dependencies]
+auxos-accounting-service = { path = "../../services/accounting" }
+auxos-boot-handoff = { path = "../../boot/handoff" }
+auxos-identity-service = { path = "../../services/identity" }
+auxos-memory-service = { path = "../../services/memory" }
+
+[lints]
+workspace = true
