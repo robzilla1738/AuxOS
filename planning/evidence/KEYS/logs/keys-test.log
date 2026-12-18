@@ -1,0 +1,36 @@
+$ cargo +stable test --manifest-path /private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-keys-clean/Cargo.toml -p auxos-identity-service --offline --locked --target-dir /var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-keys-verify-e9dxcyxf/target -- --nocapture
+exit_code=0
+--- stdout ---
+
+running 6 tests
+test crypto::tests::hkdf_sha256_rfc5869_case1 ... ok
+test crypto::tests::chacha20_rfc8439_block_vector_and_stream_roundtrip ... ok
+test crypto::tests::hmac_sha256_rfc4231_vectors ... ok
+test crypto::tests::aead_roundtrip_and_tamper_rejection ... ok
+test crypto::tests::csprng_deterministic_distinct_blocks_and_entropy_seed_sensitivity ... ok
+test crypto::tests::pbkdf2_hmac_sha256_rfc8018_vector ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+
+running 4 tests
+test vm_test_key_fixture_and_entropy_fail_closed ... ok
+test login_sessions_scoped_credentials_logout_and_expiry ... ok
+KEYS_DRILL status=pass test_keys=fixture fail_closed_entropy=1 session_isolation=1 credential_scope=1 key_rotation=1 owner_recovery=1 encrypted_storage=1
+test encrypted_key_storage_rotation_and_independent_owner_recovery ... ok
+test bounded_table_limits_for_users_sessions_and_credentials ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.19s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+--- stderr ---
+   Compiling auxos-boot-handoff v0.1.0 (/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-keys-clean/boot/handoff)
+   Compiling auxos-identity-service v0.1.0 (/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-keys-clean/services/identity)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.57s
+     Running unittests src/lib.rs (/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-keys-verify-e9dxcyxf/target/debug/deps/auxos_identity_service-22780cdd54c824ed)
+     Running tests/identity_contract.rs (/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-keys-verify-e9dxcyxf/target/debug/deps/identity_contract-fa826245427bda13)
+   Doc-tests auxos_identity_service

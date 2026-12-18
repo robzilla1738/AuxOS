@@ -1,0 +1,5 @@
+$ /opt/homebrew/opt/python@3.14/bin/python3.14 -B /private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-keys-clean/services/identity/verify_fixtures.py
+exit_code=0
+--- stdout ---
+KEYS_FIXTURE_CHECK status=pass classification=TEST_KEYS_ONLY_NOT_FOR_PRODUCTION users=2 entropy_bytes=48
+--- stderr ---

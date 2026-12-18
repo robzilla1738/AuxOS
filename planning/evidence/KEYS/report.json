@@ -1,0 +1,81 @@
+{
+  "artifacts": {
+    "drill_marker": "KEYS_DRILL status=pass",
+    "fixture_marker": "KEYS_FIXTURE_CHECK status=pass",
+    "test_log": "logs/keys-test.log",
+    "test_log_sha256": "15a2f9a127f25d8a8d06d37183f4cadb261bb51945799134ee984cadb871be1a"
+  },
+  "clean_inputs": true,
+  "command": [
+    "/opt/homebrew/opt/python@3.14/bin/python3.14",
+    "/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-keys-clean/build/verify.py",
+    "verify-keys",
+    "--out-dir",
+    "/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-keys-clean/out-keys"
+  ],
+  "dirty_inputs": [],
+  "pins": {
+    "cargo_dependencies": {
+      "external_package_count": 0,
+      "lockfile_sha256": "fdc1e53d0e27761ddbc15d1da54f87f903e7265bf933f3fc45cff6eaea05d453",
+      "package_count": 10
+    },
+    "darwin_linker": {
+      "cc_version": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+      "ld_project": "ld-27106.1",
+      "sdk_build_version": "26B118",
+      "sdk_version": "27.2"
+    },
+    "firmware_sha256": {
+      "edk2_i386_vars": "5d2ac383371b408398accee7ec27c8c09ea5b74a0de0ceea6513388b15be5d1e",
+      "edk2_x86_64_code": "33090cc07675baa5190d9f1e84bf5176b33bcbfa9bacac522961150cdb6dbb2a"
+    },
+    "handoff_sha256": {
+      "graph": "2bd548987a4bcdeac68cde117d3650c2da16a1d62aa03c3e46f47b87acd5248b",
+      "roadmap": "cc022a25f98047c03b00b5640622f03da71aeadfda2b5412c81925acfa282c7b"
+    },
+    "pins_manifest_sha256": "75cf6431eb115d3cf31e73c5a5837d3f036d8cd7407780f2c3e992f175a4e2bb",
+    "python": "3.14",
+    "qemu_version": "10.2.1",
+    "rust_host": {
+      "commit_hash": "58cf8f9c35b355199727627d07ae34a4e2846d67",
+      "host": "aarch64-apple-darwin",
+      "llvm_version": "23.1.1",
+      "release": "1.99.1",
+      "toolchain": "stable"
+    },
+    "rust_kernel_nightly": {
+      "commit_hash": "4d56d8a174171b8c8cdb218d8c633e3aa280b647",
+      "host": "aarch64-apple-darwin",
+      "llvm_version": "23.1.7",
+      "release": "1.102.0-nightly",
+      "toolchain": "nightly"
+    },
+    "source_date_epoch": 1760313600
+  },
+  "revision": "fb4e481c891f2ac83a01af32556167c6a3d899cb",
+  "status": "passed",
+  "steps": [
+    {
+      "log_file": "keys-fixture.log",
+      "log_sha256": "b8c4bfee5627437e1b3b7df7f5fe3c7b777914a0361d52c53e56fa643c257ed3",
+      "name": "keys_fixture_check"
+    },
+    {
+      "log_file": "keys-fmt.log",
+      "log_sha256": "75f2a23003a2cf1f3b2fa676c623f7b74e22882fe28e2efb59d8be6caa376b0d",
+      "name": "keys_fmt"
+    },
+    {
+      "log_file": "keys-clippy.log",
+      "log_sha256": "30b92a3493beec8ee78b9a891140c073a5cfd71d99091e5f3b21ce21c286fb60",
+      "name": "keys_clippy"
+    },
+    {
+      "log_file": "keys-test.log",
+      "log_sha256": "15a2f9a127f25d8a8d06d37183f4cadb261bb51945799134ee984cadb871be1a",
+      "name": "keys_test"
+    }
+  ],
+  "task": "KEYS"
+}
