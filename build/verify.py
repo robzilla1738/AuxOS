@@ -41,6 +41,7 @@ BASE_BUILD_INPUTS = (
     "services/supervisor",
     "spec/authority",
     "spec/tasks",
+    "ui/compositor",
     "ui/platform",
     "build/pins.lock.json",
     "build/verify.py",
@@ -67,6 +68,7 @@ TASK_INPUTS = {
     "STORE": BASE_BUILD_INPUTS + ("services/storage",),
     "MEM": BASE_BUILD_INPUTS + ("services/memory",),
     "SURFACE": BASE_BUILD_INPUTS + ("boot", "runtime/auxos", "ui/host"),
+    "COMP": BASE_BUILD_INPUTS + ("ui/compositor",),
 }
 
 
@@ -629,6 +631,7 @@ ROOT_WORKSPACE_MEMBER_DIRS = (
     "services/supervisor",
     "spec/authority",
     "spec/tasks",
+    "ui/compositor",
     "ui/platform",
 )
 
@@ -3384,6 +3387,112 @@ def execute_verify_surface(
     return report
 
 
+def execute_verify_comp(
+    pins: dict,
+    pin_report: dict,
+    repo_root: Path,
+    out_dir: Path,
+    invoked_command: list[str],
+) -> dict:
+    comp_dir = repo_root / "ui" / "compositor"
+    comp_manifest = comp_dir / "Cargo.toml"
+    comp_lib = comp_dir / "src" / "lib.rs"
+    comp_test = comp_dir / "tests" / "compositor_contract.rs"
+    root_manifest = repo_root / "Cargo.toml"
+    require_task_path(comp_manifest, "COMP")
+    require_task_path(comp_lib, "COMP")
+    require_task_path(comp_test, "COMP")
+
+    source_state = git_source_state(repo_root, TASK_INPUTS["COMP"])
+    logs_dir = out_dir / "logs"
+    env = task_env(pins)
+    stable = pins["rust_host"]["toolchain"]
+    drill_marker = "COMP_DRILL status=pass"
+
+    with tempfile.TemporaryDirectory(prefix="auxos-comp-verify-") as tmp:
+        tmp_root = Path(tmp)
+        target_dir = tmp_root / "target"
+        clippy_dir = tmp_root / "clippy"
+        fmt_comp = run_checked(
+            [
+                "cargo",
+                f"+{stable}",
+                "fmt",
+                "--manifest-path",
+                str(root_manifest),
+                "-p",
+                "auxos-compositor",
+                "--",
+                "--check",
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "comp-fmt.log",
+            label="COMP cargo fmt",
+        )
+        clippy_comp = run_checked(
+            [
+                "cargo",
+                f"+{stable}",
+                "clippy",
+                "--manifest-path",
+                str(root_manifest),
+                "-p",
+                "auxos-compositor",
+                "--all-targets",
+                "--offline",
+                "--locked",
+                "--target-dir",
+                str(clippy_dir),
+                "--",
+                "-D",
+                "warnings",
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "comp-clippy.log",
+            label="COMP cargo clippy",
+        )
+        test_comp = run_checked(
+            [
+                "cargo",
+                f"+{stable}",
+                "test",
+                "--manifest-path",
+                str(root_manifest),
+                "-p",
+                "auxos-compositor",
+                "--offline",
+                "--locked",
+                "--target-dir",
+                str(target_dir),
+                "--",
+                "--nocapture",
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "comp-test.log",
+            label="COMP cargo test",
+        )
+        log_text = (logs_dir / "comp-test.log").read_text(encoding="utf-8")
+        if drill_marker not in log_text:
+            raise VerificationError("COMP drill summary marker missing from test log")
+
+    report = task_report_header("COMP", source_state, invoked_command, pin_report)
+    report["artifacts"] = {
+        "drill_marker": drill_marker,
+        "test_log": "logs/comp-test.log",
+        "test_log_sha256": sha256_file(logs_dir / "comp-test.log"),
+    }
+    report["steps"] = [
+        step_record("comp_fmt", fmt_comp),
+        step_record("comp_clippy", clippy_comp),
+        step_record("comp_test", test_comp),
+    ]
+    write_json(out_dir / "report.json", report)
+    return report
+
+
 TASK_EXECUTORS = {
     "BASE": execute_verify_base,
     "BOARD": execute_verify_board,
@@ -3396,6 +3505,7 @@ TASK_EXECUTORS = {
     "IPC": execute_verify_ipc,
     "CAPS": execute_verify_caps,
     "SURFACE": execute_verify_surface,
+    "COMP": execute_verify_comp,
     "BLOCK": execute_verify_block,
     "SERV": execute_verify_serv,
     "KEYS": execute_verify_keys,
@@ -3413,6 +3523,7 @@ R0_TASK_ORDER = (
     "SURFACE",
     "BLOCK",
     "SERV",
+    "COMP",
     "KEYS",
     "STORE",
     "MEM",
@@ -3484,6 +3595,7 @@ def build_parser() -> argparse.ArgumentParser:
         ("verify-ipc", "Run the pin-gated IPC verification suite and write isolated report", "IPC"),
         ("verify-caps", "Run the pin-gated CAPS verification suite and write isolated report", "CAPS"),
         ("verify-surface", "Run the pin-gated SURFACE display/input/grant-inspector verification suite", "SURFACE"),
+        ("verify-comp", "Run the pin-gated COMP compositor policy verification suite", "COMP"),
         ("verify-block", "Run the pin-gated BLOCK verification suite and write isolated report", "BLOCK"),
         ("verify-serv", "Run the pin-gated SERV verification suite and write isolated report", "SERV"),
         ("verify-keys", "Run the pin-gated KEYS verification suite and write isolated report", "KEYS"),
@@ -3529,6 +3641,7 @@ VERIFY_SUBCOMMAND_TO_TASK = {
     "verify-ipc": "IPC",
     "verify-caps": "CAPS",
     "verify-surface": "SURFACE",
+    "verify-comp": "COMP",
     "verify-block": "BLOCK",
     "verify-serv": "SERV",
     "verify-keys": "KEYS",

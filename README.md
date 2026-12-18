@@ -8,13 +8,14 @@ AuxOS is a standalone operating system built around a Rust capability microkerne
 
 | Path | Workspace / Role |
 | --- | --- |
-| `Cargo.toml`, `Cargo.lock` | Unified root Rust workspace (`build/fixture`, `boot/handoff`, `kernel/caps`, `kernel/ipc`, `kernel/memory`, `services/block`, `services/identity`, `services/memory`, `services/storage`, `services/supervisor`, `spec/authority`, `spec/tasks`, `ui/platform`) with zero external crates (`external_crates_allowed = 0`) and strict workspace lints. |
+| `Cargo.toml`, `Cargo.lock` | Unified root Rust workspace (`build/fixture`, `boot/handoff`, `kernel/caps`, `kernel/ipc`, `kernel/memory`, `services/block`, `services/identity`, `services/memory`, `services/storage`, `services/supervisor`, `spec/authority`, `spec/tasks`, `ui/compositor`, `ui/platform`) with zero external crates (`external_crates_allowed = 0`) and strict workspace lints. |
 | `rust-toolchain.toml`, `.cargo/config.toml` | Offline toolchain channel selection and deterministic Cargo defaults. |
 | `planning/` | Verbatim design handoff (`AuxOS-Roadmap.md`, `auxos.graph.json`, `ready.py`, tests) and working evidence ledger (`state.json`). |
 | `build/` | Offline pin manifest (`pins.lock.json`), deterministic unsigned fixture crate (`build/fixture/`), single verification CLI (`verify.py`), and verifier tests (`build/tests/`). |
 | `platform/boards/` | Reference x86-64 workstation selection, silicon-diverse alternate, QEMU virtual target, and strict honesty validator (`BOARD`). |
 | `boot/` | Versioned UEFI handoff library (`boot/handoff/`, root workspace member), nested target workspace (`boot/Cargo.toml`: `boot/uefi-loader/` for `x86_64-unknown-uefi`, `boot/kernel/` for `x86_64-unknown-none`), and deterministic QEMU UEFI harnesses (`BOOT`, `VM`, `IPC`, `CAPS`, `PORT`, `SURFACE`). Production kernel includes physical frames, W^X 4-level paging, user processes, LAPIC timer preemption, fault containment, live IPC/CAPS self-tests, and opt-in `port-runtime`/`surface-runtime` features embedding the native PORT scene or SURFACE grant inspector + unrelated peer (`SYS_CLOCK_NS`/`SYS_MAP_ANON`). |
 | `runtime/auxos/` | Isolated PORT/SURFACE userspace runtime (`x86_64-auxos-user` target, VM-backed allocator, single-threaded sync, monotonic clock, bundled Inter text/Windfoil, Rune CPU paint path, `procwatch` bridge, native grant inspector scene) plus offline pinned Rune staging tool and cold-QEMU verifiers. Root workspace stays zero-dependency. |
+| `ui/compositor/` | `#![forbid(unsafe_code)]` `no_std` protected compositor policy: system prompt/recovery layers over untrusted surfaces, focus/secure attention, hardware-only prompt approval, surface quotas, domain-scoped clipboard, and shell-termination recovery UI (`COMP`, root workspace member). |
 | `ui/platform/` | `#![forbid(unsafe_code)]` `no_std` surface platform model: double-buffered display handoff with acquire/release completion fences, scoped input endpoint/provenance, grant inspector state, protected approval region validation, and canonical semantic/keyboard fixture projections (`SURFACE`, root workspace member). |
 | `kernel/memory/` | `#![forbid(unsafe_code)]` `no_std` page-table encoding and bounded physical-frame bitmap core with host unit tests (`VM`, root workspace member). |
 | `kernel/ipc/` | `#![forbid(unsafe_code)]` `no_std` fixed-capacity kernel IPC/authority state machine: bounded endpoints, notifications, interrupt routes, cancellation, atomic moves, model differential tests, and live kernel self-test (`IPC`, root workspace member). |
@@ -34,7 +35,7 @@ AuxOS is a standalone operating system built around a Rust capability microkerne
 Requirements: pinned Rust toolchains (`stable` and `nightly`), Apple linker/SDK, Python 3.10+, and QEMU/EDK2 firmware as specified in [build/pins.lock.json](build/pins.lock.json). All verification commands run 100% offline.
 
 ```sh
-# Run the complete aggregate suite (BASE, BOARD, BOOT, VM, PORT, IPC, CAPS, SURFACE, BLOCK, SERV, KEYS, STORE, MEM, SPEC, TASK, RUNE)
+# Run the complete aggregate suite (BASE, BOARD, BOOT, VM, PORT, IPC, CAPS, SURFACE, COMP, BLOCK, SERV, KEYS, STORE, MEM, SPEC, TASK, RUNE)
 ./build/verify.py verify-r0
 
 # Run individual Release 0 task verifiers (isolated outputs under target/verify-out/<TASK>/)
@@ -46,6 +47,7 @@ Requirements: pinned Rust toolchains (`stable` and `nightly`), Apple linker/SDK,
 ./build/verify.py verify-ipc
 ./build/verify.py verify-caps
 ./build/verify.py verify-surface
+./build/verify.py verify-comp
 ./build/verify.py verify-block
 ./build/verify.py verify-serv
 ./build/verify.py verify-keys
@@ -91,3 +93,4 @@ python3 -B planning/ready.py --show BASE
 - [docs/adr/ADR-0012-scoped-memory-facts-provenance-deletions-and-restore-filtering.md](docs/adr/ADR-0012-scoped-memory-facts-provenance-deletions-and-restore-filtering.md)
 - [docs/adr/ADR-0013-port-userspace-runtime-and-cpu-paint.md](docs/adr/ADR-0013-port-userspace-runtime-and-cpu-paint.md)
 - [docs/adr/ADR-0014-surface-display-input-fences-and-grant-inspector.md](docs/adr/ADR-0014-surface-display-input-fences-and-grant-inspector.md)
+- [docs/adr/ADR-0015-protected-compositor-focus-prompts-quotas-clipboard-recovery.md](docs/adr/ADR-0015-protected-compositor-focus-prompts-quotas-clipboard-recovery.md)
