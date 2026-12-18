@@ -145,7 +145,8 @@ pub struct AudioStats {
     pub clipped_samples: u64,
 }
 
-/// Per-input accounting snapshot.
+/// Per-input accounting snapshot. Cumulative counters persist across deactivation
+/// and input-slot reuse; `active`, `muted`, and `queued_frames` reflect current state.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct AudioInputStats {
     pub active: bool,
@@ -204,16 +205,12 @@ impl AudioInput {
         }
     }
 
-    fn reset(&mut self) {
+    fn clear_slot(&mut self) {
         self.active = false;
         self.muted = false;
         self.queue = [AudioFrame::SILENCE; MAX_QUEUED_FRAMES];
         self.head = 0;
         self.len = 0;
-        self.underrun_events = 0;
-        self.underrun_frames = 0;
-        self.overflow_dropped = 0;
-        self.muted_discarded = 0;
     }
 
     fn pop(&mut self) -> Option<AudioFrame> {
@@ -263,7 +260,7 @@ impl AudioMixer {
     pub fn activate_input(&mut self) -> Result<AudioInputId, MediaError> {
         for (index, input) in self.inputs.iter_mut().enumerate() {
             if !input.active {
-                input.reset();
+                input.clear_slot();
                 input.active = true;
                 let id = u8::try_from(index).map_err(|_| MediaError::AudioInputLimit)?;
                 return Ok(id);
@@ -272,7 +269,7 @@ impl AudioMixer {
         Err(MediaError::AudioInputLimit)
     }
 
-    /// Deactivate an input slot, clearing queued audio and per-input counters.
+    /// Deactivate an input slot and clear queued audio, preserving cumulative counters.
     pub fn deactivate_input(&mut self, id: AudioInputId) -> Result<(), MediaError> {
         let index = Self::input_index(id)?;
         let input = self
@@ -282,14 +279,14 @@ impl AudioMixer {
         if !input.active {
             return Err(MediaError::AudioInputInactive);
         }
-        input.reset();
+        input.clear_slot();
         Ok(())
     }
 
     /// Internal infallible release used by the media service on revocation or expiry.
     fn release_slot(&mut self, id: AudioInputId) {
         if let Some(input) = self.inputs.get_mut(usize::from(id)) {
-            input.reset();
+            input.clear_slot();
         }
     }
 
@@ -722,7 +719,6 @@ impl MediaService {
         allow_recording: bool,
         expires_at: u64,
     ) -> Result<GrantInfo, MediaError> {
-        let _expired = self.expire_due();
         if session == 0 {
             return Err(MediaError::InvalidSession);
         }
@@ -743,6 +739,7 @@ impl MediaService {
             .iter()
             .position(Option::is_none)
             .ok_or(MediaError::TooManyGrants)?;
+        let _expired = self.expire_due();
         let entry = GrantEntry {
             id,
             session,
@@ -776,10 +773,10 @@ impl MediaService {
 
     /// Revoke one grant and stop any capture using it. Repeated revocation is idempotent.
     pub fn revoke_grant(&mut self, grant_id: GrantId) -> Result<RevocationReport, MediaError> {
-        let _expired = self.expire_due();
         let grant_slot = self
             .find_grant_index(grant_id)
             .ok_or(MediaError::UnknownGrant)?;
+        let _expired = self.expire_due();
         let mut report = RevocationReport::default();
         if let Some(Some(grant)) = self.grants.get_mut(grant_slot)
             && grant.state == GrantState::Active
@@ -801,10 +798,10 @@ impl MediaService {
 
     /// Revoke every active grant for a session and stop all of its captures.
     pub fn revoke_session(&mut self, session: SessionId) -> Result<RevocationReport, MediaError> {
-        let _expired = self.expire_due();
         if session == 0 {
             return Err(MediaError::InvalidSession);
         }
+        let _expired = self.expire_due();
         let mut report = RevocationReport::default();
         for grant in self.grants.iter_mut().flatten() {
             if grant.session == session && grant.state == GrantState::Active {

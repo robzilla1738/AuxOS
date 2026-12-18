@@ -832,10 +832,10 @@ impl PowerService {
             self.stats.failed_wakes += 1;
             return Err(PowerError::InputUnavailable);
         }
-        let new_epoch = self
-            .power_epoch
-            .checked_add(1)
-            .ok_or(PowerError::EpochOverflow)?;
+        let Some(new_epoch) = self.power_epoch.checked_add(1) else {
+            self.stats.failed_wakes += 1;
+            return Err(PowerError::EpochOverflow);
+        };
         for mount in self.mounts.iter().flatten() {
             if mount.generation == u64::MAX {
                 self.stats.failed_wakes += 1;
@@ -866,6 +866,7 @@ impl PowerService {
                         || mapping.bus_address != record.spec.bus_address
                         || mapping.generation != target_generation
                     {
+                        restored[index] = true;
                         self.rollback_restored_devices(platform, &restored);
                         self.stats.failed_wakes += 1;
                         return Err(PowerError::MappingMismatch(record.spec.id));

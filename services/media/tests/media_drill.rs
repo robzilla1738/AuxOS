@@ -111,6 +111,21 @@ impl CaptureBackend for OversizeBackend {
     }
 }
 
+#[derive(Debug)]
+struct ZeroBackend;
+
+impl CaptureBackend for ZeroBackend {
+    fn capture(
+        &mut self,
+        _device: DeviceId,
+        _kind: CaptureKind,
+        _sequence: u32,
+        _out: &mut [u8],
+    ) -> Result<usize, MediaError> {
+        Ok(0)
+    }
+}
+
 #[derive(Debug, Clone, Copy)]
 struct InferenceLoadFixture {
     total_quantum_ticks: u64,
@@ -294,12 +309,36 @@ fn audio_mixer_bounds_mute_saturation_and_underruns() {
     );
 
     must_ok(mixer.deactivate_input(a));
+    let inactive = must_ok(mixer.input_stats(a));
+    assert!(!inactive.active);
+    assert!(!inactive.muted);
+    assert_eq!(inactive.queued_frames, 0);
+    assert_eq!(inactive.underrun_events, 2);
+    assert_eq!(inactive.underrun_frames, 3);
+    assert_eq!(inactive.overflow_dropped, 3);
     assert_eq!(
-        mixer
-            .input_stats(a)
-            .map(|stats| (stats.active, stats.queued_frames)),
-        Ok((false, 0))
+        inactive.muted_discarded,
+        (MAX_QUEUED_FRAMES + muted_frames.len()) as u64
     );
+
+    let reused = must_ok(mixer.activate_input());
+    assert_eq!(reused, a);
+    let reused_stats = must_ok(mixer.input_stats(reused));
+    assert!(reused_stats.active);
+    assert!(!reused_stats.muted);
+    assert_eq!(reused_stats.queued_frames, 0);
+    assert_eq!(reused_stats.underrun_events, 2);
+    assert_eq!(reused_stats.underrun_frames, 3);
+    assert_eq!(reused_stats.overflow_dropped, 3);
+    assert_eq!(reused_stats.muted_discarded, inactive.muted_discarded);
+    let mut after_reuse = [AudioFrame::new(6, 6); 2];
+    let report = must_ok(mixer.mix(&mut after_reuse));
+    assert_eq!(report.underrun_events, 1);
+    assert_eq!(report.underrun_frames, 2);
+    assert!(after_reuse.iter().all(|frame| frame.is_silent()));
+    let accumulated = must_ok(mixer.input_stats(reused));
+    assert_eq!(accumulated.underrun_events, 3);
+    assert_eq!(accumulated.underrun_frames, 5);
 }
 
 #[test]
@@ -357,6 +396,11 @@ fn grant_scope_revocation_expiry_and_indicator_contract() {
     assert_eq!(mic_grant.state, GrantState::Active);
     assert_eq!(must_ok(service.grant(mic_grant.id)), mic_grant);
     assert_eq!(must_err(service.grant(999)), MediaError::UnknownGrant);
+    assert_eq!(
+        must_err(service.revoke_grant(999)),
+        MediaError::UnknownGrant
+    );
+    assert_eq!(must_err(service.revoke_grant(0)), MediaError::UnknownGrant);
 
     assert_eq!(
         must_err(service.start_capture(mic_grant.id, true)),
@@ -669,12 +713,18 @@ fn bounded_capacities_and_invalid_backend_output_fail_explicitly() {
         must_err(service.capture_camera(grant.id, &mut OversizeBackend, &mut out)),
         MediaError::InvalidCaptureOutput
     );
+    assert_eq!(
+        must_err(service.capture_camera(grant.id, &mut ZeroBackend, &mut out)),
+        MediaError::InvalidCaptureOutput
+    );
     assert!(service.indicator().visible);
     assert!(service.indicator().recording);
     let summary = must_ok(service.stop_capture(grant.id));
     assert_eq!(summary.sequence, 0);
     assert_eq!(summary.frames, 0);
+    assert_eq!(summary.bytes, 0);
     assert_eq!(summary.recorded_frames, 0);
+    assert_eq!(summary.recorded_bytes, 0);
 }
 
 #[test]

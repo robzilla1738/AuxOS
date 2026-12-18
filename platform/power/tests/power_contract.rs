@@ -900,6 +900,7 @@ fn wake_failures_roll_back_and_detect_corruption_and_mapping_mismatch() {
     must_ok(service.unlock_session(hardware_unlock(alice, ALICE, 1)));
     must_ok(service.suspend(145, SuspendReason::LowBattery, &mut platform));
     platform.wrong_mapping = Some(NVME);
+    let quiesce_before_mismatch = platform.quiesce_calls.len();
     assert_eq!(
         must_err(service.wake(
             WakeRequest::trusted(WakeSource::RtcAlarm),
@@ -910,8 +911,16 @@ fn wake_failures_roll_back_and_detect_corruption_and_mapping_mismatch() {
     );
     assert_eq!(service.state(), PowerState::Suspended);
     assert_eq!(service.stats().failed_wakes, 5);
+    assert_eq!(
+        platform.quiesce_calls[quiesce_before_mismatch..],
+        [KEYBOARD, POINTER, NVME],
+        "mismatched restore must be rolled back with prior restores"
+    );
     for id in [KEYBOARD, POINTER, NVME, DISPLAY] {
-        assert_eq!(must_some(service.device(id)).generation, 4);
+        let view = must_some(service.device(id));
+        assert!(!view.mapped);
+        assert!(view.suspended);
+        assert_eq!(view.generation, 4);
     }
     must_ok(service.reconcile());
     let wake_four = must_ok(service.wake(
@@ -945,6 +954,93 @@ fn wake_failures_roll_back_and_detect_corruption_and_mapping_mismatch() {
     assert_eq!(reconciliation.devices_mapped, 4);
     assert_eq!(reconciliation.input_devices_mapped, 2);
     assert_eq!(reconciliation.stale_grants_active, 0);
+}
+
+#[test]
+fn monotonic_regression_does_not_mutate_power_state() {
+    let mut service = new_service();
+    must_ok(service.add_device(device_spec(KEYBOARD, DeviceClass::Input, 1, 0x10)));
+    must_ok(service.add_mount(MOUNT_A));
+    let alice = must_ok(service.create_session(ALICE, 1));
+    let grant = must_ok(service.issue_grant(alice, GrantKind::DataRelease));
+    must_ok(service.write_edit(alice, MOUNT_A, 1, 55));
+    let mut platform = TestPlatform::new();
+
+    assert_eq!(
+        must_err(service.suspend(99, SuspendReason::UserRequest, &mut platform)),
+        PowerError::MonotonicRegression
+    );
+    assert_eq!(service.state(), PowerState::Running);
+    assert!(!must_some(service.session(alice)).locked);
+    assert!(must_ok(service.validate_grant(grant)).active);
+    assert_eq!(service.stats().failed_suspends, 0);
+    assert!(platform.flush_calls.is_empty());
+    assert!(platform.quiesce_calls.is_empty());
+    must_ok(service.reconcile());
+
+    must_ok(service.suspend(105, SuspendReason::UserRequest, &mut platform));
+    assert_eq!(
+        must_err(service.wake(
+            WakeRequest::trusted(WakeSource::PowerButton),
+            104,
+            &mut platform
+        )),
+        PowerError::MonotonicRegression
+    );
+    assert_eq!(service.state(), PowerState::Suspended);
+    assert_eq!(service.stats().failed_wakes, 0);
+    assert!(platform.restore_calls.is_empty());
+    assert!(platform.verify_calls.is_empty());
+    must_ok(service.reconcile());
+
+    let wake = must_ok(service.wake(
+        WakeRequest::trusted(WakeSource::PowerButton),
+        110,
+        &mut platform,
+    ));
+    assert_eq!(wake.devices_restored, 1);
+    assert_eq!(wake.input_devices_restored, 1);
+    assert_eq!(wake.mounts_verified, 1);
+    assert_eq!(wake.sessions_locked, 1);
+    assert_eq!(service.read_edit(MOUNT_A, 1), Some(55));
+}
+
+#[test]
+fn keyboard_or_pointer_wake_requires_registered_input_device() {
+    let mut service = new_service();
+    must_ok(service.add_device(device_spec(NVME, DeviceClass::Storage, 2, 0x20)));
+    let mut platform = TestPlatform::new();
+    must_ok(service.suspend(105, SuspendReason::UserRequest, &mut platform));
+    let restores_before = platform.restore_calls.len();
+
+    assert_eq!(
+        must_err(service.wake(
+            WakeRequest::trusted(WakeSource::Keyboard),
+            110,
+            &mut platform
+        )),
+        PowerError::InputUnavailable
+    );
+    assert_eq!(
+        must_err(service.wake(
+            WakeRequest::trusted(WakeSource::Pointer),
+            111,
+            &mut platform
+        )),
+        PowerError::InputUnavailable
+    );
+    assert_eq!(service.stats().failed_wakes, 2);
+    assert_eq!(service.state(), PowerState::Suspended);
+    assert_eq!(platform.restore_calls.len(), restores_before);
+    must_ok(service.reconcile());
+
+    let wake = must_ok(service.wake(
+        WakeRequest::trusted(WakeSource::RtcAlarm),
+        112,
+        &mut platform,
+    ));
+    assert_eq!(wake.devices_restored, 1);
+    assert_eq!(wake.input_devices_restored, 0);
 }
 
 #[test]
