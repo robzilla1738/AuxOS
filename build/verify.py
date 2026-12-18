@@ -44,6 +44,7 @@ BASE_BUILD_INPUTS = (
     "spec/tasks",
     "ui/compositor",
     "ui/platform",
+    "ui/shell",
     "build/pins.lock.json",
     "build/verify.py",
     "build/fixture",
@@ -71,6 +72,7 @@ TASK_INPUTS = {
     "SURFACE": BASE_BUILD_INPUTS + ("boot", "runtime/auxos", "ui/host"),
     "COMP": BASE_BUILD_INPUTS + ("ui/compositor",),
     "DIRECT": BASE_BUILD_INPUTS + ("services/actions",),
+    "SHELL": BASE_BUILD_INPUTS + ("ui/shell",),
 }
 
 
@@ -636,6 +638,7 @@ ROOT_WORKSPACE_MEMBER_DIRS = (
     "spec/tasks",
     "ui/compositor",
     "ui/platform",
+    "ui/shell",
 )
 
 
@@ -3602,6 +3605,112 @@ def execute_verify_direct(
     return report
 
 
+def execute_verify_shell(
+    pins: dict,
+    pin_report: dict,
+    repo_root: Path,
+    out_dir: Path,
+    invoked_command: list[str],
+) -> dict:
+    shell_dir = repo_root / "ui" / "shell"
+    shell_manifest = shell_dir / "Cargo.toml"
+    shell_lib = shell_dir / "src" / "lib.rs"
+    shell_test = shell_dir / "tests" / "shell_contract.rs"
+    root_manifest = repo_root / "Cargo.toml"
+    require_task_path(shell_manifest, "SHELL")
+    require_task_path(shell_lib, "SHELL")
+    require_task_path(shell_test, "SHELL")
+
+    source_state = git_source_state(repo_root, TASK_INPUTS["SHELL"])
+    logs_dir = out_dir / "logs"
+    env = task_env(pins)
+    stable = pins["rust_host"]["toolchain"]
+    drill_marker = "SHELL_DRILL status=pass"
+
+    with tempfile.TemporaryDirectory(prefix="auxos-shell-verify-") as tmp:
+        tmp_root = Path(tmp)
+        target_dir = tmp_root / "target"
+        clippy_dir = tmp_root / "clippy"
+        fmt_shell = run_checked(
+            [
+                "cargo",
+                f"+{stable}",
+                "fmt",
+                "--manifest-path",
+                str(root_manifest),
+                "-p",
+                "auxos-shell",
+                "--",
+                "--check",
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "shell-fmt.log",
+            label="SHELL cargo fmt",
+        )
+        clippy_shell = run_checked(
+            [
+                "cargo",
+                f"+{stable}",
+                "clippy",
+                "--manifest-path",
+                str(root_manifest),
+                "-p",
+                "auxos-shell",
+                "--all-targets",
+                "--offline",
+                "--locked",
+                "--target-dir",
+                str(clippy_dir),
+                "--",
+                "-D",
+                "warnings",
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "shell-clippy.log",
+            label="SHELL cargo clippy",
+        )
+        test_shell = run_checked(
+            [
+                "cargo",
+                f"+{stable}",
+                "test",
+                "--manifest-path",
+                str(root_manifest),
+                "-p",
+                "auxos-shell",
+                "--offline",
+                "--locked",
+                "--target-dir",
+                str(target_dir),
+                "--",
+                "--nocapture",
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "shell-test.log",
+            label="SHELL cargo test",
+        )
+        log_text = (logs_dir / "shell-test.log").read_text(encoding="utf-8")
+        if drill_marker not in log_text:
+            raise VerificationError("SHELL drill summary marker missing from test log")
+
+    report = task_report_header("SHELL", source_state, invoked_command, pin_report)
+    report["artifacts"] = {
+        "drill_marker": drill_marker,
+        "test_log": "logs/shell-test.log",
+        "test_log_sha256": sha256_file(logs_dir / "shell-test.log"),
+    }
+    report["steps"] = [
+        step_record("shell_fmt", fmt_shell),
+        step_record("shell_clippy", clippy_shell),
+        step_record("shell_test", test_shell),
+    ]
+    write_json(out_dir / "report.json", report)
+    return report
+
+
 TASK_EXECUTORS = {
     "BASE": execute_verify_base,
     "BOARD": execute_verify_board,
@@ -3616,6 +3725,7 @@ TASK_EXECUTORS = {
     "SURFACE": execute_verify_surface,
     "COMP": execute_verify_comp,
     "DIRECT": execute_verify_direct,
+    "SHELL": execute_verify_shell,
     "BLOCK": execute_verify_block,
     "SERV": execute_verify_serv,
     "KEYS": execute_verify_keys,
@@ -3635,6 +3745,7 @@ R0_TASK_ORDER = (
     "SERV",
     "COMP",
     "DIRECT",
+    "SHELL",
     "KEYS",
     "STORE",
     "MEM",
@@ -3708,6 +3819,7 @@ def build_parser() -> argparse.ArgumentParser:
         ("verify-surface", "Run the pin-gated SURFACE display/input/grant-inspector verification suite", "SURFACE"),
         ("verify-comp", "Run the pin-gated COMP compositor policy verification suite", "COMP"),
         ("verify-direct", "Run the pin-gated DIRECT notes-to-draft action verification suite", "DIRECT"),
+        ("verify-shell", "Run the pin-gated SHELL desktop workflow verification suite", "SHELL"),
         ("verify-block", "Run the pin-gated BLOCK verification suite and write isolated report", "BLOCK"),
         ("verify-serv", "Run the pin-gated SERV verification suite and write isolated report", "SERV"),
         ("verify-keys", "Run the pin-gated KEYS verification suite and write isolated report", "KEYS"),
@@ -3755,6 +3867,7 @@ VERIFY_SUBCOMMAND_TO_TASK = {
     "verify-surface": "SURFACE",
     "verify-comp": "COMP",
     "verify-direct": "DIRECT",
+    "verify-shell": "SHELL",
     "verify-block": "BLOCK",
     "verify-serv": "SERV",
     "verify-keys": "KEYS",

@@ -73,6 +73,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "auxos-shell"
+version = "0.1.0"
+dependencies = [
+ "auxos-block-service",
+ "auxos-storage-service",
+]
+
+[[package]]
 name = "auxos-storage-service"
 version = "0.1.0"
 dependencies = [

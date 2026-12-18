@@ -16,6 +16,7 @@ members = [
     "spec/tasks",
     "ui/compositor",
     "ui/platform",
+    "ui/shell",
 ]
 exclude = [
     "boot",
