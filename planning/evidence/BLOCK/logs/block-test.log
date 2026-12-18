@@ -1,0 +1,29 @@
+$ cargo +stable test --manifest-path /private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-block-clean/Cargo.toml -p auxos-block-service --offline --locked --target-dir /var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-block-verify-gdjpr3ro/target -- --nocapture
+exit_code=0
+--- stdout ---
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 3 tests
+test format_publish_update_boot_readonly_and_error_paths ... ok
+test corrupt_media_reported_explicitly_and_valid_root_fallback ... ok
+BLOCK_RECOVERY_DRILL status=pass flush_boundaries_tested=2 crash_plans=4 crash_cases=8 acknowledged_writes_retained=16
+test crash_boundaries_mount_previous_or_next_complete_root_and_retain_writes ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+--- stderr ---
+   Compiling auxos-boot-handoff v0.1.0 (/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-block-clean/boot/handoff)
+   Compiling auxos-block-service v0.1.0 (/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-block-clean/services/block)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.45s
+     Running unittests src/lib.rs (/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-block-verify-gdjpr3ro/target/debug/deps/auxos_block_service-5599db83b2c8ae9b)
+     Running tests/block_recovery.rs (/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-block-verify-gdjpr3ro/target/debug/deps/block_recovery-f7b7565a048227d4)
+   Doc-tests auxos_block_service

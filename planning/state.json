@@ -9,6 +9,14 @@
       "revision": "6cd168a19f48116178818d5ca1f8bfc30b049562",
       "sha256": "838e7d35bf7cb8f5d37e6c0693574c7fb189610b9ed9ade3d1c5c5be20ef26ac"
     },
+    "BLOCK": {
+      "artifact": "evidence/BLOCK/report.json",
+      "command": "python3 -B build/verify.py verify-block --out-dir <clean-clone>/out-block (recorded command in evidence/BLOCK/report.json)",
+      "environment": "macOS aarch64-apple-darwin; rustc stable 1.99.1 (58cf8f9c3, LLVM 23.1.1); Python 3.14.6; offline --locked; 0 external crates; no physical hardware dependency",
+      "review": "Independent clean-clone verification on 3bab9346d79543d30e782a61d31e7c24cd02b75e (fresh git clone, clean_inputs=true): protected build/verify.py verify-block passed fmt, clippy -D warnings, and 3 tests including crash drill with BLOCK_RECOVERY_DRILL status=pass flush_boundaries_tested=2 crash_plans=4 crash_cases=8 acknowledged_writes_retained=16; both flush boundaries interrupted before/after completion for new and updated entries, previous/next complete root mounted, all acknowledged writes retained, corrupt root/manifest/data reported explicitly with valid fallback, read-only boot volume write rejection verified. Clean-clone verify-base also passed on 3bab934.",
+      "revision": "3bab9346d79543d30e782a61d31e7c24cd02b75e",
+      "sha256": "9c041c8216995ce84fb5d00a9d1be685988c7db1056daa9bf497f19589ee9b38"
+    },
     "BOARD": {
       "artifact": "evidence/BOARD/report.json",
       "command": "python3 -B build/verify.py verify-board --out-dir /tmp/final-vsys-out/BOARD",
