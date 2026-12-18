@@ -49,6 +49,14 @@
       "revision": "6782667271dc8e0d71bd8d5f1dc05d73da0cd435",
       "sha256": "419f22f8984ce66737ca27d85f026290b8280e99d04d2b0a3efa0f70858f53f9"
     },
+    "CORPUS": {
+      "artifact": "evidence/CORPUS/report.json",
+      "command": "python3 -B build/verify.py verify-corpus --out-dir <clean-clone>/out-corpus (recorded command in evidence/CORPUS/report.json)",
+      "environment": "macOS aarch64-apple-darwin; Python 3.14.6; offline stdlib-only; 0 external crates",
+      "review": "Independent clean-clone verification on 96906b6c49d93abfb67ea104aeb653a1a9f6c05b (fresh git clone, clean_inputs=true): protected build/verify.py verify-corpus passed 4 unittest tests, isolated deterministic re-freeze byte-identical to frozen corpus_manifest.json/expected_artifacts.jsonl/direct_scripts.jsonl, and run_corpus.py verifying 100 tasks across 5 categories (20 each), 100 development + 1,000 withheld variants (10 per task, all 10/10 passing, threshold >=9), 100% script replay equality/hashes, independent grader acceptance on all 1,100 expected artifacts plus negative controls (tampered digest, unauthorized effect, malformed JSON, mutated rubric), nonzero direct-intervention baseline (4-6 ops; min 4), zero failures/abandoned/unauthorized effects, split hashes and aggregate file/grader hashes published, marker CORPUS_DRILL status=pass tasks=100 categories=5 dev_variants=100 withheld_variants=1000 baseline_nonzero=1 failures=0 unauthorized=0.",
+      "revision": "96906b6c49d93abfb67ea104aeb653a1a9f6c05b",
+      "sha256": "440c5d3561c6f55ac323f25806e090a6e57e376c88a930a3b8a878f8c9d1cde4"
+    },
     "DIRECT": {
       "artifact": "evidence/DIRECT/report.json",
       "command": "python3 -B build/verify.py verify-direct --out-dir <clean-clone>/out-direct (recorded command in evidence/DIRECT/report.json)",

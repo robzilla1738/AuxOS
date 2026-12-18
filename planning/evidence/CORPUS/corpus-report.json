@@ -1,0 +1,126 @@
+{
+  "corpus_id": "auxos-corpus-r3-v1",
+  "counts": {
+    "categories": 5,
+    "category_histogram": {
+      "administration": 220,
+      "media": 220,
+      "research": 220,
+      "software": 220,
+      "writing": 220
+    },
+    "development_variants": 100,
+    "tasks": 100,
+    "total_variants": 1100,
+    "withheld_per_task": 10,
+    "withheld_variants": 1000
+  },
+  "direct_intervention_baseline": {
+    "by_category": {
+      "administration": {
+        "count": 220,
+        "max": 6,
+        "median": 5.5,
+        "min": 5,
+        "total": 1210
+      },
+      "media": {
+        "count": 220,
+        "max": 7,
+        "median": 6.5,
+        "min": 6,
+        "total": 1430
+      },
+      "research": {
+        "count": 220,
+        "max": 5,
+        "median": 4.5,
+        "min": 4,
+        "total": 990
+      },
+      "software": {
+        "count": 220,
+        "max": 6,
+        "median": 5.5,
+        "min": 5,
+        "total": 1210
+      },
+      "writing": {
+        "count": 220,
+        "max": 5,
+        "median": 4.5,
+        "min": 4,
+        "total": 990
+      }
+    },
+    "by_split": {
+      "development": {
+        "count": 100,
+        "max": 7,
+        "median": 5.0,
+        "min": 4,
+        "total": 530
+      },
+      "withheld": {
+        "count": 1000,
+        "max": 7,
+        "median": 5.0,
+        "min": 4,
+        "total": 5300
+      }
+    },
+    "nonzero": true,
+    "overall": {
+      "count": 1100,
+      "max": 7,
+      "median": 5.0,
+      "min": 4,
+      "total": 5830
+    }
+  },
+  "failure_accounting": {
+    "abandoned": 0,
+    "by_reason": {},
+    "failed": 0,
+    "failed_task_ids": [],
+    "failures": [],
+    "retried": 0,
+    "unauthorized_effects": 0
+  },
+  "hashes": {
+    "corpus_manifest_sha256": "d0b4abd3b9f72aada661f8289d70c25a765b5456cc060c862c38eff12279d19d",
+    "direct_script_py_sha256": "cd63cb0e608983ce4c83ceb036a875f72083df441a47a1c756af186376cf2f06",
+    "direct_scripts_jsonl_sha256": "02bf387fae3f4ef209241bc7488e0bc14d895de76eee583eed51ce6de64d804a",
+    "expected_artifacts_jsonl_sha256": "8cd2706220adb308e31b03723aa28737f72d54c6dc7b3dc6a9bc8379e475f7b0",
+    "graders_py_sha256": "a81177aca27fa19c1d7d7b45fb67c5a878da316e4375c437972d0a4f954f284e"
+  },
+  "negative_controls": {
+    "malformed_json_rejected": 11,
+    "rubric_mutation_rejected": 11,
+    "tampered_digest_rejected": 1100,
+    "tampered_digest_total": 1100,
+    "unauthorized_effect_rejected": 1100,
+    "unauthorized_effect_total": 1100
+  },
+  "schema_version": 1,
+  "split": {
+    "development": {
+      "description": "One public development variant per task used for authoring/grading.",
+      "task_count": 100,
+      "variant_count": 100
+    },
+    "withheld": {
+      "description": "Ten withheld variants per task for independent evaluation.",
+      "per_task": 10,
+      "task_count": 100,
+      "variant_count": 1000
+    }
+  },
+  "status": "pass",
+  "task": "CORPUS",
+  "withheld": {
+    "all_tasks_meet_threshold": true,
+    "minimum_passing_variants_required": 9,
+    "tasks_with_10_of_10_passing": 100
+  }
+}

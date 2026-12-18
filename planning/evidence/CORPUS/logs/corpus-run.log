@@ -1,0 +1,5 @@
+$ /opt/homebrew/opt/python@3.14/bin/python3.14 -B /private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-corpus-clean/verify/outcomes/run_corpus.py --frozen /private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-corpus-clean/verify/outcomes/frozen --report /private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-corpus-clean/out-corpus/corpus-report.json
+exit_code=0
+--- stdout ---
+CORPUS_DRILL status=pass tasks=100 categories=5 dev_variants=100 withheld_variants=1000 baseline_nonzero=1 failures=0 unauthorized=0
+--- stderr ---

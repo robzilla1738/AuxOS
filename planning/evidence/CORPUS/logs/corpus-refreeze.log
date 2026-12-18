@@ -1,0 +1,5 @@
+$ /opt/homebrew/opt/python@3.14/bin/python3.14 -B /private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-corpus-clean/verify/outcomes/corpus.py --out /var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-corpus-verify-lnntljx6/frozen
+exit_code=0
+--- stdout ---
+{"direct_scripts_sha256": "02bf387fae3f4ef209241bc7488e0bc14d895de76eee583eed51ce6de64d804a", "expected_artifacts_sha256": "8cd2706220adb308e31b03723aa28737f72d54c6dc7b3dc6a9bc8379e475f7b0", "manifest_sha256": "d0b4abd3b9f72aada661f8289d70c25a765b5456cc060c862c38eff12279d19d", "tasks": 100, "variants": 1100}
+--- stderr ---

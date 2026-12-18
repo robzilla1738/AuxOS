@@ -1,0 +1,13 @@
+$ /opt/homebrew/opt/python@3.14/bin/python3.14 -B -m unittest discover -s /private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-corpus-clean/verify/outcomes/tests -v
+exit_code=0
+--- stdout ---
+--- stderr ---
+test_corpus_report_has_zero_failures_and_published_accounting (test_corpus.CorpusTests.test_corpus_report_has_zero_failures_and_published_accounting) ... ok
+test_frozen_files_reproduce_deterministically_and_scripts_replay (test_corpus.CorpusTests.test_frozen_files_reproduce_deterministically_and_scripts_replay) ... ok
+test_independent_graders_accept_all_expected_and_reject_negative_variants (test_corpus.CorpusTests.test_independent_graders_accept_all_expected_and_reject_negative_variants) ... ok
+test_manifest_counts_hashes_split_and_categories (test_corpus.CorpusTests.test_manifest_counts_hashes_split_and_categories) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.167s
+
+OK

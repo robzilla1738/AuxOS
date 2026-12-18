@@ -1,0 +1,178 @@
+{
+  "artifacts": {
+    "corpus_manifest_sha256": "d0b4abd3b9f72aada661f8289d70c25a765b5456cc060c862c38eff12279d19d",
+    "corpus_report": "corpus-report.json",
+    "corpus_report_sha256": "6b60037b221a864412d37ec06d4ead1a8736fd59a63ed0e19674c57a20556f32",
+    "counts": {
+      "categories": 5,
+      "category_histogram": {
+        "administration": 220,
+        "media": 220,
+        "research": 220,
+        "software": 220,
+        "writing": 220
+      },
+      "development_variants": 100,
+      "tasks": 100,
+      "total_variants": 1100,
+      "withheld_per_task": 10,
+      "withheld_variants": 1000
+    },
+    "direct_intervention_baseline": {
+      "by_category": {
+        "administration": {
+          "count": 220,
+          "max": 6,
+          "median": 5.5,
+          "min": 5,
+          "total": 1210
+        },
+        "media": {
+          "count": 220,
+          "max": 7,
+          "median": 6.5,
+          "min": 6,
+          "total": 1430
+        },
+        "research": {
+          "count": 220,
+          "max": 5,
+          "median": 4.5,
+          "min": 4,
+          "total": 990
+        },
+        "software": {
+          "count": 220,
+          "max": 6,
+          "median": 5.5,
+          "min": 5,
+          "total": 1210
+        },
+        "writing": {
+          "count": 220,
+          "max": 5,
+          "median": 4.5,
+          "min": 4,
+          "total": 990
+        }
+      },
+      "by_split": {
+        "development": {
+          "count": 100,
+          "max": 7,
+          "median": 5.0,
+          "min": 4,
+          "total": 530
+        },
+        "withheld": {
+          "count": 1000,
+          "max": 7,
+          "median": 5.0,
+          "min": 4,
+          "total": 5300
+        }
+      },
+      "nonzero": true,
+      "overall": {
+        "count": 1100,
+        "max": 7,
+        "median": 5.0,
+        "min": 4,
+        "total": 5830
+      }
+    },
+    "direct_scripts_sha256": "02bf387fae3f4ef209241bc7488e0bc14d895de76eee583eed51ce6de64d804a",
+    "drill_marker": "CORPUS_DRILL status=pass",
+    "expected_artifacts_sha256": "8cd2706220adb308e31b03723aa28737f72d54c6dc7b3dc6a9bc8379e475f7b0",
+    "failure_accounting": {
+      "abandoned": 0,
+      "by_reason": {},
+      "failed": 0,
+      "failed_task_ids": [],
+      "failures": [],
+      "retried": 0,
+      "unauthorized_effects": 0
+    },
+    "negative_controls": {
+      "malformed_json_rejected": 11,
+      "rubric_mutation_rejected": 11,
+      "tampered_digest_rejected": 1100,
+      "tampered_digest_total": 1100,
+      "unauthorized_effect_rejected": 1100,
+      "unauthorized_effect_total": 1100
+    },
+    "withheld": {
+      "all_tasks_meet_threshold": true,
+      "minimum_passing_variants_required": 9,
+      "tasks_with_10_of_10_passing": 100
+    }
+  },
+  "clean_inputs": true,
+  "command": [
+    "/opt/homebrew/opt/python@3.14/bin/python3.14",
+    "/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-corpus-clean/build/verify.py",
+    "verify-corpus",
+    "--out-dir",
+    "/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-corpus-clean/out-corpus"
+  ],
+  "dirty_inputs": [],
+  "pins": {
+    "cargo_dependencies": {
+      "external_package_count": 0,
+      "lockfile_sha256": "95837c847638bae36693afc1b33eeb763650df964905168a7c8805fa3f05d14a",
+      "package_count": 16
+    },
+    "darwin_linker": {
+      "cc_version": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+      "ld_project": "ld-27106.1",
+      "sdk_build_version": "26B118",
+      "sdk_version": "27.2"
+    },
+    "firmware_sha256": {
+      "edk2_i386_vars": "5d2ac383371b408398accee7ec27c8c09ea5b74a0de0ceea6513388b15be5d1e",
+      "edk2_x86_64_code": "33090cc07675baa5190d9f1e84bf5176b33bcbfa9bacac522961150cdb6dbb2a"
+    },
+    "handoff_sha256": {
+      "graph": "2bd548987a4bcdeac68cde117d3650c2da16a1d62aa03c3e46f47b87acd5248b",
+      "roadmap": "cc022a25f98047c03b00b5640622f03da71aeadfda2b5412c81925acfa282c7b"
+    },
+    "pins_manifest_sha256": "91c1ffe6aeb6306aaa9fe9eee11ec489eabc354a966b8504f43439d3a6e7787f",
+    "python": "3.14",
+    "qemu_version": "10.2.1",
+    "rust_host": {
+      "commit_hash": "58cf8f9c35b355199727627d07ae34a4e2846d67",
+      "host": "aarch64-apple-darwin",
+      "llvm_version": "23.1.1",
+      "release": "1.99.1",
+      "toolchain": "stable"
+    },
+    "rust_kernel_nightly": {
+      "commit_hash": "4d56d8a174171b8c8cdb218d8c633e3aa280b647",
+      "host": "aarch64-apple-darwin",
+      "llvm_version": "23.1.7",
+      "release": "1.102.0-nightly",
+      "toolchain": "nightly"
+    },
+    "source_date_epoch": 1760313600
+  },
+  "revision": "96906b6c49d93abfb67ea104aeb653a1a9f6c05b",
+  "status": "passed",
+  "steps": [
+    {
+      "log_file": "corpus-unittest.log",
+      "log_sha256": "b2dbb1084d8587168c40722f05aceb540ed59b291796cf9e388e6a6d768c6633",
+      "name": "corpus_unittest"
+    },
+    {
+      "log_file": "corpus-refreeze.log",
+      "log_sha256": "20f1048d6d8e7f0d88b77e93a12b69e3890989c854b14ec585382e59c1262a98",
+      "name": "corpus_refreeze"
+    },
+    {
+      "log_file": "corpus-run.log",
+      "log_sha256": "22c02dd44ccf8346064a3e0fe6e2c1d8e797cdceb1f1bd36c6d8fc898e08e4a0",
+      "name": "corpus_run"
+    }
+  ],
+  "task": "CORPUS"
+}
