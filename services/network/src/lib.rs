@@ -599,6 +599,9 @@ impl NetworkService {
 
     /// Provision a socket only if the caller holds an unexpired grant for the
     /// exact declared destination and the supplied clock sample is valid.
+    ///
+    /// Denied requests leave the clock history untouched so rejected or
+    /// unauthorized samples cannot poison later legitimate operations.
     pub fn provision_socket(
         &mut self,
         principal: PrincipalId,
@@ -622,7 +625,8 @@ impl NetworkService {
         request: Endpoint,
         clock: ClockSample,
     ) -> Result<SocketHandle, NetworkError> {
-        let time = self.clock.validate(clock)?;
+        let mut next_clock = self.clock;
+        let time = next_clock.validate(clock)?;
         let grant = match self.find_grant(grant_id) {
             Some(grant) => *grant,
             None => return Err(NetworkError::MissingGrant),
@@ -642,14 +646,12 @@ impl NetworkService {
             None => return Err(NetworkError::SocketLimit),
         };
         let slot = u8::try_from(slot_index).map_err(|_| NetworkError::SocketLimit)?;
-        let generation = match self.next_generation.checked_add(1) {
-            Some(next) => {
-                let current = self.next_generation;
-                self.next_generation = next;
-                current
-            }
-            None => return Err(NetworkError::GenerationExhausted),
-        };
+        let next_generation = self
+            .next_generation
+            .checked_add(1)
+            .ok_or(NetworkError::GenerationExhausted)?;
+        let generation = self.next_generation;
+        self.next_generation = next_generation;
         let handle = SocketHandle { slot, generation };
         self.sockets[slot_index] = Some(SocketEntry {
             handle,
@@ -659,11 +661,26 @@ impl NetworkService {
             resolved,
         });
         self.sockets_provisioned = self.sockets_provisioned.saturating_add(1);
+        self.clock = next_clock;
         Ok(handle)
     }
 
     /// Close a provisioned socket owned by `principal`.
     pub fn close_socket(
+        &mut self,
+        principal: PrincipalId,
+        handle: SocketHandle,
+    ) -> Result<(), NetworkError> {
+        match self.try_close_socket(principal, handle) {
+            Ok(()) => Ok(()),
+            Err(error) => {
+                self.denied_operations = self.denied_operations.saturating_add(1);
+                Err(error)
+            }
+        }
+    }
+
+    fn try_close_socket(
         &mut self,
         principal: PrincipalId,
         handle: SocketHandle,
@@ -713,7 +730,8 @@ impl NetworkService {
         server: &mut FixtureServer,
         response_out: &mut [u8],
     ) -> Result<usize, NetworkError> {
-        let time = self.clock.validate(request.clock)?;
+        let mut next_clock = self.clock;
+        let time = next_clock.validate(request.clock)?;
         if request.payload.len() > MAX_MESSAGE_BYTES {
             return Err(NetworkError::PayloadTooLarge);
         }
@@ -731,11 +749,16 @@ impl NetworkService {
         if entry.principal != principal {
             return Err(NetworkError::InvalidSocket);
         }
-        let outcome = self.dispatch_exchange(&entry, time, request, server, response_out);
-        if outcome.is_err() {
-            self.sockets[index] = None;
+        match self.dispatch_exchange(&entry, time, request, server, response_out) {
+            Ok(length) => {
+                self.clock = next_clock;
+                Ok(length)
+            }
+            Err(error) => {
+                self.sockets[index] = None;
+                Err(error)
+            }
         }
-        outcome
     }
 
     fn dispatch_exchange(

@@ -37,7 +37,8 @@ against a block-device trait and deterministic simulated disks.
 - **Freshness**: install paths (`stage_release`, `activate_staged`) require
   `issued_at <= now < expires_at`, key state `Active`, `now` inside the key validity interval,
   `issued_at` inside the key interval, and a strictly increasing `metadata_serial` above the
-  persisted freshness floor. Expired metadata returns `MetadataExpired`; future metadata
+  persisted freshness floor (enforced when staging; `activate_staged` verifies the staged
+  serial still equals that persisted floor). Expired metadata returns `MetadataExpired`; future metadata
   returns `MetadataFromFuture`; reused/lower serials return `StaleMetadata`. Exact re-staging
   of the same signed metadata after an interrupted payload write resumes idempotently.
 - **Immutable A/B slots**: slots `A` and `B` each have a monotonic `generation`, signed
@@ -78,10 +79,13 @@ against a block-device trait and deterministic simulated disks.
   `Staged` state, verifies Active, and if Active fails because of a revoked/untrusted signer,
   schema mismatch, or corrupt payload, attempts fallback to a verified schema-compatible
   `Previous` slot and persists the fallback. For `CorruptPayload`, it first clears the failed
-  slot's payload entries (each as empty checksummed entries) before publishing the fallback
-  state, so corruption does not get copied during the block service's copy-on-write publish.
-  Without a trusted fallback it returns `RecoveryRequired` and does not boot the rejected
-  slot.
+  slot's payload entries (corrupt entries first, each as an empty checksummed entry) before
+  publishing the fallback state, so a corrupt entry is not copied during the block service's
+  copy-on-write publish; corrupt staged entries are cleared the same way before discarding
+  staging. Because block publication verifies every copied entry, simultaneous corruption of
+  multiple component entries cannot be batch-cleared and fails closed with
+  `Device(CorruptMedia)`. Without a trusted fallback it returns `RecoveryRequired` and does
+  not boot the rejected slot.
 - **State/durability format**: `STATE_ENTRY_ID = 1` holds magic `AUXUPD01`, state schema `1`,
   payload length, fixed-width state payload (slots, keyring, floors, checkpoint), and a
   SHA-256 trailer. Unknown state schemas return `UnsupportedStateSchema`; corruption returns
@@ -139,10 +143,12 @@ UPDATE_DRILL status=pass crash_plans=16 crash_cases=16 activation_boundaries=4 s
 Coverage: full stage+activate crash matrix over all 8 flush boundaries (16 plans: before/after
 each flush), explicit activation-only boundary mapping (old Active survives before the second
 flush; new Active commits after the second flush), stale/expired/future metadata, corrupt
-payload at staging and activation, offline fallback after active payload corruption with
-persisted recovery and follow-up updates, key rotation/retirement/revocation and keyring
-capacity, compatible rollback before schema migration, backward-compatible rollback after
-migration, rejected incompatible rollback, rejected downgrade, and rejected versions never
+payload at staging and activation (first and second component entries), interrupted payload
+write resume after reopen, offline fallback after active payload corruption (including second
+component) and revoked active signer with persisted recovery and follow-up updates, key
+rotation/retirement/revocation and keyring capacity with negative rotation validation,
+compatible rollback before schema migration, backward-compatible rollback after migration,
+rejected incompatible rollback, rejected downgrade, and rejected versions never
 becoming active. `SimDisk` and crash plans live only in `tests/update_drill.rs`.
 
 ## Hardware / Physical Blockers

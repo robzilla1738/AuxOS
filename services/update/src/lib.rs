@@ -1119,22 +1119,105 @@ impl<S: BlockDevice> UpdateService<S> {
         Ok(())
     }
 
+    /// Check whether one slot payload entry currently matches its signed descriptor.
+    /// Missing, truncated, or checksum-corrupt entries are reported as invalid rather
+    /// than as device errors; real block-device failures still propagate.
+    fn slot_payload_entry_valid(
+        &self,
+        slot: Slot,
+        metadata: &ReleaseMetadata,
+        index: usize,
+    ) -> Result<bool, UpdateError> {
+        let component = metadata.components[index];
+        let expected_len =
+            usize::try_from(component.length).map_err(|_| UpdateError::CorruptPayload)?;
+        if expected_len > MAX_COMPONENT_BYTES {
+            return Ok(false);
+        }
+        let mut buffer = [0u8; MAX_COMPONENT_BYTES];
+        let entry_id = component_entry_id(slot, index)?;
+        match self.block.read_entry(entry_id, &mut buffer) {
+            Ok(read) => {
+                Ok(read == expected_len && Sha256::digest(&buffer[..read]) == component.sha256)
+            }
+            Err(error) => match map_payload_read(error) {
+                UpdateError::CorruptPayload => Ok(false),
+                other => Err(other),
+            },
+        }
+    }
+
+    fn invalid_slot_payload_entries(
+        &self,
+        slot: Slot,
+        metadata: &ReleaseMetadata,
+    ) -> Result<[bool; MAX_COMPONENTS], UpdateError> {
+        let count = usize::from(metadata.component_count);
+        if count == 0 || count > MAX_COMPONENTS {
+            return Err(UpdateError::CorruptMetadata);
+        }
+        let mut invalid = [false; MAX_COMPONENTS];
+        let mut index = 0usize;
+        while index < count {
+            invalid[index] = !self.slot_payload_entry_valid(slot, metadata, index)?;
+            index += 1;
+        }
+        Ok(invalid)
+    }
+
     fn clear_slot_entries(
         &mut self,
         slot: Slot,
         metadata: &ReleaseMetadata,
     ) -> Result<(), UpdateError> {
+        let invalid = self.invalid_slot_payload_entries(slot, metadata)?;
         let count = usize::from(metadata.component_count);
-        if count == 0 || count > MAX_COMPONENTS {
-            return Err(UpdateError::CorruptMetadata);
+        // Copy-on-write publication verifies every other copied entry. Replacing an
+        // invalid entry first avoids copying that corruption; clearing valid entries
+        // afterwards is safe because the manifest no longer references corrupt data.
+        // If more than one component entry is corrupt, publication still fails closed
+        // on the copied corrupt entry because the block layer cannot batch-clear ids.
+        let mut pass = 0usize;
+        while pass < 2 {
+            let mut index = 0usize;
+            while index < count {
+                let clear_now = if pass == 0 {
+                    invalid[index]
+                } else {
+                    !invalid[index]
+                };
+                if clear_now {
+                    let entry_id = component_entry_id(slot, index)?;
+                    let _ = self
+                        .block
+                        .publish_entry(entry_id, b"")
+                        .map_err(UpdateError::Device)?;
+                }
+                index += 1;
+            }
+            pass += 1;
         }
+        Ok(())
+    }
+
+    /// Clear only invalid payload entries so discarding corrupt staged state does
+    /// not fail by copying an invalid entry during copy-on-write publication.
+    fn clear_invalid_slot_entries(
+        &mut self,
+        slot: Slot,
+        metadata: &ReleaseMetadata,
+    ) -> Result<(), UpdateError> {
+        let invalid = self.invalid_slot_payload_entries(slot, metadata)?;
+        let count = usize::from(metadata.component_count);
         let mut index = 0usize;
         while index < count {
-            let entry_id = component_entry_id(slot, index)?;
-            let _ = self
-                .block
-                .publish_entry(entry_id, b"")
-                .map_err(UpdateError::Device)?;
+            if invalid[index] {
+                let entry_id = component_entry_id(slot, index)?;
+                let _ = self
+                    .block
+                    .publish_entry(entry_id, b"")
+                    .map_err(UpdateError::Device)?;
+            }
             index += 1;
         }
         Ok(())
@@ -1478,6 +1561,9 @@ impl<S: BlockDevice> UpdateService<S> {
         let mut index = 0usize;
         while index < 2 {
             if cleared_staged.slots[index].status == SlotStatus::Staged {
+                let slot = slot_from_index(index)?;
+                let metadata = cleared_staged.slots[index].metadata;
+                self.clear_invalid_slot_entries(slot, &metadata)?;
                 cleared_staged.slots[index] = SlotRecord::empty();
                 discarded_staged = true;
             }

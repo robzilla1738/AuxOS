@@ -7,9 +7,9 @@ validation, and endpoint restrictions.
 
 ## API
 
-- **`HostName` / `Endpoint`**: canonical lowercase hostname parser (ASCII letters,
-  digits, hyphen, dot; bounded length) and exact `host:port` destination with non-zero
-  port validation.
+- **`HostName` / `Endpoint`**: canonical lowercase hostname parser (lowercase ASCII
+  letters, digits, hyphen, dot; bounded length) and exact `host:port` destination with
+  non-zero port validation.
 - **`ClockSample`, `ClockValidator`, `ValidatedTime`**: caller supplies Unix seconds,
   monotonic ticks, and uncertainty seconds. `ClockValidator::validate` rejects excessive
   uncertainty (`ClockUncertain`), monotonic tick regression (`MonotonicRegression`), and
@@ -33,7 +33,8 @@ validation, and endpoint restrictions.
   - `close_socket(principal, handle)` releases a socket owned by the caller. Stale or
     foreign handles return `InvalidSocket` without closing another principal's socket.
   - Observability: `active_socket_count()`, `sockets_provisioned()`,
-    `completed_exchanges()`, `denied_operations()`.
+    `completed_exchanges()`, `denied_operations()` (which counts every denied
+    provisioning, exchange, or close attempt, including stale/foreign closes).
 - **`Certificate` / `TrustAnchor`**: fixture certificate bound to server name and
   validity interval, authenticated by issuer HMAC-SHA256. `TrustAnchor::verify` checks
   issuer MAC in constant time, hostname equality, and validity interval narrowed by
@@ -49,8 +50,9 @@ validation, and endpoint restrictions.
 
 1. **Every exchange requires an active, unexpired grant for the exact principal and
    declared `host:port`.** Missing grant id, wrong principal, wrong host, or wrong port
-   returns `MissingGrant`, `GrantPrincipalMismatch`, or `UndeclaredDestination` with no
-   socket allocation or server contact.
+   on provisioning returns `MissingGrant`, `GrantPrincipalMismatch`, or
+   `UndeclaredDestination`; exchanging on a foreign or stale handle returns
+   `InvalidSocket`. All of these deny with no socket allocation or server contact.
 2. **Endpoint restrictions are exact-match and resolved before dispatch.** The requested
    endpoint must equal the grant endpoint, the host must resolve through the configured
    DNS fixture, and the server must be bound to the same endpoint. No wildcard hosts or
@@ -68,11 +70,11 @@ validation, and endpoint restrictions.
    finish MACs bind endpoint, nonces, and certificate MAC. HKDF derives separate request
    and response keys and AEAD nonces; AEAD AAD binds direction, endpoint, nonces, and
    certificate MAC. Transcript construction is length-prefixed and bounded.
-7. **Failures cannot silently relax policy.** Rejected clock samples leave clock
-   history unchanged; denied operations never mutate grants, resolver records, or trust
-   anchors, never allocate unauthorized sockets, and never mark an exchange complete.
-   Post-resolution exchange failures invalidate the socket and keep the server from
-   treating the exchange as complete.
+7. **Failures cannot silently relax policy.** Rejected clock samples and denied
+   operations leave clock history unchanged. Denied operations never mutate grants,
+   resolver records, or trust anchors, never allocate unauthorized sockets, and never
+   mark an exchange complete. Post-resolution exchange failures invalidate the socket
+   and keep the server from treating the exchange as complete.
 
 ## Software Fixture Scope
 

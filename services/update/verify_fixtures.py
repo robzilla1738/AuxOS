@@ -39,7 +39,12 @@ def main() -> None:
         if not isinstance(entry, dict):
             fail("key_not_object")
         key_id = entry.get("id")
-        if not isinstance(key_id, int) or key_id <= 0 or key_id in seen_ids:
+        if (
+            isinstance(key_id, bool)
+            or not isinstance(key_id, int)
+            or key_id <= 0
+            or key_id in seen_ids
+        ):
             fail("invalid_or_duplicate_id")
         seen_ids.add(key_id)
         secret = entry.get("secret_hex")
@@ -55,6 +60,9 @@ def main() -> None:
         role = entry.get("role")
         if not isinstance(role, str) or "test" not in role.lower():
             fail("role_missing_test_label")
+
+    if seen_ids != {1, 2, 3}:
+        fail("unexpected_key_ids")
 
     print(
         "UPDATE_FIXTURE_CHECK status=pass "

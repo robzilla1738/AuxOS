@@ -942,6 +942,237 @@ fn scenario_state_envelope_and_fixture() {
     assert_eq!(stage.slot, Slot::B);
 }
 
+fn scenario_second_component_corruption_and_recovery() {
+    // Corrupt second active payload still triggers fallback and persists recovery.
+    let mut service = fresh_v1();
+    let v2 = signed(&KEY1, meta_full(2, 2, 1, (150, 2000), (1, 1, 1), V2A, V2B));
+    let _ = must_ok(service.stage_release(&v2, &[V2A, V2B], 160));
+    let _ = must_ok(service.activate_staged(170));
+    assert_boot_active(&service, Slot::B, 2);
+    let hits = corrupt_marker(service.device_mut(), V2B);
+    assert!(hits > 0);
+    match must_ok(service.verified_boot()) {
+        BootDecision::BootFallback {
+            slot,
+            version,
+            components,
+            failed_slot,
+            failure,
+        } => {
+            assert_eq!(slot, Slot::A);
+            assert_eq!(version, 1);
+            assert_eq!(components, 2);
+            assert_eq!(failed_slot, Slot::B);
+            assert_eq!(failure, UpdateError::CorruptPayload);
+        }
+        BootDecision::BootActive { .. } | BootDecision::Recovery { .. } => unreachable!(),
+    }
+    let recovery = must_ok(service.offline_recover());
+    assert!(recovery.cleared_invalid_slot);
+    assert!(!recovery.discarded_staged);
+    assert_eq!(
+        recovery.outcome,
+        RecoveryOutcome::FellBack {
+            slot: Slot::A,
+            version: 1,
+            from_slot: Slot::B,
+            failed_version: 2,
+            reason: UpdateError::CorruptPayload,
+        }
+    );
+    assert_v1_active(&service);
+    assert_eq!(service.previous_slot(), None);
+    assert_eq!(service.slot_status(Slot::B), SlotStatus::Empty);
+    let disk = service.into_device();
+    let reopened = must_ok(UpdateService::open(disk));
+    assert_v1_active(&reopened);
+
+    // Corrupt second staged payload is detected at activation and discarded.
+    let mut staged = fresh_v1();
+    let _ = must_ok(staged.stage_release(&v2, &[V2A, V2B], 160));
+    let hits = corrupt_marker(staged.device_mut(), V2B);
+    assert!(hits > 0);
+    assert_eq!(
+        must_err(staged.activate_staged(170)),
+        UpdateError::CorruptPayload
+    );
+    assert_v1_active(&staged);
+    assert_eq!(staged.staged_slot(), Some(Slot::B));
+    let discard = must_ok(staged.offline_recover());
+    assert!(discard.discarded_staged);
+    assert_eq!(
+        discard.outcome,
+        RecoveryOutcome::ActiveVerified {
+            slot: Slot::A,
+            version: 1,
+        }
+    );
+    assert_eq!(staged.slot_status(Slot::B), SlotStatus::Empty);
+}
+
+fn scenario_revoked_signer_recovery_and_key_validation() {
+    let mut service = must_ok(UpdateService::format(
+        SimDisk::new(SCRATCH_SECTORS as usize),
+        &[key1(), KeyRecord::active(2, KEY2, 0, u64::MAX)],
+    ));
+    let v1 = signed(&KEY1, meta(1, 1, 1, V1A, V1B));
+    let _ = must_ok(service.stage_release(&v1, &[V1A, V1B], 100));
+    let _ = must_ok(service.activate_staged(110));
+    let v2 = signed(&KEY2, meta_full(2, 2, 2, (150, 2000), (1, 1, 1), V2A, V2B));
+    let _ = must_ok(service.stage_release(&v2, &[V2A, V2B], 160));
+    let _ = must_ok(service.activate_staged(170));
+    assert_boot_active(&service, Slot::B, 2);
+    must_ok(service.revoke_signing_key(2));
+    match must_ok(service.verified_boot()) {
+        BootDecision::BootFallback {
+            slot,
+            version,
+            failed_slot,
+            failure,
+            ..
+        } => {
+            assert_eq!(slot, Slot::A);
+            assert_eq!(version, 1);
+            assert_eq!(failed_slot, Slot::B);
+            assert_eq!(failure, UpdateError::SigningKeyRevoked);
+        }
+        BootDecision::BootActive { .. } | BootDecision::Recovery { .. } => unreachable!(),
+    }
+    let recovery = must_ok(service.offline_recover());
+    assert!(!recovery.cleared_invalid_slot);
+    assert!(!recovery.discarded_staged);
+    assert_eq!(
+        recovery.outcome,
+        RecoveryOutcome::FellBack {
+            slot: Slot::A,
+            version: 1,
+            from_slot: Slot::B,
+            failed_version: 2,
+            reason: UpdateError::SigningKeyRevoked,
+        }
+    );
+    assert_v1_active(&service);
+    assert_eq!(service.slot_status(Slot::B), SlotStatus::Empty);
+    let v3 = signed(&KEY1, meta_full(3, 3, 1, (200, 2000), (1, 1, 1), V3A, V3B));
+    let stage = must_ok(service.stage_release(&v3, &[V3A, V3B], 200));
+    assert_eq!(stage.slot, Slot::B);
+    let _ = must_ok(service.activate_staged(210));
+    assert_boot_active(&service, Slot::B, 3);
+
+    // Rotation validation failures leave the keyring unchanged.
+    let mut service = fresh_v1();
+    assert_eq!(
+        must_err(service.rotate_signing_key(
+            200,
+            KeyRecord::active(2, [0u8; 32], 0, u64::MAX),
+            300,
+        )),
+        UpdateError::InvalidKey
+    );
+    assert_eq!(
+        must_err(service.rotate_signing_key(200, KeyRecord::retired(2, KEY2, 0, u64::MAX), 300,)),
+        UpdateError::InvalidKey
+    );
+    assert_eq!(
+        must_err(service.rotate_signing_key(200, KeyRecord::active(2, KEY2, 300, u64::MAX), 400,)),
+        UpdateError::InvalidKey
+    );
+    assert_eq!(
+        must_err(service.rotate_signing_key(200, KeyRecord::active(2, KEY2, 200, 200), 300,)),
+        UpdateError::InvalidKey
+    );
+    assert_eq!(
+        must_err(service.rotate_signing_key(200, KeyRecord::active(1, KEY2, 0, u64::MAX), 300,)),
+        UpdateError::DuplicateKeyId
+    );
+    assert_eq!(
+        must_err(service.rotate_signing_key(200, KeyRecord::active(2, KEY2, 0, u64::MAX), 200,)),
+        UpdateError::InvalidArgument
+    );
+    assert_eq!(service.key_count(), 1);
+    assert_eq!(service.key_state(1), Some(KeyState::Active));
+    assert_eq!(service.key_state(2), None);
+    let mut old_key = format_fresh(KeyRecord::active(1, KEY1, 250, 1000));
+    assert_eq!(
+        must_err(old_key.rotate_signing_key(200, KeyRecord::active(2, KEY2, 0, 1000), 220,)),
+        UpdateError::InvalidArgument
+    );
+    assert_eq!(old_key.key_count(), 1);
+
+    // Revocation is idempotent and unknown key ids fail explicitly.
+    let mut service = fresh_v1();
+    assert_eq!(
+        must_err(service.revoke_signing_key(9)),
+        UpdateError::SigningKeyNotFound
+    );
+    must_ok(service.revoke_signing_key(1));
+    assert_eq!(service.key_state(1), Some(KeyState::Revoked));
+    must_ok(service.revoke_signing_key(1));
+    assert_eq!(service.key_count(), 1);
+
+    // Fresh volume error paths and checkpoint bounds.
+    let mut empty = format_fresh(key1());
+    assert_eq!(
+        must_err(empty.activate_staged(110)),
+        UpdateError::NoStagedUpdate
+    );
+    assert_eq!(
+        must_err(empty.rollback_to_previous(110)),
+        UpdateError::NoPreviousSlot
+    );
+    assert_eq!(
+        must_err(empty.commit_schema_checkpoint(1)),
+        UpdateError::NoActiveRelease
+    );
+    let mut buffer = [0u8; 32];
+    assert_eq!(
+        must_err(empty.read_verified_component(Slot::A, 0, &mut buffer)),
+        UpdateError::NoActiveRelease
+    );
+    let mut service = fresh_v1();
+    assert_eq!(
+        must_err(service.activate_staged(120)),
+        UpdateError::NoStagedUpdate
+    );
+    assert_eq!(
+        must_err(service.rollback_to_previous(120)),
+        UpdateError::NoPreviousSlot
+    );
+    assert_eq!(
+        must_err(service.commit_schema_checkpoint(5)),
+        UpdateError::UnsupportedSchema
+    );
+    assert_eq!(
+        must_err(service.commit_schema_checkpoint(0)),
+        UpdateError::CheckpointRegression
+    );
+}
+
+fn scenario_resume_after_interrupted_payload_write() {
+    let baseline = fresh_v1();
+    let baseline_durable = baseline.into_device().durable;
+    let v2 = signed(&KEY1, meta_full(2, 2, 1, (190, 2000), (1, 1, 1), V2A, V2B));
+    let mut crashed = open_from_durable(&baseline_durable, Some(CrashPlan::BeforeFlush(3)));
+    assert_eq!(
+        must_err(crashed.stage_release(&v2, &[V2A, V2B], 200)),
+        UpdateError::Device(BlockError::Io)
+    );
+    let durable = crashed.into_device().durable;
+    let mut resumed = open_from_durable(&durable, None);
+    assert_eq!(resumed.staged_slot(), Some(Slot::B));
+    assert_eq!(resumed.active_version(), Some(1));
+    let receipt = must_ok(resumed.stage_release(&v2, &[V2A, V2B], 205));
+    assert!(receipt.resumed);
+    assert_eq!(receipt.slot, Slot::B);
+    assert_eq!(receipt.version, 2);
+    let activation = must_ok(resumed.activate_staged(210));
+    assert_eq!(activation.slot, Slot::B);
+    assert_eq!(activation.version, 2);
+    assert_boot_active(&resumed, Slot::B, 2);
+    assert_eq!(read_component(&resumed, Slot::B, 0), V2A);
+    assert_eq!(read_component(&resumed, Slot::B, 1), V2B);
+}
+
 #[test]
 fn update_drill() {
     scenario_state_envelope_and_fixture();
@@ -956,4 +1187,11 @@ fn update_drill() {
          offline_recovery=1 key_rotation=1 compatible_rollback=1 rejected_rollback=1 \
          rejected_version_never_active=1 fixture={CLASSIFICATION}"
     );
+}
+
+#[test]
+fn update_regressions() {
+    scenario_second_component_corruption_and_recovery();
+    scenario_revoked_signer_recovery_and_key_validation();
+    scenario_resume_after_interrupted_payload_write();
 }
