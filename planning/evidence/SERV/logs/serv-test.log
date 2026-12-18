@@ -1,0 +1,30 @@
+$ cargo +stable test --manifest-path /private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-serv-clean/Cargo.toml -p auxos-supervisor-service --offline --locked --target-dir /var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-serv-verify-5d3m8bcd/target -- --nocapture
+exit_code=0
+--- stdout ---
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 3 tests
+SERV_DRILL status=pass services_killed=3 restarts=3 storm_stops=2 monotonic_clock=pass pending_ops_explicit=6 handle_audit=pass
+test bounded_queues_operation_table_and_lifecycle ... ok
+test kill_each_service_in_turn_restart_isolation_storm_and_monotonic_clock ... ok
+test bootstrap_distributes_attenuated_capabilities_and_drops_surplus_authority ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+--- stderr ---
+   Compiling auxos-kernel-ipc v0.1.0 (/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-serv-clean/kernel/ipc)
+   Compiling auxos-kernel-caps v0.1.0 (/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-serv-clean/kernel/caps)
+   Compiling auxos-supervisor-service v0.1.0 (/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-serv-clean/services/supervisor)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.56s
+     Running unittests src/lib.rs (/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-serv-verify-5d3m8bcd/target/debug/deps/auxos_supervisor_service-3fc83f754bb43177)
+     Running tests/supervisor_contract.rs (/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-serv-verify-5d3m8bcd/target/debug/deps/supervisor_contract-5417df8dc1a22709)
+   Doc-tests auxos_supervisor_service

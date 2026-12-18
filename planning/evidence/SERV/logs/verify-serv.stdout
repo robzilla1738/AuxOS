@@ -1,0 +1,75 @@
+{
+  "artifacts": {
+    "drill_marker": "SERV_DRILL status=pass",
+    "test_log": "logs/serv-test.log",
+    "test_log_sha256": "17c6e30bbd13a578e7fcc081bc54c4527252e0a1b0bd37176c1fb9eaff1fc90a"
+  },
+  "clean_inputs": true,
+  "command": [
+    "/opt/homebrew/opt/python@3.14/bin/python3.14",
+    "/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-serv-clean/build/verify.py",
+    "verify-serv",
+    "--out-dir",
+    "/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-serv-clean/out-serv"
+  ],
+  "dirty_inputs": [],
+  "pins": {
+    "cargo_dependencies": {
+      "external_package_count": 0,
+      "lockfile_sha256": "f90582822005ac3c9465d63e1bd0d010ed0960b6c374aa5296e601efe3b7165c",
+      "package_count": 9
+    },
+    "darwin_linker": {
+      "cc_version": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+      "ld_project": "ld-27106.1",
+      "sdk_build_version": "26B118",
+      "sdk_version": "27.2"
+    },
+    "firmware_sha256": {
+      "edk2_i386_vars": "5d2ac383371b408398accee7ec27c8c09ea5b74a0de0ceea6513388b15be5d1e",
+      "edk2_x86_64_code": "33090cc07675baa5190d9f1e84bf5176b33bcbfa9bacac522961150cdb6dbb2a"
+    },
+    "handoff_sha256": {
+      "graph": "2bd548987a4bcdeac68cde117d3650c2da16a1d62aa03c3e46f47b87acd5248b",
+      "roadmap": "cc022a25f98047c03b00b5640622f03da71aeadfda2b5412c81925acfa282c7b"
+    },
+    "pins_manifest_sha256": "ec8c01bf91697093765d4d110b07e62deecc15a4d9fb4f93b5ba8c85ceaffb33",
+    "python": "3.14",
+    "qemu_version": "10.2.1",
+    "rust_host": {
+      "commit_hash": "58cf8f9c35b355199727627d07ae34a4e2846d67",
+      "host": "aarch64-apple-darwin",
+      "llvm_version": "23.1.1",
+      "release": "1.99.1",
+      "toolchain": "stable"
+    },
+    "rust_kernel_nightly": {
+      "commit_hash": "4d56d8a174171b8c8cdb218d8c633e3aa280b647",
+      "host": "aarch64-apple-darwin",
+      "llvm_version": "23.1.7",
+      "release": "1.102.0-nightly",
+      "toolchain": "nightly"
+    },
+    "source_date_epoch": 1760313600
+  },
+  "revision": "d4d6c9f9caed0f0e9059ce57ee0acf86fbcf73f7",
+  "status": "passed",
+  "steps": [
+    {
+      "log_file": "serv-fmt.log",
+      "log_sha256": "1568acc56766bbd00d707daffd25712bb1d0f5ab1f36068edf11250a57350f02",
+      "name": "serv_fmt"
+    },
+    {
+      "log_file": "serv-clippy.log",
+      "log_sha256": "5c07a6802fd6eec45118e6d6d6c97c3b7a0621a233524664051408182ab49d2c",
+      "name": "serv_clippy"
+    },
+    {
+      "log_file": "serv-test.log",
+      "log_sha256": "17c6e30bbd13a578e7fcc081bc54c4527252e0a1b0bd37176c1fb9eaff1fc90a",
+      "name": "serv_test"
+    }
+  ],
+  "task": "SERV"
+}

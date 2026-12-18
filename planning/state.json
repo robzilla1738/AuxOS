@@ -57,6 +57,14 @@
       "revision": "6cd168a19f48116178818d5ca1f8bfc30b049562",
       "sha256": "0fe555e1b982a302f4fc496b444541c2449f40ab432c823cb3803a6bb33a8eec"
     },
+    "SERV": {
+      "artifact": "evidence/SERV/report.json",
+      "command": "python3 -B build/verify.py verify-serv --out-dir <clean-clone>/out-serv (recorded command in evidence/SERV/report.json)",
+      "environment": "macOS aarch64-apple-darwin; rustc stable 1.99.1 (58cf8f9c3, LLVM 23.1.1); Python 3.14.6; offline --locked; 0 external crates; deterministic monotonic ticks (no wall-clock dependency)",
+      "review": "Independent clean-clone verification on d4d6c9f9caed0f0e9059ce57ee0acf86fbcf73f7 (fresh git clone, clean_inputs=true): protected build/verify.py verify-serv passed fmt, clippy -D warnings, and 3 supervisor contract tests with SERV_DRILL status=pass services_killed=3 restarts=3 storm_stops=2 monotonic_clock=pass pending_ops_explicit=6 handle_audit=pass; verified boot capability attenuation/surplus dropping/supervisor retained rights NONE, bounded queue and operation-table backpressure, killing each of 3 services in turn with in-flight privileged and queued operations failed explicitly, isolated generation-bumped restart with stale old handles/operations refused, monotonic regression rejection, restart-window reset and storm quarantine.",
+      "revision": "d4d6c9f9caed0f0e9059ce57ee0acf86fbcf73f7",
+      "sha256": "50e0deaa923cf80d22e9f2736192b253099ff06cf2a735559e7f5bbe9f05f74e"
+    },
     "SPEC": {
       "artifact": "evidence/SPEC/report.json",
       "command": "python3 -B build/verify.py verify-spec --out-dir /tmp/final-vspec-out/SPEC",
