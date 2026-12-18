@@ -1,0 +1,267 @@
+{
+  "assumptions": [
+    "Pinned definitions are the exact files in pinned_definitions; any change requires re-pinning and proof recheck.",
+    "SMT bitvectors use exact u8/u16/u32/u64 widths from the Rust types; epochs and budgets are modeled as non-wrapping bitvectors where checked_add preconditions prohibit overflow.",
+    "Grant lineage depth is bounded by Bounds.max_delegation_depth; the revocation proof checks the representative four-grant tree of depth<=2 and the refinement proof checks a two-level ancestor budget chain (loop over homogeneous ancestors generalizes).",
+    "Both SPEC and kernel authority transitions are deterministic and side-effect-free on failed operations; grant/slot lookup succeeds for well-formed states (grant_exists assumption in refinement).",
+    "The concurrent-transfer extension assumes each authority operation linearizes atomically at a single authority lock boundary (as in the SMP live kernel AUTH_STATE spinlock) and that revocation/transfer decisions observe one total epoch order.",
+    "No hardware memory-model, compiler optimization, cache-coherence, or actual spinlock implementation refinement is assumed by the SMT proofs."
+  ],
+  "definition_anchors": {
+    "kernel/caps/src/lib.rs": [
+      "pub struct CapabilitySpace {",
+      "pub fn derive(",
+      "pub fn revoke(",
+      "pub fn admit(",
+      "pub fn reclaim_revoked("
+    ],
+    "kernel/ipc/src/state.rs": [
+      "pub struct KernelAuthority {",
+      "pub(crate) bounds: Bounds",
+      "pub(crate) epoch: Epoch"
+    ],
+    "kernel/ipc/src/transition.rs": [
+      "fn op_admit(",
+      "if required.is_empty()",
+      "ModelError::EmptyRightsRequested",
+      "self.resolve_handle(task_id, handle)?",
+      "ModelError::MissingRights",
+      "self.ancestor_chain(task_id)?",
+      "self.check_budget_available(&chain, chain_len, cost)?",
+      "fn check_budget_available(",
+      "ModelError::BudgetOverflow",
+      "ModelError::InsufficientBudget",
+      "fn op_revoke(",
+      "Rights::REVOKE",
+      "fn op_reclaim_revoked(",
+      "pub(crate) fn resolve_handle("
+    ],
+    "kernel/ipc/src/types.rs": [
+      "pub enum Operation {",
+      "pub enum ModelError {",
+      "pub struct Handle {",
+      "pub struct Bounds {"
+    ],
+    "kernel/smp/src/lib.rs": [
+      "pub enum ScriptOp {",
+      "ScriptOp::Revoke",
+      "ScriptOp::Send",
+      "ScriptOp::KillTask",
+      "pub const SCRIPT_LEN: usize = 16;",
+      "ExpectedDecision"
+    ],
+    "kernel/smp/tests/model_agreement.rs": [
+      "fn scripted_decisions_match_spec_and_kernel_models()",
+      "SpecModel::new",
+      "KernelAuthority::new"
+    ],
+    "spec/authority/src/invariants.rs": [
+      "pub fn check_invariants(",
+      "check_i1_attenuation",
+      "check_i1_step_authorization_and_lineage",
+      "check_i2_post_revoke_non_admission",
+      "check_i3_sibling_independence",
+      "check_i4_slot_generation_safety",
+      "check_i5_atomic_transfer_conservation",
+      "check_i6_budget_conservation",
+      "check_i7_depth_and_capacity_bounds",
+      "check_i8_process_death_cleanup"
+    ],
+    "spec/authority/src/state.rs": [
+      "pub enum SlotState {",
+      "pub(crate) fn check_budget_available(",
+      ".checked_add(b.spent_subtree)",
+      ".and_then(|sum| sum.checked_add(amount))",
+      ".ok_or(ModelError::BudgetOverflow)?",
+      "if used > b.limit {",
+      "ModelError::InsufficientBudget",
+      "pub(crate) fn resolve_handle(",
+      "SlotState::Empty { .. } | SlotState::Reserved { .. }",
+      "SlotState::PendingMove { generation, .. }",
+      "SlotState::Occupied { generation, grant }",
+      "ModelError::GrantRevoked",
+      "self.is_grant_revoked(grant)"
+    ],
+    "spec/authority/src/transition.rs": [
+      "fn op_derive(",
+      "new_rights.is_subset_of(src_grant.rights)",
+      "ModelError::RightsEscalation",
+      "ModelError::DelegationDepthExceeded",
+      "fn op_send(",
+      "TransferMode::Copy",
+      "fn op_receive(",
+      "Outcome::TransferRejectedRevoked",
+      "fn op_admit(",
+      "if required.is_empty()",
+      "ModelError::EmptyRightsRequested",
+      "self.resolve_handle(task_id, handle)?",
+      "ModelError::MissingRights",
+      "self.ancestor_chain(task_id)?",
+      "self.check_budget_available(&c, cost)?",
+      "fn op_revoke(",
+      "Rights::REVOKE",
+      "fn op_reclaim_revoked(",
+      "ReclaimRevoked"
+    ],
+    "spec/authority/src/types.rs": [
+      "pub struct Rights(u8);",
+      "pub const NONE: Self = Self(0);",
+      "pub const READ: Self = Self(1 << 0);",
+      "pub const DERIVE: Self = Self(1 << 3);",
+      "pub const TRANSFER: Self = Self(1 << 4);",
+      "pub const REVOKE: Self = Self(1 << 5);",
+      "pub enum Operation {",
+      "pub enum ModelError {"
+    ]
+  },
+  "extracted_definitions": {
+    "kernel_model_errors_match_spec": true,
+    "model_errors": [
+      "InvalidBounds",
+      "TaskNotFound",
+      "TaskNotAlive",
+      "TaskNotDying",
+      "TaskLimitReached",
+      "ObjectLimitReached",
+      "GrantLimitReached",
+      "SlotOutOfRange",
+      "SlotEmpty",
+      "SlotRetired",
+      "SlotsFull",
+      "ReceiverSlotsFull",
+      "HandleInFlight",
+      "StaleGeneration",
+      "GrantRevoked",
+      "MissingRights",
+      "RightsEscalation",
+      "EmptyRightsRequested",
+      "DelegationDepthExceeded",
+      "WrongObjectKind",
+      "NotEndpointOwner",
+      "ReceiverDead",
+      "EndpointQueueFull",
+      "EndpointQueueEmpty",
+      "MessageNotFound",
+      "NotMessageSender",
+      "BudgetLimitExceedsParent",
+      "InsufficientBudget",
+      "InsufficientReservedBudget",
+      "ZeroBudgetAmount",
+      "BudgetOverflow"
+    ],
+    "rights_bits": {
+      "DERIVE": "0x8",
+      "EXECUTE": "0x4",
+      "MANAGE": "0x80",
+      "READ": "0x1",
+      "REVOKE": "0x20",
+      "SIGNAL": "0x40",
+      "TRANSFER": "0x10",
+      "WRITE": "0x2"
+    },
+    "slot_states": [
+      "Empty",
+      "Occupied",
+      "PendingMove",
+      "Reserved",
+      "Retired"
+    ]
+  },
+  "open_claims": [
+    {
+      "claim": "Full concurrency claim that the actual SMP spinlock implementation refines the atomic-linearization transfer/revocation model under the x86-64 memory model and all interleavings (including lock-free alternatives and cross-core epoch propagation).",
+      "detail": "Only the conditional atomic-linearization argument is mechanized in concurrent_transfer.smt2; the implementation/memory-model refinement remains open.",
+      "id": "concurrent_transfer_weak_memory_refinement",
+      "status": "open"
+    }
+  ],
+  "pinned_definitions": {
+    "kernel/caps/src/lib.rs": "888b1b262bc2915e03464d28f54cdd8d4229687953d8b75be19b74db1f37f78e",
+    "kernel/ipc/src/state.rs": "f4f84426711dc5f7bdaaa34c8db19640a634fe3a5802cff25a6f797b3d4124b2",
+    "kernel/ipc/src/transition.rs": "440d84bdf4781b38e4f937f1374566a1c1a57d41bed1a97cdb465ec62d4fb21f",
+    "kernel/ipc/src/types.rs": "f7a3f5ef901d66af7d544d94cfb40c98a1bcd366eb800250b159988b4a3ff8f0",
+    "kernel/smp/src/lib.rs": "14e14b3b106a85568a1201a29abb6174ffabf3c81badf8406285310ebf57f8d7",
+    "kernel/smp/tests/model_agreement.rs": "49edb2410896fd5c19ea8ea2aff38b1209de411c1e979e353220080f764eb248",
+    "spec/authority/src/invariants.rs": "48514087d48af4a8c33cff03d989d58cef35388c0c0525d277836193abef87f8",
+    "spec/authority/src/state.rs": "43a77bef01ccde1240fb7ddc6974a18714a970113b041131fed06351f38ee375",
+    "spec/authority/src/transition.rs": "4731c37cc278ae1d30f4dde0605c1e458317d94d5e40f954502c91753612d6cc",
+    "spec/authority/src/types.rs": "da3502a9cb7d79eec27aa7993c29b0f921c38eaad6a4ae1048acb78f9c11c528"
+  },
+  "proof_files": {
+    "attenuation.smt2": {
+      "obligations": [
+        "attenuation.derive_preserves_subset",
+        "attenuation.derive_chain_transitive",
+        "attenuation.escalation_rejected_no_broadening",
+        "attenuation.derive_depth_bounded",
+        "attenuation.copy_equal_rights_and_bounded_depth",
+        "attenuation.bootstrap_attenuated_and_bounded",
+        "attenuation.transfer_copy_preserves_rights",
+        "attenuation.move_preserves_grant_rights",
+        "attenuation.rights_all_subset_identity"
+      ],
+      "sha256": "4d0b9c951580bd5e21e0b77ba7c6317951e4286e49174733e584460c79235830"
+    },
+    "concurrent_transfer.smt2": {
+      "obligations": [
+        "concurrent.send_move_preserves_conservation",
+        "concurrent.send_failure_atomic",
+        "concurrent.receive_revoked_rejects_and_restores",
+        "concurrent.no_post_revoke_delivery",
+        "concurrent.cancel_and_kill_restore_sender",
+        "concurrent.two_sender_queue_race_single_winner",
+        "concurrent.revoke_receive_linearization",
+        "concurrent.three_step_ownership_conservation"
+      ],
+      "sha256": "d99fdb72864a85345c8cc3d4b768db02d92c09de874389f4992a06c32b948e79"
+    },
+    "refinement_admit.smt2": {
+      "obligations": [
+        "refinement.admit_decision_equivalent",
+        "refinement.admit_post_state_equivalent",
+        "refinement.accepted_handle_safety",
+        "refinement.budget_overflow_precedence",
+        "refinement.budget_boundary"
+      ],
+      "sha256": "eff0feecf37a621c297500767cffdb586cf52fbe0f4acdbd0f2221d252bb50a2"
+    },
+    "revocation.smt2": {
+      "obligations": [
+        "revocation.revoke_requires_unrevoked_revoke_right",
+        "revocation.rerevoke_rejected_no_state_change",
+        "revocation.branch_and_descendant_revoked",
+        "revocation.post_revoke_admission_denied",
+        "revocation.sibling_independence",
+        "revocation.root_sibling_independence",
+        "revocation.deferred_reclaim_later_epoch",
+        "revocation.inflight_rejected_transfer_restores_ownership",
+        "revocation.transfer_ownership_conservation"
+      ],
+      "sha256": "9cf55593278f240a4adb288e5e7e52b247d71086837e10d1981b79c8e4a77fb2"
+    }
+  },
+  "schema_version": 1,
+  "scope": {
+    "abstract_model": "spec/authority executable authority/capability state machine (single monotonic epoch, bounded capacity)",
+    "build_flags": "SMT-LIB2 bitvector definitions checked by pinned Z3; no target code or hardware features assumed",
+    "concrete_refinement": "kernel/ipc KernelAuthority::op_admit (resolve_handle + rights + bounded ancestor budget chain)",
+    "concurrent_extension": "atomic-linearization ownership conservation and revoke-vs-receive linearization for concurrent transfers",
+    "machine_features": []
+  },
+  "task": "PROOF",
+  "unsupported_cases": [
+    "Unbounded/general-tree quantified proof for arbitrary grant counts and arbitrary depth beyond the published bounded shapes (structural induction not mechanized in Z3 5.5.0).",
+    "Concurrent lock-free or non-atomic implementations, weak-memory reordering, TLB shootdown races with authority revocation, and direct userspace capability-table access.",
+    "Kernel implementation refinement beyond Admit (Derive/Copy/Move/CloseHandle/Send/Receive/Revoke/ReclaimRevoked separately tested by model differential tests but not each individually proved in SMT).",
+    "Numeric overflow of epoch counters, allocator/layout behavior, hardware faults, and side channels."
+  ],
+  "z3": {
+    "candidates": [
+      "/opt/homebrew/bin/z3",
+      "/usr/local/bin/z3",
+      "/usr/bin/z3"
+    ],
+    "sha256": "742c492d4a72a03cec8e8f09b46b7a061f3d371677b6a6147c6daab7abc96191",
+    "version": "5.5.0"
+  }
+}

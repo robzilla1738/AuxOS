@@ -82,6 +82,7 @@ TASK_INPUTS = {
     "WASM": BASE_BUILD_INPUTS + ("runtime/components",),
     "HOST": BASE_BUILD_INPUTS + ("toolchain/host",),
     "BUDGET": BASE_BUILD_INPUTS + ("services/accounting",),
+    "PROOF": BASE_BUILD_INPUTS + ("proofs/authority", "spec/authority"),
 }
 
 
@@ -2580,6 +2581,184 @@ def execute_verify_budget(
     write_json(out_dir / "report.json", report)
     return report
 
+
+def execute_verify_proof(
+    pins: dict,
+    pin_report: dict,
+    repo_root: Path,
+    out_dir: Path,
+    invoked_command: list[str],
+) -> dict:
+    proof_dir = repo_root / "proofs" / "authority"
+    manifest_path = proof_dir / "definitions.json"
+    recheck_path = proof_dir / "recheck.py"
+    assumptions_path = proof_dir / "ASSUMPTIONS.md"
+    proof_files = [
+        proof_dir / "attenuation.smt2",
+        proof_dir / "revocation.smt2",
+        proof_dir / "refinement_admit.smt2",
+        proof_dir / "concurrent_transfer.smt2",
+    ]
+    root_manifest = repo_root / "Cargo.toml"
+    require_task_path(manifest_path, "PROOF")
+    require_task_path(recheck_path, "PROOF")
+    require_task_path(assumptions_path, "PROOF")
+    for proof_file in proof_files:
+        require_task_path(proof_file, "PROOF")
+    require_task_path(repo_root / "spec" / "authority" / "Cargo.toml", "PROOF")
+
+    source_state = git_source_state(repo_root, TASK_INPUTS["PROOF"])
+    logs_dir = out_dir / "logs"
+    env = task_env(pins)
+    stable = pins["rust_host"]["toolchain"]
+    recheck_report_path = out_dir / "proof-recheck.json"
+
+    with tempfile.TemporaryDirectory(prefix="auxos-proof-verify-") as tmp:
+        tmp_root = Path(tmp)
+        target_dir = tmp_root / "target"
+        fmt_root = run_checked(
+            ["cargo", f"+{stable}", "fmt", "--all", "--", "--check"],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "proof-fmt.log",
+            label="PROOF cargo fmt",
+        )
+        test_definitions = run_checked(
+            [
+                "cargo",
+                f"+{stable}",
+                "test",
+                "--manifest-path",
+                str(root_manifest),
+                "-p",
+                "auxos-authority-spec",
+                "-p",
+                "auxos-kernel-ipc",
+                "-p",
+                "auxos-kernel-caps",
+                "-p",
+                "auxos-kernel-smp",
+                "--offline",
+                "--locked",
+                "--target-dir",
+                str(target_dir),
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "proof-definitions-test.log",
+            label="PROOF pinned definitions cargo test",
+        )
+        recheck_res = run_checked(
+            [
+                sys.executable,
+                "-B",
+                str(recheck_path),
+                "--repo-root",
+                str(repo_root),
+                "--definitions",
+                str(manifest_path),
+                "--report",
+                str(recheck_report_path),
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / "proof-recheck.log",
+            label="PROOF SMT recheck",
+        )
+        if not recheck_report_path.is_file():
+            raise VerificationError("PROOF recheck did not write proof-recheck.json")
+        payload = json.loads(recheck_report_path.read_text(encoding="utf-8"))
+        if payload.get("status") != "PASS":
+            raise VerificationError(f"PROOF recheck did not pass: {payload!r}")
+        if payload.get("total_obligations") != 31 or payload.get("obligations_checked") != 31:
+            raise VerificationError("PROOF expected 31 checked SMT obligations")
+        if len(payload.get("proof_artifact_hashes", {})) != 4:
+            raise VerificationError("PROOF expected 4 proof artifacts")
+        if len(payload.get("pinned_definition_hashes", {})) != 10:
+            raise VerificationError("PROOF expected 10 pinned definition hashes")
+        if payload.get("open_concurrency_claims", 0) < 1:
+            raise VerificationError("PROOF must keep an explicit open concurrency claim")
+        open_claims = payload.get("open_claims", [])
+        if not any(
+            claim.get("status") == "open" and "concurren" in claim.get("id", "").lower()
+            for claim in open_claims
+        ):
+            raise VerificationError("PROOF missing open concurrency claim id/status")
+        if not payload.get("assumptions") or not payload.get("unsupported_cases"):
+            raise VerificationError("PROOF missing assumptions or unsupported cases list")
+        if payload.get("z3", {}).get("version") != "5.5.0":
+            raise VerificationError("PROOF pinned Z3 version mismatch")
+        if "PROOF_DRILL status=pass obligations_checked=31" not in recheck_res["stdout"]:
+            raise VerificationError("PROOF recheck summary marker missing")
+
+        # Negative check: tampering with a pinned definition hash must fail closed.
+        bad_manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        first_key = sorted(bad_manifest["pinned_definitions"])[0]
+        bad_manifest["pinned_definitions"][first_key] = "0" * 64
+        bad_manifest_path = tmp_root / "tampered-definitions.json"
+        bad_manifest_path.write_text(
+            json.dumps(bad_manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+        )
+        tamper_proc = subprocess.run(
+            [
+                sys.executable,
+                "-B",
+                str(recheck_path),
+                "--repo-root",
+                str(repo_root),
+                "--definitions",
+                str(bad_manifest_path),
+                "--quiet",
+            ],
+            cwd=repo_root,
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        tamper_log = logs_dir / "proof-tamper.log"
+        tamper_log.write_text(
+            f"exit_code={tamper_proc.returncode}\n--- stdout ---\n{tamper_proc.stdout}\n"
+            f"--- stderr ---\n{tamper_proc.stderr}\n",
+            encoding="utf-8",
+        )
+        if tamper_proc.returncode == 0 or "hash mismatch" not in (
+            tamper_proc.stdout + tamper_proc.stderr
+        ):
+            raise VerificationError("PROOF tamper negative check did not fail closed")
+        tamper_record = {
+            "command": ["recheck.py", "--definitions", "tampered-definitions.json"],
+            "exit_code": tamper_proc.returncode,
+            "log_file": tamper_log.name,
+            "log_sha256": sha256_file(tamper_log),
+            "stdout": tamper_proc.stdout,
+            "stderr": tamper_proc.stderr,
+        }
+
+    report = task_report_header("PROOF", source_state, invoked_command, pin_report)
+    report["artifacts"] = {
+        "recheck_report": "proof-recheck.json",
+        "recheck_report_sha256": sha256_file(recheck_report_path),
+        "obligations_checked": payload["obligations_checked"],
+        "proof_artifacts": sorted(payload["proof_artifact_hashes"]),
+        "proof_artifact_hashes": payload["proof_artifact_hashes"],
+        "pinned_definition_hashes": payload["pinned_definition_hashes"],
+        "assumptions_count": len(payload["assumptions"]),
+        "unsupported_cases_count": len(payload["unsupported_cases"]),
+        "open_concurrency_claims": payload["open_concurrency_claims"],
+        "open_claims": payload["open_claims"],
+        "z3": payload["z3"],
+        "tampered_manifest_rejected": True,
+    }
+    report["steps"] = [
+        step_record("proof_fmt", fmt_root),
+        step_record("proof_definitions_test", test_definitions),
+        step_record("proof_recheck", recheck_res),
+        step_record("proof_tamper_negative", tamper_record),
+    ]
+    write_json(out_dir / "report.json", report)
+    return report
+
 def execute_verify_block(
     pins: dict,
     pin_report: dict,
@@ -4456,6 +4635,7 @@ TASK_EXECUTORS = {
     "WASM": execute_verify_wasm,
     "HOST": execute_verify_host,
     "BUDGET": execute_verify_budget,
+    "PROOF": execute_verify_proof,
     "BLOCK": execute_verify_block,
     "SERV": execute_verify_serv,
     "KEYS": execute_verify_keys,
@@ -4475,6 +4655,7 @@ R0_TASK_ORDER = (
     "BLOCK",
     "SERV",
     "BUDGET",
+    "PROOF",
     "COMP",
     "DIRECT",
     "SHELL",
@@ -4560,6 +4741,7 @@ def build_parser() -> argparse.ArgumentParser:
         ("verify-wasm", "Run the pin-gated WASM component host and WIT bindings verification suite", "WASM"),
         ("verify-host", "Run the pin-gated HOST runtime surface and build isolation verification suite", "HOST"),
         ("verify-budget", "Run the pin-gated BUDGET task-tree accounting verification suite", "BUDGET"),
+        ("verify-proof", "Run the pin-gated PROOF SMT proof recheck and pinned definitions suite", "PROOF"),
         ("verify-block", "Run the pin-gated BLOCK verification suite and write isolated report", "BLOCK"),
         ("verify-serv", "Run the pin-gated SERV verification suite and write isolated report", "SERV"),
         ("verify-keys", "Run the pin-gated KEYS verification suite and write isolated report", "KEYS"),
@@ -4613,6 +4795,7 @@ VERIFY_SUBCOMMAND_TO_TASK = {
     "verify-wasm": "WASM",
     "verify-host": "HOST",
     "verify-budget": "BUDGET",
+    "verify-proof": "PROOF",
     "verify-block": "BLOCK",
     "verify-serv": "SERV",
     "verify-keys": "KEYS",

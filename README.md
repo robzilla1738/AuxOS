@@ -32,6 +32,7 @@ AuxOS is a standalone operating system built around a Rust capability microkerne
 | `services/identity/` | `#![forbid(unsafe_code)]` `no_std` identity/keys service: fail-closed entropy, HMAC/HKDF/PBKDF2/ChaCha20+HMAC AEAD reviewed primitives with KATs, sessions, scoped/expiring credentials, encrypted key storage, master-key rotation, owner recovery, and labeled VM test-key fixtures (`KEYS`, root workspace member). |
 | `services/storage/` | `#![forbid(unsafe_code)]` `no_std` encrypted domain-local chunk storage: per-domain HKDF keys, ChaCha20+HMAC AEAD chunks, checksummed durable state manifests, stable object IDs, atomic rename, branches/clone/snapshot/restore/merge, crash-boundary recovery, portable export/restore, and schema validation (`STORE`, root workspace member). |
 | `services/memory/` | `#![forbid(unsafe_code)]` `no_std` scoped durable memory: four fact kinds with visible save rules, workspace isolation, source/author/provenance and correction history, monotonic expiry, derived token index, permanent deletion records, and STORE-backed backup/restore filtering with retained-copy reporting (`MEM`, root workspace member). |
+| `proofs/authority/` | Mechanized SMT-LIB2 proof artifacts pinned to exact authority/kernel definitions with a rechecker and pinned Z3: attenuation, revocation, `Admit` refinement, bounded atomic-linearization concurrent transfers, assumptions, unsupported cases, and open concurrency claim (`PROOF`). |
 | `spec/authority/` | Executable capability & authority state-machine model, invariant oracle, bounded BFS/10,000-history explorer, and negative fault fixtures (`SPEC`, root workspace member). |
 | `spec/tasks/` | Versioned `auxos.task.v1` JSON Schemas, canonical JSON, FIPS 180-4 stable IDs, and dual Rust/Python round-trip consumers (`TASK`, root workspace member). |
 | `ui/host/` | Excluded host workspace pinning upstream Rune (`rev 4c14c01b…`) for deterministic Grant Inspector CPU rasterization, semantic trees, and target binding audit (`RUNE`). Supports clean-machine offline builds via `AUXOS_VENDOR_DIR` (ADR-0004 Option B). |
@@ -42,7 +43,7 @@ AuxOS is a standalone operating system built around a Rust capability microkerne
 Requirements: pinned Rust toolchains (`stable` and `nightly`), Apple linker/SDK, Python 3.10+, and QEMU/EDK2 firmware as specified in [build/pins.lock.json](build/pins.lock.json). All verification commands run 100% offline.
 
 ```sh
-# Run the complete aggregate suite (BASE, BOARD, BOOT, VM, PORT, IPC, CAPS, SMP, SURFACE, COMP, DIRECT, SHELL, CORPUS, WASM, HOST, BLOCK, SERV, BUDGET, KEYS, STORE, MEM, SPEC, TASK, RUNE)
+# Run the complete aggregate suite (BASE, BOARD, BOOT, VM, PORT, IPC, CAPS, SMP, SURFACE, COMP, DIRECT, SHELL, CORPUS, WASM, HOST, BLOCK, SERV, BUDGET, PROOF, KEYS, STORE, MEM, SPEC, TASK, RUNE)
 ./build/verify.py verify-r0
 
 # Run individual Release 0 task verifiers (isolated outputs under target/verify-out/<TASK>/)
@@ -62,6 +63,7 @@ Requirements: pinned Rust toolchains (`stable` and `nightly`), Apple linker/SDK,
 ./build/verify.py verify-wasm
 ./build/verify.py verify-host
 ./build/verify.py verify-budget
+./build/verify.py verify-proof
 ./build/verify.py verify-block
 ./build/verify.py verify-serv
 ./build/verify.py verify-keys
@@ -115,3 +117,4 @@ python3 -B planning/ready.py --show BASE
 - [docs/adr/ADR-0020-host-runtime-surface-process-pipes-threads-files-and-build-isolation.md](docs/adr/ADR-0020-host-runtime-surface-process-pipes-threads-files-and-build-isolation.md)
 - [docs/adr/ADR-0021-smp-multicore-bringup-scheduling-tlb-shootdown-and-model-comparison.md](docs/adr/ADR-0021-smp-multicore-bringup-scheduling-tlb-shootdown-and-model-comparison.md)
 - [docs/adr/ADR-0022-task-tree-accounting-reservations-donations-priorities-pinned-cache-reclaim-and-recovery.md](docs/adr/ADR-0022-task-tree-accounting-reservations-donations-priorities-pinned-cache-reclaim-and-recovery.md)
+- [docs/adr/ADR-0023-mechanized-attenuation-revocation-admit-refinement-and-open-concurrent-transfer-claim.md](docs/adr/ADR-0023-mechanized-attenuation-revocation-admit-refinement-and-open-concurrent-transfer-claim.md)
