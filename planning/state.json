@@ -113,6 +113,14 @@
       "revision": "c3d2f105106911a48a1accc2fe70c9dd4c03cff4",
       "sha256": "81be36cf2d531974950cd1672f350cc14130a5920f690604b23b1623b8c4f2c7"
     },
+    "PROOF": {
+      "artifact": "evidence/PROOF/report.json",
+      "command": "python3 -B build/verify.py verify-proof --out-dir <clean-clone>/out-proof (recorded command in evidence/PROOF/report.json)",
+      "environment": "macOS aarch64-apple-darwin; rustc stable 1.99.1; Python 3.14.6; offline --locked; 0 external Rust crates; pinned Z3 5.5.0 (sha256 742c492d...6191) for SMT-LIB2 recheck",
+      "review": "Independent clean-clone verification on 81b984c4bc6afcf1d1bee47ec88ae0a235c4f3a6 (fresh git clone, clean_inputs=true): protected build/verify.py verify-proof passed cargo fmt, cargo test for pinned spec/kernel-ipc/caps/smp definitions, and proofs/authority/recheck.py rechecked 31 SMT obligations across 4 artifacts with all unsat under pinned Z3 5.5.0. Rechecker verified 10 pinned definition file SHA-256 hashes, extracted Rights bits (READ..MANAGE masks), SlotState variants, and matching spec/kernel ModelError lists, required source anchors, SMT rights constants, and proof artifact hashes. Proof scope: 9 attenuation obligations (derive/chain/transitivity/escalation/depth/copy/bootstrap/transfer/move), 9 revocation obligations (branch/descendant/sibling/root/deferred epoch/in-flight ownership), 5 concrete Admit refinement obligations (kernel op_admit decision + post-state equivalence to spec resolve_handle/check_budget_available including overflow and limits), 8 bounded concurrent-transfer obligations. Tampered-manifest negative check failed closed with hash mismatch. Assumptions and unsupported cases listed; explicit open concurrency claim concurrent_transfer_weak_memory_refinement remains status=open (atomic-linearization argument only; actual spinlock/x86 memory-model refinement unproven).",
+      "revision": "81b984c4bc6afcf1d1bee47ec88ae0a235c4f3a6",
+      "sha256": "2eaf603de9ee71c82363bb5dd169c7564fd76d43187310a0476fc7ab32c0ac59"
+    },
     "RUNE": {
       "artifact": "evidence/RUNE/report.json",
       "command": "python3 -B build/verify.py verify-rune --out-dir /tmp/final-vspec-out/RUNE",

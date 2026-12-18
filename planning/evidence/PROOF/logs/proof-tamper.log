@@ -1,0 +1,6 @@
+exit_code=1
+--- stdout ---
+
+--- stderr ---
+PROOF recheck failed: pinned definition hash mismatch for kernel/caps/src/lib.rs: 888b1b262bc2915e03464d28f54cdd8d4229687953d8b75be19b74db1f37f78e != 0000000000000000000000000000000000000000000000000000000000000000
+

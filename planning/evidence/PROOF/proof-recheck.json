@@ -1,0 +1,118 @@
+{
+  "assumptions": [
+    "Pinned definitions are the exact files in pinned_definitions; any change requires re-pinning and proof recheck.",
+    "SMT bitvectors use exact u8/u16/u32/u64 widths from the Rust types; epochs and budgets are modeled as non-wrapping bitvectors where checked_add preconditions prohibit overflow.",
+    "Grant lineage depth is bounded by Bounds.max_delegation_depth; the revocation proof checks the representative four-grant tree of depth<=2 and the refinement proof checks a two-level ancestor budget chain (loop over homogeneous ancestors generalizes).",
+    "Both SPEC and kernel authority transitions are deterministic and side-effect-free on failed operations; grant/slot lookup succeeds for well-formed states (grant_exists assumption in refinement).",
+    "The concurrent-transfer extension assumes each authority operation linearizes atomically at a single authority lock boundary (as in the SMP live kernel AUTH_STATE spinlock) and that revocation/transfer decisions observe one total epoch order.",
+    "No hardware memory-model, compiler optimization, cache-coherence, or actual spinlock implementation refinement is assumed by the SMT proofs."
+  ],
+  "extracted": {
+    "model_errors": [
+      "InvalidBounds",
+      "TaskNotFound",
+      "TaskNotAlive",
+      "TaskNotDying",
+      "TaskLimitReached",
+      "ObjectLimitReached",
+      "GrantLimitReached",
+      "SlotOutOfRange",
+      "SlotEmpty",
+      "SlotRetired",
+      "SlotsFull",
+      "ReceiverSlotsFull",
+      "HandleInFlight",
+      "StaleGeneration",
+      "GrantRevoked",
+      "MissingRights",
+      "RightsEscalation",
+      "EmptyRightsRequested",
+      "DelegationDepthExceeded",
+      "WrongObjectKind",
+      "NotEndpointOwner",
+      "ReceiverDead",
+      "EndpointQueueFull",
+      "EndpointQueueEmpty",
+      "MessageNotFound",
+      "NotMessageSender",
+      "BudgetLimitExceedsParent",
+      "InsufficientBudget",
+      "InsufficientReservedBudget",
+      "ZeroBudgetAmount",
+      "BudgetOverflow"
+    ],
+    "rights_bits": {
+      "DERIVE": "0x8",
+      "EXECUTE": "0x4",
+      "MANAGE": "0x80",
+      "READ": "0x1",
+      "REVOKE": "0x20",
+      "SIGNAL": "0x40",
+      "TRANSFER": "0x10",
+      "WRITE": "0x2"
+    },
+    "slot_states": [
+      "Empty",
+      "Occupied",
+      "PendingMove",
+      "Reserved",
+      "Retired"
+    ]
+  },
+  "obligations_checked": 31,
+  "open_claims": [
+    {
+      "claim": "Full concurrency claim that the actual SMP spinlock implementation refines the atomic-linearization transfer/revocation model under the x86-64 memory model and all interleavings (including lock-free alternatives and cross-core epoch propagation).",
+      "detail": "Only the conditional atomic-linearization argument is mechanized in concurrent_transfer.smt2; the implementation/memory-model refinement remains open.",
+      "id": "concurrent_transfer_weak_memory_refinement",
+      "status": "open"
+    }
+  ],
+  "open_concurrency_claims": 1,
+  "pinned_definition_hashes": {
+    "kernel/caps/src/lib.rs": "888b1b262bc2915e03464d28f54cdd8d4229687953d8b75be19b74db1f37f78e",
+    "kernel/ipc/src/state.rs": "f4f84426711dc5f7bdaaa34c8db19640a634fe3a5802cff25a6f797b3d4124b2",
+    "kernel/ipc/src/transition.rs": "440d84bdf4781b38e4f937f1374566a1c1a57d41bed1a97cdb465ec62d4fb21f",
+    "kernel/ipc/src/types.rs": "f7a3f5ef901d66af7d544d94cfb40c98a1bcd366eb800250b159988b4a3ff8f0",
+    "kernel/smp/src/lib.rs": "14e14b3b106a85568a1201a29abb6174ffabf3c81badf8406285310ebf57f8d7",
+    "kernel/smp/tests/model_agreement.rs": "49edb2410896fd5c19ea8ea2aff38b1209de411c1e979e353220080f764eb248",
+    "spec/authority/src/invariants.rs": "48514087d48af4a8c33cff03d989d58cef35388c0c0525d277836193abef87f8",
+    "spec/authority/src/state.rs": "43a77bef01ccde1240fb7ddc6974a18714a970113b041131fed06351f38ee375",
+    "spec/authority/src/transition.rs": "4731c37cc278ae1d30f4dde0605c1e458317d94d5e40f954502c91753612d6cc",
+    "spec/authority/src/types.rs": "da3502a9cb7d79eec27aa7993c29b0f921c38eaad6a4ae1048acb78f9c11c528"
+  },
+  "proof_artifact_hashes": {
+    "attenuation.smt2": "4d0b9c951580bd5e21e0b77ba7c6317951e4286e49174733e584460c79235830",
+    "concurrent_transfer.smt2": "d99fdb72864a85345c8cc3d4b768db02d92c09de874389f4992a06c32b948e79",
+    "refinement_admit.smt2": "eff0feecf37a621c297500767cffdb586cf52fbe0f4acdbd0f2221d252bb50a2",
+    "revocation.smt2": "9cf55593278f240a4adb288e5e7e52b247d71086837e10d1981b79c8e4a77fb2"
+  },
+  "scope": {
+    "abstract_model": "spec/authority executable authority/capability state machine (single monotonic epoch, bounded capacity)",
+    "build_flags": "SMT-LIB2 bitvector definitions checked by pinned Z3; no target code or hardware features assumed",
+    "concrete_refinement": "kernel/ipc KernelAuthority::op_admit (resolve_handle + rights + bounded ancestor budget chain)",
+    "concurrent_extension": "atomic-linearization ownership conservation and revoke-vs-receive linearization for concurrent transfers",
+    "machine_features": []
+  },
+  "status": "PASS",
+  "task": "PROOF",
+  "total_obligations": 31,
+  "unsupported_cases": [
+    "Unbounded/general-tree quantified proof for arbitrary grant counts and arbitrary depth beyond the published bounded shapes (structural induction not mechanized in Z3 5.5.0).",
+    "Concurrent lock-free or non-atomic implementations, weak-memory reordering, TLB shootdown races with authority revocation, and direct userspace capability-table access.",
+    "Kernel implementation refinement beyond Admit (Derive/Copy/Move/CloseHandle/Send/Receive/Revoke/ReclaimRevoked separately tested by model differential tests but not each individually proved in SMT).",
+    "Numeric overflow of epoch counters, allocator/layout behavior, hardware faults, and side channels."
+  ],
+  "z3": {
+    "binary": "/opt/homebrew/bin/z3",
+    "obligations_checked": 31,
+    "output_hashes": {
+      "attenuation.smt2": "4fc5b3154e01eedd179ad2ae18197ed77467733ccd1d09115bf58c90ced31c46",
+      "concurrent_transfer.smt2": "fdc4c5175e8dd6f34b235905e10e882c4c6f721bba5cba9cef3b71d74a66a5e1",
+      "refinement_admit.smt2": "8258f6a1a5233519dc208b4dd7487a2cafc46758ec99d33d518c781788459f5e",
+      "revocation.smt2": "faa744f8cbad8253f228a332eb325f47346a8a220d6ca0d8fe84146d7c4028c1"
+    },
+    "sha256": "742c492d4a72a03cec8e8f09b46b7a061f3d371677b6a6147c6daab7abc96191",
+    "version": "5.5.0"
+  }
+}
