@@ -1,0 +1,38 @@
+$ cargo +stable test --manifest-path /private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-caps-clean/Cargo.toml -p auxos-kernel-caps --offline --locked --target-dir /var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-caps-verify-0g98bfeo/target
+exit_code=0
+--- stdout ---
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 4 tests
+test derive_attenuates_rights_and_enforces_depth_limit ... ok
+test generation_validation_slot_reuse_and_retirement ... ok
+test revoked_inflight_move_rejected_on_receive_then_reclaimed ... ok
+test branch_revocation_sibling_independence_and_deferred_reclaim ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 2 tests
+test explicit_capability_lifecycle_matches_published_model ... ok
+test caps_seeded_corpus_10000_histories_zero_disagreements_and_zero_post_revoke ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.30s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+--- stderr ---
+   Compiling auxos-kernel-ipc v0.1.0 (/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-caps-clean/kernel/ipc)
+   Compiling auxos-authority-spec v0.1.0 (/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-caps-clean/spec/authority)
+   Compiling auxos-kernel-caps v0.1.0 (/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-caps-clean/kernel/caps)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.82s
+     Running unittests src/lib.rs (/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-caps-verify-0g98bfeo/target/debug/deps/auxos_kernel_caps-c661b2551dc3bc9b)
+     Running tests/caps_contract.rs (/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-caps-verify-0g98bfeo/target/debug/deps/caps_contract-8eb61af8211a98da)
+     Running tests/model_agreement.rs (/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-caps-verify-0g98bfeo/target/debug/deps/model_agreement-7912fc8e396ef020)
+   Doc-tests auxos_kernel_caps

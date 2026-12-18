@@ -1,0 +1,14 @@
+{
+  "binaries": {
+    "prod_kernel_loaded_sha256": "be0dcc8736234a2fd2d7f70c800958d2f7500171259ba5ede7e78d5cc0d5612f",
+    "prod_kernel_sha256": "06cf4ff6776e242e8704d837c96299a5f4221d800f0df17566b0d303df922f2c",
+    "prod_loader_sha256": "325eb1d21e2ab99cba7dd4e2e7615a5572933aae0d4360af5075750fe04fabd7"
+  },
+  "caps_selftest_line": "AUXOS_CAPS_SELFTEST status=pass derive=attenuated escalation=rejected depth=bounded generation=stale slot=retired revoke=branch sibling=valid reclaim=deferred",
+  "cold_boots": 1,
+  "environment": "qemu-emulated-x86_64",
+  "machine": "auxos-qemu-x86_64-q35-v1",
+  "qemu_version": "10.2.1",
+  "status": "PASS",
+  "task": "CAPS"
+}

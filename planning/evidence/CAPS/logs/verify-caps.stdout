@@ -1,0 +1,91 @@
+{
+  "artifacts": {
+    "caps_report": "caps-report.json",
+    "caps_report_sha256": "e9ea4068430f7289e031cbb1a5676c6ee5210cdda2f2e2fcd77792c5e0bd15e0",
+    "caps_selftest_line": "AUXOS_CAPS_SELFTEST status=pass derive=attenuated escalation=rejected depth=bounded generation=stale slot=retired revoke=branch sibling=valid reclaim=deferred"
+  },
+  "clean_inputs": true,
+  "command": [
+    "/opt/homebrew/opt/python@3.14/bin/python3.14",
+    "/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-caps-clean/build/verify.py",
+    "verify-caps",
+    "--out-dir",
+    "/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-caps-clean/out-caps"
+  ],
+  "dirty_inputs": [],
+  "environment": "qemu-emulated-x86_64",
+  "pins": {
+    "cargo_dependencies": {
+      "external_package_count": 0,
+      "lockfile_sha256": "40ed92408653bca2282c65b8deddc2d41f78ec2859a08335d7c9b6ff6edddeae",
+      "package_count": 7
+    },
+    "darwin_linker": {
+      "cc_version": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+      "ld_project": "ld-27106.1",
+      "sdk_build_version": "26B118",
+      "sdk_version": "27.2"
+    },
+    "firmware_sha256": {
+      "edk2_i386_vars": "5d2ac383371b408398accee7ec27c8c09ea5b74a0de0ceea6513388b15be5d1e",
+      "edk2_x86_64_code": "33090cc07675baa5190d9f1e84bf5176b33bcbfa9bacac522961150cdb6dbb2a"
+    },
+    "handoff_sha256": {
+      "graph": "2bd548987a4bcdeac68cde117d3650c2da16a1d62aa03c3e46f47b87acd5248b",
+      "roadmap": "cc022a25f98047c03b00b5640622f03da71aeadfda2b5412c81925acfa282c7b"
+    },
+    "pins_manifest_sha256": "b8d1c7b8ce6047d6515531c1fa03c3bf3313764f4fedc6e3205789a604509874",
+    "python": "3.14",
+    "qemu_version": "10.2.1",
+    "rust_host": {
+      "commit_hash": "58cf8f9c35b355199727627d07ae34a4e2846d67",
+      "host": "aarch64-apple-darwin",
+      "llvm_version": "23.1.1",
+      "release": "1.99.1",
+      "toolchain": "stable"
+    },
+    "rust_kernel_nightly": {
+      "commit_hash": "4d56d8a174171b8c8cdb218d8c633e3aa280b647",
+      "host": "aarch64-apple-darwin",
+      "llvm_version": "23.1.7",
+      "release": "1.102.0-nightly",
+      "toolchain": "nightly"
+    },
+    "source_date_epoch": 1760313600
+  },
+  "revision": "57f578ab83a47f6900073746bef366399a9882c3",
+  "status": "passed",
+  "steps": [
+    {
+      "log_file": "caps-fmt.log",
+      "log_sha256": "d0606d9954aef8bc8057082d605cdf150ae9cc1e85f6cc83ddec6d45ed1db893",
+      "name": "caps_fmt"
+    },
+    {
+      "log_file": "caps-fmt-boot.log",
+      "log_sha256": "a384744eb0344ca7c44ce9902bd4810210edfeabb9ecf2a66a4640ddd07aacb7",
+      "name": "caps_fmt_boot"
+    },
+    {
+      "log_file": "caps-clippy.log",
+      "log_sha256": "9a98c5dc378d785399317b0f0d1f9b76a30e2efefdd0364be2af50813b7c39de",
+      "name": "caps_clippy"
+    },
+    {
+      "log_file": "caps-test.log",
+      "log_sha256": "34fb21cf6829286bcaf561a2f83bad03e092dcc16cd99fb683b9da7ab0fef826",
+      "name": "caps_test"
+    },
+    {
+      "log_file": "caps-clippy-kernel.log",
+      "log_sha256": "e99ceb6b5c28e6d5ea624f3bdf6226254ff176b2978fbfc171f08f76b0aa14e5",
+      "name": "caps_clippy_kernel"
+    },
+    {
+      "log_file": "caps-qemu.log",
+      "log_sha256": "b498743a42dc90aeb70b9f7afd940a07fe49d6bee98004725cab6112606a5ee8",
+      "name": "caps_qemu"
+    }
+  ],
+  "task": "CAPS"
+}

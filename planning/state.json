@@ -25,6 +25,14 @@
       "revision": "6cd168a19f48116178818d5ca1f8bfc30b049562",
       "sha256": "78823c9382b3f1edb7e69430e4f3977a1fef4a0b0e549a8900cf5047c31a68e6"
     },
+    "CAPS": {
+      "artifact": "evidence/CAPS/report.json",
+      "command": "python3 -B build/verify.py verify-caps --out-dir <clean-clone>/out-caps (recorded command in evidence/CAPS/report.json)",
+      "environment": "macOS aarch64-apple-darwin; rustc stable 1.99.1 (58cf8f9c3, LLVM 23.1.1) + nightly 1.102.0-nightly (4d56d8a17, LLVM 23.1.7); Apple clang 21.0.0 / ld-27106.1 / SDK 27.2 (26B118); Python 3.14.6; QEMU 10.2.1 (q35, qemu64,+smap,+smep, 256M, 1 vCPU; emulated x86_64); offline --locked; 0 external crates",
+      "review": "Independent clean-clone verification on 57f578ab83a47f6900073746bef366399a9882c3 (fresh git clone, clean_inputs=true): protected build/verify.py verify-caps passed 6 steps (root/boot fmt, clippy -D warnings, 4 capability contract tests covering attenuation/depth/generation/slot retirement/branch revocation/sibling independence/deferred reclamation/in-flight purge, 2 differential model-agreement tests over 10,000 published seeded histories = 640,000 transitions with zero disagreements, FNV-1a64 digest 469e542c9397061a, all published coverage counters matched including 121 retirements/21,007 revocations/13,773 reclaimed/205 in-flight rejections/69,353 post-revoke denials, and zero accepted revoked-handle requests; production QEMU boot exact AUXOS_CAPS_SELFTEST pass record). Clean-clone verify-ipc, verify-boot, and verify-vm also passed on 57f578a.",
+      "revision": "57f578ab83a47f6900073746bef366399a9882c3",
+      "sha256": "2e1dec6902524b64519c58131708568de9ad86cb78bc93dbcda00cf547476a91"
+    },
     "IPC": {
       "artifact": "evidence/IPC/report.json",
       "command": "python3 -B build/verify.py verify-ipc --out-dir <clean-clone>/out-ipc (recorded command in evidence/IPC/report.json)",
