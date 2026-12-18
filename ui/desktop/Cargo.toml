@@ -1,0 +1,21 @@
+[package]
+name = "auxos-desktop-showcase"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0 OR MIT"
+publish = false
+
+[[bin]]
+name = "auxos-desktop-render"
+path = "src/bin/auxos_desktop_render.rs"
+
+[dependencies]
+auxos-accessibility = { path = "../accessibility" }
+auxos-compositor = { path = "../compositor" }
+auxos-generated-ui = { path = "../generated" }
+auxos-graphics = { path = "../graphics" }
+auxos-shell = { path = "../shell" }
+auxos-surface-platform = { path = "../platform" }
+
+[lints]
+workspace = true

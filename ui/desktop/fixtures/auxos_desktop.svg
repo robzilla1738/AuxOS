@@ -1,0 +1,375 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900" viewBox="0 0 1440 900" role="img" aria-labelledby="auxos-title auxos-desc" data-direction="ltr" data-scale="100" data-reduced-motion="false" data-contrast="Normal" data-workspace="Studio">
+<title id="auxos-title">AuxOS Desktop Showcase — Studio</title>
+<desc id="auxos-desc">Headless AuxOS desktop with Files &amp; Editor, Terminal, Notes &amp; Assistant, System Monitor, Control Center and the system-owned protected approval prompt.</desc>
+<style>.auxos-live{animation:auxos-pulse 2.6s ease-in-out infinite}@keyframes auxos-pulse{0%,100%{opacity:1}50%{opacity:.35}}@media (prefers-reduced-motion:reduce){.auxos-live{animation:none}}</style>
+<defs>
+<linearGradient id="bg-base" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#060913"/><stop offset="0.55" stop-color="#080D18"/><stop offset="1" stop-color="#060913"/></linearGradient>
+<radialGradient id="glow-indigo" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#5B68E8" stop-opacity="0.36"/><stop offset="0.55" stop-color="#5B68E8" stop-opacity="0.10"/><stop offset="1" stop-color="#5B68E8" stop-opacity="0"/></radialGradient>
+<radialGradient id="glow-teal" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#5EEAD4" stop-opacity="0.22"/><stop offset="0.6" stop-color="#5EEAD4" stop-opacity="0.06"/><stop offset="1" stop-color="#5EEAD4" stop-opacity="0"/></radialGradient>
+<linearGradient id="logo-gradient" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#A3ADFF"/><stop offset="0.55" stop-color="#5B68E8"/><stop offset="1" stop-color="#5EEAD4"/></linearGradient>
+<linearGradient id="primary-gradient" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5B68E8"/><stop offset="1" stop-color="#3B46C9"/></linearGradient>
+<linearGradient id="confirm-gradient" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFD08A"/><stop offset="1" stop-color="#F4B860"/></linearGradient>
+<linearGradient id="bar-gradient" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#5EEAD4"/><stop offset="1" stop-color="#A3ADFF"/></linearGradient>
+<linearGradient id="protected-card-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#131D33"/><stop offset="1" stop-color="#0F1729"/></linearGradient>
+<filter id="shadow-window" x="-15%" y="-15%" width="130%" height="140%"><feDropShadow dx="0" dy="16" stdDeviation="20" flood-color="#000000" flood-opacity="0.42"/></filter>
+<filter id="shadow-panel" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="12" stdDeviation="16" flood-color="#000000" flood-opacity="0.36"/></filter>
+<filter id="shadow-palette" x="-20%" y="-20%" width="140%" height="160%"><feDropShadow dx="0" dy="24" stdDeviation="28" flood-color="#000000" flood-opacity="0.55"/></filter>
+<pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#FFFFFF" fill-opacity="0.05"/></pattern>
+<clipPath id="clip-topbar"><rect x="24" y="16" width="1392" height="52" rx="16"/></clipPath>
+<clipPath id="clip-window-files-editor"><rect x="24" y="84" width="590" height="624" rx="18"/></clipPath>
+<clipPath id="clip-window-terminal"><rect x="630" y="84" width="390" height="294" rx="18"/></clipPath>
+<clipPath id="clip-window-notes"><rect x="630" y="392" width="390" height="316" rx="18"/></clipPath>
+<clipPath id="clip-window-monitor"><rect x="1036" y="84" width="380" height="294" rx="18"/></clipPath>
+<clipPath id="clip-control-center"><rect x="1036" y="392" width="380" height="316" rx="18"/></clipPath>
+<clipPath id="clip-protected"><rect x="24" y="736" width="1392" height="144" rx="20"/></clipPath>
+</defs>
+<rect x="0" y="0" width="1440" height="900" fill="url(#bg-base)"/>
+<rect x="0" y="0" width="1440" height="900" fill="url(#grid)"/>
+<ellipse cx="210" cy="40" rx="560" ry="380" fill="url(#glow-indigo)"/>
+<ellipse cx="1280" cy="560" rx="520" ry="380" fill="url(#glow-teal)"/>
+<rect x="24" y="16" width="1392" height="52" rx="16" fill="#0F1729" fill-opacity="0.92" stroke="#24324F" stroke-width="1" filter="url(#shadow-panel)"/>
+<line x1="40" y1="17" x2="1400" y2="17" stroke="#3E527A" stroke-width="1" stroke-opacity="0.5"/>
+<g clip-path="url(#clip-topbar)">
+<rect x="40" y="27" width="30" height="30" rx="9" fill="url(#logo-gradient)"/>
+<path d="M49 48 L55 35 L61 48" fill="none" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="64" cy="34" r="2" fill="#FFD08A"/>
+<text x="80" y="49" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="17" font-weight="700" fill="#F2F6FF">AuxOS</text>
+<rect x="140" y="27" width="154" height="30" rx="10" fill="#131D33" stroke="#1B2740" stroke-width="1"/>
+<circle cx="155" cy="42" r="3" fill="#A3ADFF"/>
+<circle cx="165" cy="42" r="3" fill="#3E527A"/>
+<text x="176" y="46" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" font-weight="600" fill="#F2F6FF">Studio · 1/2</text>
+<g transform="translate(274 36) scale(0.5000)" fill="none" stroke="#8C9BB8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9 L12 15 L18 9"/></g>
+<rect x="510" y="26" width="420" height="32" rx="10" fill="#0A1120" stroke="#24324F" stroke-width="1"/>
+<g transform="translate(521 33) scale(0.7500)" fill="none" stroke="#8C9BB8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16 L21 21"/></g>
+<text x="546" y="47" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" font-weight="500" fill="#8C9BB8">Search apps, files, or run a command…</text>
+<rect x="878" y="32" width="20" height="20" rx="5" fill="#1A2742" stroke="#1B2740" stroke-width="1"/>
+<text x="888" y="46" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="9" font-weight="600" fill="#8C9BB8" text-anchor="middle">⌘</text>
+<rect x="902" y="32" width="20" height="20" rx="5" fill="#1A2742" stroke="#1B2740" stroke-width="1"/>
+<text x="912" y="46" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="9" font-weight="600" fill="#8C9BB8" text-anchor="middle">K</text>
+<rect x="1326" y="25" width="34" height="34" rx="10" fill="#131D33" stroke="#1B2740" stroke-width="1"/>
+<g transform="translate(1334 33) scale(0.7500)" fill="none" stroke="#B7C4DD" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 17 H18 L19.5 19.5 H4.5 Z"/><path d="M8 17 V11 A4 4 0 0 1 16 11 V17"/><circle cx="12" cy="21" r="1"/></g>
+<circle cx="1353" cy="32" r="7" fill="#F4B860"/>
+<text x="1353" y="35" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="9" font-weight="700" fill="#1A1205" text-anchor="middle">2</text>
+<rect x="1368" y="25" width="34" height="34" rx="10" fill="#1E2A52" stroke="#5B68E8" stroke-width="1"/>
+<g transform="translate(1376 33) scale(0.7500)" fill="none" stroke="#A3ADFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7 H20 M4 12 H20 M4 17 H20"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="7" cy="17" r="2"/></g>
+<rect x="1046" y="29" width="84" height="26" rx="13" fill="#131D33" stroke="#1B2740" stroke-width="1"/>
+<g transform="translate(1056 35) scale(0.5833)" fill="none" stroke="#5EEAD4" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9 C7 5 17 5 21 9"/><path d="M6.5 12.5 C9.5 9.5 14.5 9.5 17.5 12.5"/><path d="M10 16 C11.3 14.7 12.7 14.7 14 16"/><circle cx="12" cy="19" r="0.8"/></g>
+<text x="1076" y="46" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="10" font-weight="600" fill="#B7C4DD">Mesh · 3</text>
+<rect x="1136" y="29" width="76" height="26" rx="13" fill="#131D33" stroke="#1B2740" stroke-width="1"/>
+<g transform="translate(1144 34) scale(0.6667)" fill="none" stroke="#B7C4DD" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="8" width="17" height="8" rx="2"/><path d="M21 11 V13"/><path d="M5 11 H12"/></g>
+<text x="1166" y="46" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="10" font-weight="600" fill="#B7C4DD">86%</text>
+<text x="1314" y="37" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="13" font-weight="600" fill="#F2F6FF" text-anchor="end">09:41</text>
+<text x="1314" y="50" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="10" font-weight="500" fill="#8C9BB8" text-anchor="end">Fri, Dec 18</text>
+</g>
+<g id="window-files-editor" data-window="files-editor" aria-label="Files &amp; Editor">
+<rect x="24" y="84" width="590" height="624" rx="18" fill="#0F1729" filter="url(#shadow-window)"/>
+<g clip-path="url(#clip-window-files-editor)">
+<rect x="24" y="84" width="590" height="40" rx="0" fill="#131D33"/>
+<line x1="24" y1="124" x2="614" y2="124" stroke="#1B2740" stroke-width="1" stroke-linecap="round"/>
+<circle cx="44" cy="104" r="4" fill="#F27C8E"/>
+<circle cx="58" cy="104" r="4" fill="#F4B860"/>
+<circle cx="72" cy="104" r="4" fill="#5EEAD4"/>
+<text x="92" y="109" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="14" font-weight="600" fill="#F2F6FF" text-anchor="start">Files &amp; Editor<tspan dx="8" font-size="11" font-weight="500" fill="#8C9BB8">· Studio</tspan></text>
+<rect x="534" y="92" width="66" height="24" rx="8" fill="#1A2742" fill-opacity="0.85"/>
+<text x="567" y="108" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="10" font-weight="500" fill="#8C9BB8" text-anchor="middle">notes.md</text>
+<rect x="24" y="124" width="168" height="584" rx="0" fill="#0C1424"/>
+<rect x="192" y="124" width="422" height="584" rx="0" fill="#0A1020"/>
+<line x1="192" y1="124" x2="192" y2="708" stroke="#1B2740" stroke-width="1" stroke-linecap="round"/>
+<text x="40" y="150" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="9" font-weight="700" fill="#8C9BB8" letter-spacing="1.4">WORKSPACE</text>
+<rect x="34" y="128" width="148" height="32" rx="9" fill="#182648"/>
+<rect x="36" y="136" width="3" height="16" rx="2" fill="#A3ADFF"/>
+<g transform="translate(44 136) scale(0.6667)" fill="none" stroke="#A3ADFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3 H14 L18 7 V21 H7 Z"/><path d="M14 3 V7 H18"/><path d="M10 12 H15 M10 16 H15"/></g>
+<text x="66" y="148" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" font-weight="600" fill="#F2F6FF">notes.md</text>
+<g transform="translate(44 172) scale(0.6667)" fill="none" stroke="#8C9BB8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3 H14 L18 7 V21 H7 Z"/><path d="M14 3 V7 H18"/><path d="M10 12 H15 M10 16 H15"/></g>
+<text x="66" y="184" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" font-weight="500" fill="#B7C4DD">plan.md</text>
+<g transform="translate(44 208) scale(0.6667)" fill="none" stroke="#8C9BB8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3 H14 L18 7 V21 H7 Z"/><path d="M14 3 V7 H18"/><path d="M10 12 H15 M10 16 H15"/></g>
+<text x="66" y="220" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" font-weight="500" fill="#B7C4DD">release.md</text>
+<line x1="40" y1="284" x2="176" y2="284" stroke="#1B2740" stroke-width="1" stroke-linecap="round"/>
+<rect x="36" y="260" width="144" height="82" rx="12" fill="#131D33" stroke="#1B2740" stroke-width="1"/>
+<text x="48" y="282" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="9" font-weight="700" fill="#8C9BB8" letter-spacing="1.2">AUXFS STORAGE</text>
+<text x="48" y="302" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="12" font-weight="600" fill="#F2F6FF">42.1 GB free</text>
+<rect x="48" y="312" width="120" height="5" rx="3" fill="#1A2742"/>
+<rect x="48" y="312" width="74" height="5" rx="3" fill="url(#bar-gradient)"/>
+<text x="48" y="332" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="10" font-weight="500" fill="#8C9BB8">Encrypted · 128 GB volume</text>
+<rect x="36" y="354" width="144" height="78" rx="12" fill="#131D33" fill-opacity="0.55"/>
+<text x="48" y="374" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="9" font-weight="700" fill="#8C9BB8" letter-spacing="1.2">SHORTCUTS</text>
+<rect x="48" y="382" width="30" height="18" rx="5" fill="#1A2742" stroke="#1B2740" stroke-width="1"/>
+<text x="63" y="395" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="9" font-weight="600" fill="#B7C4DD" text-anchor="middle">⌘K</text>
+<rect x="48" y="404" width="30" height="18" rx="5" fill="#1A2742" stroke="#1B2740" stroke-width="1"/>
+<text x="63" y="417" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="9" font-weight="600" fill="#B7C4DD" text-anchor="middle">⌘S</text>
+<text x="88" y="395" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="10" font-weight="500" fill="#B7C4DD">Command palette</text>
+<text x="88" y="417" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="10" font-weight="500" fill="#B7C4DD">Save file</text>
+<text x="208" y="145" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="10" font-weight="500" fill="#8C9BB8">Studio / notes.md</text>
+<rect x="534" y="130" width="64" height="20" rx="7" fill="#123036"/>
+<circle cx="546" cy="140" r="3" fill="#58D68D"/>
+<text x="554" y="144" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="10" font-weight="600" fill="#5EEAD4">Saved</text>
+<line x1="192" y1="156" x2="614" y2="156" stroke="#1B2740" stroke-width="1" stroke-linecap="round"/>
+<rect x="192" y="682" width="422" height="26" rx="0" fill="#131D33"/>
+<line x1="192" y1="682" x2="614" y2="682" stroke="#1B2740" stroke-width="1" stroke-linecap="round"/>
+<text x="208" y="699" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="10" font-weight="500" fill="#8C9BB8">Markdown</text>
+<text x="272" y="699" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="10" font-weight="500" fill="#8C9BB8">UTF-8</text>
+<text x="598" y="699" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="10" font-weight="500" fill="#8C9BB8" text-anchor="end">Ln 10, Col 1</text>
+<text x="228" y="183" font-family="'JetBrains Mono', 'SF Mono', 'Cascadia Code', ui-monospace, monospace" font-size="10" font-weight="500" fill="#8C9BB8" text-anchor="end">1</text>
+<text x="244" y="183" font-family="'JetBrains Mono', 'SF Mono', 'Cascadia Code', ui-monospace, monospace" font-size="11" font-weight="600" fill="#F4B860"># </text>
+<text x="258" y="183" font-family="'JetBrains Mono', 'SF Mono', 'Cascadia Code', ui-monospace, monospace" font-size="11" font-weight="600" fill="#F2F6FF">Studio notes</text>
+<text x="228" y="207" font-family="'JetBrains Mono', 'SF Mono', 'Cascadia Code', ui-monospace, monospace" font-size="10" font-weight="500" fill="#8C9BB8" text-anchor="end">2</text>
+<text x="244" y="207" font-family="'JetBrains Mono', 'SF Mono', 'Cascadia Code', ui-monospace, monospace" font-size="11" font-weight="600" fill="#5EEAD4">- </text>
+<text x="258" y="207" font-family="'JetBrains Mono', 'SF Mono', 'Cascadia Code', ui-monospace, monospace" font-size="11" font-weight="500" fill="#B7C4DD">Ship a calm, local-first desktop</text>
+<text x="228" y="231" font-family="'JetBrains Mono', 'SF Mono', 'Cascadia Code', ui-monospace, monospace" font-size="10" font-weight="500" fill="#8C9BB8" text-anchor="end">3</text>
+<text x="244" y="231" font-family="'JetBrains Mono', 'SF Mono', 'Cascadia Code', ui-monospace, monospace" font-size="11" font-weight="600" fill="#5EEAD4">- </text>
+<text x="258" y="231" font-family="'JetBrains Mono', 'SF Mono', 'Cascadia Code', ui-monospace, monospace" font-size="11" font-weight="500" fill="#B7C4DD">Protected approval is system-owned</text>
+<text x="228" y="255" font-family="'JetBrains Mono', 'SF Mono', 'Cascadia Code', ui-monospace, monospace" font-size="10" font-weight="500" fill="#8C9BB8" text-anchor="end">4</text>
+<text x="244" y="255" font-family="'JetBrains Mono', 'SF Mono', 'Cascadia Code', ui-monospace, monospace" font-size="11" font-weight="600" fill="#5EEAD4">- </text>
+<text x="258" y="255" font-family="'JetBrains Mono', 'SF Mono', 'Cascadia Code', ui-monospace, monospace" font-size="11" font-weight="500" fill="#B7C4DD">Every surface is keyboard reachable</text>
+<text x="228" y="279" font-family="'JetBrains Mono', 'SF Mono', 'Cascadia Code', ui-monospace, monospace" font-size="10" font-weight="500" fill="#8C9BB8" text-anchor="end">5</text>
+<text x="244" y="279" font-family="'JetBrains Mono', 'SF Mono', 'Cascadia Code', ui-monospace, monospace" font-size="11" font-weight="600" fill="#5EEAD4">- </text>
+<text x="258" y="279" font-family="'JetBrains Mono', 'SF Mono', 'Cascadia Code', ui-monospace, monospace" font-size="11" font-weight="500" fill="#B7C4DD">Tokens drive preview and product UI</text>
+<text x="228" y="303" font-family="'JetBrains Mono', 'SF Mono', 'Cascadia Code', ui-monospace, monospace" font-size="10" font-weight="500" fill="#8C9BB8" text-anchor="end">6</text>
+<text x="228" y="327" font-family="'JetBrains Mono', 'SF Mono', 'Cascadia Code', ui-monospace, monospace" font-size="10" font-weight="500" fill="#8C9BB8" text-anchor="end">7</text>
+<text x="244" y="327" font-family="'JetBrains Mono', 'SF Mono', 'Cascadia Code', ui-monospace, monospace" font-size="11" font-weight="600" fill="#5EEAD4">## </text>
+<text x="265" y="327" font-family="'JetBrains Mono', 'SF Mono', 'Cascadia Code', ui-monospace, monospace" font-size="11" font-weight="600" fill="#A3ADFF">Today</text>
+<text x="228" y="351" font-family="'JetBrains Mono', 'SF Mono', 'Cascadia Code', ui-monospace, monospace" font-size="10" font-weight="500" fill="#8C9BB8" text-anchor="end">8</text>
+<text x="244" y="351" font-family="'JetBrains Mono', 'SF Mono', 'Cascadia Code', ui-monospace, monospace" font-size="11" font-weight="600" fill="#5EEAD4">- </text>
+<text x="258" y="351" font-family="'JetBrains Mono', 'SF Mono', 'Cascadia Code', ui-monospace, monospace" font-size="11" font-weight="500" fill="#B7C4DD">Review release notes</text>
+<text x="228" y="375" font-family="'JetBrains Mono', 'SF Mono', 'Cascadia Code', ui-monospace, monospace" font-size="10" font-weight="500" fill="#8C9BB8" text-anchor="end">9</text>
+<text x="244" y="375" font-family="'JetBrains Mono', 'SF Mono', 'Cascadia Code', ui-monospace, monospace" font-size="11" font-weight="600" fill="#5EEAD4">- </text>
+<text x="258" y="375" font-family="'JetBrains Mono', 'SF Mono', 'Cascadia Code', ui-monospace, monospace" font-size="11" font-weight="500" fill="#B7C4DD">Run the offline build</text>
+</g>
+<rect x="24" y="84" width="590" height="624" rx="18" fill="none" stroke="#C7D0FF" stroke-width="2"/>
+</g>
+<g id="window-terminal" data-window="terminal" aria-label="Terminal">
+<rect x="630" y="84" width="390" height="294" rx="18" fill="#0F1729" filter="url(#shadow-window)"/>
+<g clip-path="url(#clip-window-terminal)">
+<rect x="630" y="84" width="390" height="40" rx="0" fill="#131D33"/>
+<line x1="630" y1="124" x2="1020" y2="124" stroke="#1B2740" stroke-width="1" stroke-linecap="round"/>
+<circle cx="650" cy="104" r="4" fill="#F27C8E"/>
+<circle cx="664" cy="104" r="4" fill="#F4B860"/>
+<circle cx="678" cy="104" r="4" fill="#5EEAD4"/>
+<text x="698" y="109" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="14" font-weight="600" fill="#F2F6FF" text-anchor="start">Terminal<tspan dx="8" font-size="11" font-weight="500" fill="#8C9BB8">· auxos-shell</tspan></text>
+<rect x="956" y="92" width="50" height="24" rx="8" fill="#1A2742" fill-opacity="0.85"/>
+<text x="981" y="108" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="10" font-weight="500" fill="#8C9BB8" text-anchor="middle">shell</text>
+<rect x="630" y="124" width="390" height="254" rx="0" fill="#070B14"/>
+<text x="646" y="148" font-family="'JetBrains Mono', 'SF Mono', 'Cascadia Code', ui-monospace, monospace" font-size="11" font-weight="600" fill="#7BF2E3">$</text>
+<text x="660" y="148" font-family="'JetBrains Mono', 'SF Mono', 'Cascadia Code', ui-monospace, monospace" font-size="11" font-weight="500" fill="#F2F6FF">ls</text>
+<text x="660" y="167" font-family="'JetBrains Mono', 'SF Mono', 'Cascadia Code', ui-monospace, monospace" font-size="11" font-weight="400" fill="#B7C4DD">notes.md plan.md release.md</text>
+<text x="646" y="186" font-family="'JetBrains Mono', 'SF Mono', 'Cascadia Code', ui-monospace, monospace" font-size="11" font-weight="600" fill="#7BF2E3">$</text>
+<text x="660" y="186" font-family="'JetBrains Mono', 'SF Mono', 'Cascadia Code', ui-monospace, monospace" font-size="11" font-weight="500" fill="#F2F6FF">tasks</text>
+<text x="660" y="205" font-family="'JetBrains Mono', 'SF Mono', 'Cascadia Code', ui-monospace, monospace" font-size="11" font-weight="400" fill="#5EEAD4">task inspector opened</text>
+<text x="646" y="224" font-family="'JetBrains Mono', 'SF Mono', 'Cascadia Code', ui-monospace, monospace" font-size="11" font-weight="600" fill="#7BF2E3">$</text>
+<text x="660" y="224" font-family="'JetBrains Mono', 'SF Mono', 'Cascadia Code', ui-monospace, monospace" font-size="11" font-weight="500" fill="#F2F6FF">open release.md</text>
+<text x="646" y="243" font-family="'JetBrains Mono', 'SF Mono', 'Cascadia Code', ui-monospace, monospace" font-size="11" font-weight="600" fill="#7BF2E3">$</text>
+<text x="660" y="243" font-family="'JetBrains Mono', 'SF Mono', 'Cascadia Code', ui-monospace, monospace" font-size="11" font-weight="500" fill="#F2F6FF">open notes.md</text>
+<rect x="644" y="340" width="362" height="24" rx="8" fill="#0A1120" stroke="#1B2740" stroke-width="1"/>
+<text x="656" y="356" font-family="'JetBrains Mono', 'SF Mono', 'Cascadia Code', ui-monospace, monospace" font-size="11" font-weight="600" fill="#7BF2E3">$</text>
+<text x="670" y="356" font-family="'JetBrains Mono', 'SF Mono', 'Cascadia Code', ui-monospace, monospace" font-size="11" font-weight="400" fill="#8C9BB8">Type a command…</text>
+</g>
+<rect x="630" y="84" width="390" height="294" rx="18" fill="none" stroke="#24324F" stroke-width="1"/>
+</g>
+<g id="window-notes" data-window="notes" aria-label="Notes &amp; Assistant">
+<rect x="630" y="392" width="390" height="316" rx="18" fill="#0F1729" filter="url(#shadow-window)"/>
+<g clip-path="url(#clip-window-notes)">
+<rect x="630" y="392" width="390" height="40" rx="0" fill="#131D33"/>
+<line x1="630" y1="432" x2="1020" y2="432" stroke="#1B2740" stroke-width="1" stroke-linecap="round"/>
+<circle cx="650" cy="412" r="4" fill="#F27C8E"/>
+<circle cx="664" cy="412" r="4" fill="#F4B860"/>
+<circle cx="678" cy="412" r="4" fill="#5EEAD4"/>
+<text x="698" y="417" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="14" font-weight="600" fill="#F2F6FF" text-anchor="start">Notes &amp; Assistant<tspan dx="8" font-size="11" font-weight="500" fill="#8C9BB8">· local · private</tspan></text>
+<rect x="934" y="400" width="72" height="24" rx="8" fill="#1A2742" fill-opacity="0.85"/>
+<text x="970" y="416" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="10" font-weight="500" fill="#8C9BB8" text-anchor="middle">assistant</text>
+<rect x="630" y="432" width="390" height="276" rx="0" fill="#0F1729"/>
+<g transform="translate(644 436) scale(0.7500)" fill="none" stroke="#5EEAD4" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 L14 10 L21 12 L14 14 L12 21 L10 14 L3 12 L10 10 Z"/></g>
+<text x="670" y="450" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="12" font-weight="600" fill="#F2F6FF">AuxOS Assist</text>
+<rect x="934" y="434" width="72" height="22" rx="8" fill="#123036"/>
+<text x="970" y="449" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="10" font-weight="600" fill="#5EEAD4" text-anchor="middle">On-device</text>
+<text x="653" y="485" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" font-weight="500" fill="#B7C4DD">Release notes are ready: 3 verified fixes, 0 warnings.</text>
+<text x="653" y="501" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" font-weight="500" fill="#B7C4DD">Everything stays on this device.</text>
+<rect x="653" y="512" width="204" height="40" rx="10" fill="#0A1120" stroke="#24324F" stroke-width="1"/>
+<text x="665" y="536" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" font-weight="500" fill="#F2F6FF">Verified offline build</text>
+<rect x="866" y="512" width="131" height="40" rx="10" fill="#1A2742" stroke="#24324F" stroke-width="1"/>
+<text x="931" y="536" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" font-weight="600" fill="#A3ADFF" text-anchor="middle">Summarize</text>
+<rect x="653" y="563" width="170" height="40" rx="10" fill="url(#primary-gradient)"/>
+<text x="738" y="587" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" font-weight="600" fill="#FFFFFF" text-anchor="middle">Insert into notes</text>
+<rect x="834" y="575" width="16" height="16" rx="5" fill="#0A1120" stroke="#3E527A" stroke-width="1"/>
+<text x="858" y="587" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" font-weight="500" fill="#B7C4DD">Pin to workspace</text>
+<circle cx="657" cy="642" r="3" fill="#5EEAD4"/>
+<text x="667" y="646" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="10" font-weight="500" fill="#8C9BB8">Local model · nothing leaves this device</text>
+</g>
+<rect x="630" y="392" width="390" height="316" rx="18" fill="none" stroke="#24324F" stroke-width="1"/>
+</g>
+<g id="window-monitor" data-window="monitor" aria-label="System Monitor">
+<rect x="1036" y="84" width="380" height="294" rx="18" fill="#0F1729" filter="url(#shadow-window)"/>
+<g clip-path="url(#clip-window-monitor)">
+<rect x="1036" y="84" width="380" height="40" rx="0" fill="#131D33"/>
+<line x1="1036" y1="124" x2="1416" y2="124" stroke="#1B2740" stroke-width="1" stroke-linecap="round"/>
+<circle cx="1056" cy="104" r="4" fill="#F27C8E"/>
+<circle cx="1070" cy="104" r="4" fill="#F4B860"/>
+<circle cx="1084" cy="104" r="4" fill="#5EEAD4"/>
+<text x="1104" y="109" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="14" font-weight="600" fill="#F2F6FF" text-anchor="start">System Monitor<tspan dx="8" font-size="11" font-weight="500" fill="#8C9BB8">· live</tspan></text>
+<rect x="1338" y="92" width="64" height="24" rx="8" fill="#123036"/>
+<rect x="1338" y="92" width="64" height="24" rx="8" fill="none" stroke="#5EEAD4" stroke-width="1"/>
+<circle class="auxos-live" cx="1351" cy="104" r="3" fill="#5EEAD4"/>
+<text x="1360" y="108" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="10" font-weight="600" fill="#5EEAD4">Live</text>
+<rect x="1036" y="124" width="380" height="254" rx="0" fill="#0F1729"/>
+<rect x="1050" y="138" width="112" height="76" rx="12" fill="#131D33" stroke="#1B2740" stroke-width="1"/>
+<text x="1060" y="156" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="9" font-weight="700" fill="#8C9BB8" letter-spacing="1.0">CPU</text>
+<text x="1060" y="178" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="16" font-weight="700" fill="#F2F6FF">23%</text>
+<text x="1060" y="192" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="9" font-weight="500" fill="#8C9BB8">8 cores · 1.9 GHz</text>
+<rect x="1060" y="198" width="4" height="8" rx="2" fill="#A3ADFF"/>
+<rect x="1066" y="191" width="4" height="15" rx="2" fill="#A3ADFF"/>
+<rect x="1072" y="197" width="4" height="9" rx="2" fill="#A3ADFF"/>
+<rect x="1078" y="190" width="4" height="16" rx="2" fill="#A3ADFF"/>
+<rect x="1084" y="196" width="4" height="10" rx="2" fill="#A3ADFF"/>
+<rect x="1090" y="202" width="4" height="4" rx="2" fill="#A3ADFF"/>
+<rect x="1096" y="195" width="4" height="11" rx="2" fill="#A3ADFF"/>
+<rect x="1102" y="201" width="4" height="5" rx="2" fill="#A3ADFF"/>
+<rect x="1108" y="194" width="4" height="12" rx="2" fill="#A3ADFF"/>
+<rect x="1114" y="200" width="4" height="6" rx="2" fill="#A3ADFF"/>
+<rect x="1120" y="193" width="4" height="13" rx="2" fill="#A3ADFF"/>
+<rect x="1126" y="199" width="4" height="7" rx="2" fill="#A3ADFF"/>
+<rect x="1170" y="138" width="112" height="76" rx="12" fill="#131D33" stroke="#1B2740" stroke-width="1"/>
+<text x="1180" y="156" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="9" font-weight="700" fill="#8C9BB8" letter-spacing="1.0">Memory</text>
+<text x="1180" y="178" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="16" font-weight="700" fill="#F2F6FF">5.8 GB</text>
+<text x="1180" y="192" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="9" font-weight="500" fill="#8C9BB8">of 16 GB</text>
+<rect x="1180" y="193" width="4" height="13" rx="2" fill="#5EEAD4"/>
+<rect x="1186" y="199" width="4" height="7" rx="2" fill="#5EEAD4"/>
+<rect x="1192" y="192" width="4" height="14" rx="2" fill="#5EEAD4"/>
+<rect x="1198" y="198" width="4" height="8" rx="2" fill="#5EEAD4"/>
+<rect x="1204" y="191" width="4" height="15" rx="2" fill="#5EEAD4"/>
+<rect x="1210" y="197" width="4" height="9" rx="2" fill="#5EEAD4"/>
+<rect x="1216" y="190" width="4" height="16" rx="2" fill="#5EEAD4"/>
+<rect x="1222" y="196" width="4" height="10" rx="2" fill="#5EEAD4"/>
+<rect x="1228" y="202" width="4" height="4" rx="2" fill="#5EEAD4"/>
+<rect x="1234" y="195" width="4" height="11" rx="2" fill="#5EEAD4"/>
+<rect x="1240" y="201" width="4" height="5" rx="2" fill="#5EEAD4"/>
+<rect x="1246" y="194" width="4" height="12" rx="2" fill="#5EEAD4"/>
+<rect x="1290" y="138" width="112" height="76" rx="12" fill="#131D33" stroke="#1B2740" stroke-width="1"/>
+<text x="1300" y="156" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="9" font-weight="700" fill="#8C9BB8" letter-spacing="1.0">Mesh</text>
+<text x="1300" y="178" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="16" font-weight="700" fill="#F2F6FF">3 peers</text>
+<text x="1300" y="192" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="9" font-weight="500" fill="#8C9BB8">encrypted</text>
+<rect x="1300" y="195" width="4" height="11" rx="2" fill="#F4B860"/>
+<rect x="1306" y="201" width="4" height="5" rx="2" fill="#F4B860"/>
+<rect x="1312" y="194" width="4" height="12" rx="2" fill="#F4B860"/>
+<rect x="1318" y="200" width="4" height="6" rx="2" fill="#F4B860"/>
+<rect x="1324" y="193" width="4" height="13" rx="2" fill="#F4B860"/>
+<rect x="1330" y="199" width="4" height="7" rx="2" fill="#F4B860"/>
+<rect x="1336" y="192" width="4" height="14" rx="2" fill="#F4B860"/>
+<rect x="1342" y="198" width="4" height="8" rx="2" fill="#F4B860"/>
+<rect x="1348" y="191" width="4" height="15" rx="2" fill="#F4B860"/>
+<rect x="1354" y="197" width="4" height="9" rx="2" fill="#F4B860"/>
+<rect x="1360" y="190" width="4" height="16" rx="2" fill="#F4B860"/>
+<rect x="1366" y="196" width="4" height="10" rx="2" fill="#F4B860"/>
+<text x="1050" y="232" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" font-weight="600" fill="#F2F6FF">Processes</text>
+<text x="1402" y="232" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="9" font-weight="700" fill="#8C9BB8" text-anchor="end" letter-spacing="1.0">CPU</text>
+<circle cx="1053" cy="254" r="3" fill="#A3ADFF"/>
+<text x="1066" y="258" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" font-weight="500" fill="#B7C4DD">AuxOS Compositor</text>
+<rect x="1280" y="251" width="72" height="6" rx="3" fill="#1A2742"/>
+<rect x="1280" y="251" width="28" height="6" rx="3" fill="#A3ADFF"/>
+<text x="1402" y="258" font-family="'JetBrains Mono', 'SF Mono', 'Cascadia Code', ui-monospace, monospace" font-size="10" font-weight="500" fill="#8C9BB8" text-anchor="end">4.2%</text>
+<circle cx="1053" cy="281" r="3" fill="#5EEAD4"/>
+<text x="1066" y="285" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" font-weight="500" fill="#B7C4DD">Rune Shell</text>
+<rect x="1280" y="278" width="72" height="6" rx="3" fill="#1A2742"/>
+<rect x="1280" y="278" width="21" height="6" rx="3" fill="#5EEAD4"/>
+<text x="1402" y="285" font-family="'JetBrains Mono', 'SF Mono', 'Cascadia Code', ui-monospace, monospace" font-size="10" font-weight="500" fill="#8C9BB8" text-anchor="end">2.8%</text>
+<circle cx="1053" cy="308" r="3" fill="#F4B860"/>
+<text x="1066" y="312" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" font-weight="500" fill="#B7C4DD">Assistant · local</text>
+<rect x="1280" y="305" width="72" height="6" rx="3" fill="#1A2742"/>
+<rect x="1280" y="305" width="43" height="6" rx="3" fill="#F4B860"/>
+<text x="1402" y="312" font-family="'JetBrains Mono', 'SF Mono', 'Cascadia Code', ui-monospace, monospace" font-size="10" font-weight="500" fill="#8C9BB8" text-anchor="end">6.1%</text>
+<circle cx="1053" cy="335" r="3" fill="#58D68D"/>
+<text x="1066" y="339" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" font-weight="500" fill="#B7C4DD">AuxFS Storage</text>
+<rect x="1280" y="332" width="72" height="6" rx="3" fill="#1A2742"/>
+<rect x="1280" y="332" width="7" height="6" rx="3" fill="#58D68D"/>
+<text x="1402" y="339" font-family="'JetBrains Mono', 'SF Mono', 'Cascadia Code', ui-monospace, monospace" font-size="10" font-weight="500" fill="#8C9BB8" text-anchor="end">0.6%</text>
+<text x="1050" y="366" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="9" font-weight="500" fill="#8C9BB8">Uptime 4h 12m · 8 cores · 3 peers</text>
+</g>
+<rect x="1036" y="84" width="380" height="294" rx="18" fill="none" stroke="#24324F" stroke-width="1"/>
+</g>
+<g id="control-center" aria-label="Control center">
+<rect x="1036" y="392" width="380" height="316" rx="18" fill="#0F1729" filter="url(#shadow-window)"/>
+<g clip-path="url(#clip-control-center)">
+<rect x="1036" y="392" width="380" height="42" rx="0" fill="#131D33"/>
+<line x1="1036" y1="434" x2="1416" y2="434" stroke="#1B2740" stroke-width="1" stroke-linecap="round"/>
+<rect x="1048" y="401" width="24" height="24" rx="7" fill="#1E2A52"/>
+<g transform="translate(1053 406) scale(0.5833)" fill="none" stroke="#A3ADFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7 H20 M4 12 H20 M4 17 H20"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="7" cy="17" r="2"/></g>
+<text x="1082" y="418" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="12" font-weight="600" fill="#F2F6FF">Control Center</text>
+<rect x="1338" y="402" width="64" height="22" rx="8" fill="#1A2742"/>
+<circle cx="1349" cy="413" r="3" fill="#58D68D"/>
+<text x="1357" y="417" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="10" font-weight="500" fill="#B7C4DD">System</text>
+<rect x="1050" y="444" width="172" height="40" rx="12" fill="#123036" stroke="#5EEAD4" stroke-width="1"/>
+<circle cx="1074" cy="464" r="12" fill="#5EEAD4"/>
+<g transform="translate(1067 457) scale(0.5833)" fill="none" stroke="#060913" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9 C7 5 17 5 21 9"/><path d="M6.5 12.5 C9.5 9.5 14.5 9.5 17.5 12.5"/><path d="M10 16 C11.3 14.7 12.7 14.7 14 16"/><circle cx="12" cy="19" r="0.8"/></g>
+<text x="1096" y="461" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" font-weight="600" fill="#F2F6FF">Wi-Fi</text>
+<text x="1096" y="475" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="9" font-weight="500" fill="#8C9BB8">Mesh · 3 peers</text>
+<rect x="1182" y="456" width="28" height="16" rx="8" fill="#5EEAD4"/>
+<circle cx="1202" cy="464" r="5" fill="#060913"/>
+<rect x="1230" y="444" width="172" height="40" rx="12" fill="#1E2A52" stroke="#5B68E8" stroke-width="1"/>
+<circle cx="1254" cy="464" r="12" fill="#5B68E8"/>
+<g transform="translate(1247 457) scale(0.5833)" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></g>
+<text x="1276" y="461" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" font-weight="600" fill="#F2F6FF">Focus</text>
+<text x="1276" y="475" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="9" font-weight="500" fill="#8C9BB8">Notifications off</text>
+<rect x="1362" y="456" width="28" height="16" rx="8" fill="#5B68E8"/>
+<circle cx="1382" cy="464" r="5" fill="#060913"/>
+<rect x="1050" y="490" width="172" height="40" rx="12" fill="#131D33" stroke="#1B2740" stroke-width="1"/>
+<circle cx="1074" cy="510" r="12" fill="#F4B860"/>
+<g transform="translate(1067 503) scale(0.5833)" fill="none" stroke="#060913" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5 A8 8 0 1 1 9.5 4 A6.5 6.5 0 0 0 20 14.5 Z"/></g>
+<text x="1096" y="507" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" font-weight="600" fill="#F2F6FF">Night light</text>
+<text x="1096" y="521" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="9" font-weight="500" fill="#8C9BB8">Sunset · 18:42</text>
+<rect x="1182" y="502" width="28" height="16" rx="8" fill="#1A2742"/>
+<rect x="1182" y="502" width="28" height="16" rx="8" fill="none" stroke="#1B2740" stroke-width="1"/>
+<circle cx="1190" cy="510" r="5" fill="#8C9BB8"/>
+<rect x="1230" y="490" width="172" height="40" rx="12" fill="#123036" stroke="#5EEAD4" stroke-width="1"/>
+<circle cx="1254" cy="510" r="12" fill="#5EEAD4"/>
+<g transform="translate(1247 503) scale(0.5833)" fill="none" stroke="#060913" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9 H8 L13 5 V19 L8 15 H4 Z"/><path d="M16 9 C17.5 10.5 17.5 13.5 16 15"/><path d="M18.5 6.5 C21.5 9.5 21.5 14.5 18.5 17.5"/></g>
+<text x="1276" y="507" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" font-weight="600" fill="#F2F6FF">Sound</text>
+<text x="1276" y="521" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="9" font-weight="500" fill="#8C9BB8">Display · 38%</text>
+<rect x="1362" y="502" width="28" height="16" rx="8" fill="#5EEAD4"/>
+<circle cx="1382" cy="510" r="5" fill="#060913"/>
+<text x="1052" y="549" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="10" font-weight="500" fill="#B7C4DD">Brightness</text>
+<text x="1400" y="549" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="10" font-weight="500" fill="#8C9BB8" text-anchor="end">72%</text>
+<rect x="1052" y="553" width="348" height="5" rx="3" fill="#1A2742"/>
+<rect x="1052" y="553" width="250" height="5" rx="3" fill="url(#bar-gradient)"/>
+<circle cx="1302" cy="555" r="5" fill="#F2F6FF" stroke="#24324F" stroke-width="2"/>
+<text x="1052" y="571" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="10" font-weight="500" fill="#B7C4DD">Volume</text>
+<text x="1400" y="571" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="10" font-weight="500" fill="#8C9BB8" text-anchor="end">38%</text>
+<rect x="1052" y="575" width="348" height="5" rx="3" fill="#1A2742"/>
+<rect x="1052" y="575" width="132" height="5" rx="3" fill="url(#bar-gradient)"/>
+<circle cx="1184" cy="577" r="5" fill="#F2F6FF" stroke="#24324F" stroke-width="2"/>
+<text x="1052" y="596" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="10" font-weight="600" fill="#F2F6FF">Notifications</text>
+<text x="1400" y="596" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="10" font-weight="500" fill="#FFD08A" text-anchor="end">2 unread</text>
+<rect x="1050" y="604" width="352" height="34" rx="10" fill="#131D33" stroke="#1B2740" stroke-width="1"/>
+<circle cx="1062" cy="617" r="3" fill="#F4B860"/>
+<text x="1072" y="618" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="10" font-weight="600" fill="#F2F6FF">Build completed</text>
+<text x="1392" y="618" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="9" font-weight="500" fill="#8C9BB8" text-anchor="end">4m</text>
+<text x="1072" y="631" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="9" font-weight="500" fill="#8C9BB8">12s, 0 warnings</text>
+<rect x="1050" y="644" width="352" height="34" rx="10" fill="#131D33" stroke="#1B2740" stroke-width="1"/>
+<circle cx="1062" cy="657" r="3" fill="#5EEAD4"/>
+<text x="1072" y="658" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="10" font-weight="600" fill="#F2F6FF">Design review</text>
+<text x="1392" y="658" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="9" font-weight="500" fill="#8C9BB8" text-anchor="end">2m</text>
+<text x="1072" y="671" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="9" font-weight="500" fill="#8C9BB8">Starts in 20 minutes</text>
+</g>
+<rect x="1036" y="392" width="380" height="316" rx="18" fill="none" stroke="#24324F" stroke-width="1"/>
+</g>
+<g id="protected-approval-region" data-protected-region="true" data-surface="system-owned" aria-label="System protected approval prompt">
+<rect x="0" y="720" width="1440" height="180" rx="0" fill="#060913"/>
+<rect x="0" y="720" width="1440" height="2" fill="#F4B860" fill-opacity="0.8"/>
+<rect x="24" y="736" width="1392" height="144" rx="20" fill="url(#protected-card-bg)" stroke="#3E527A" stroke-width="1" filter="url(#shadow-window)"/>
+<g clip-path="url(#clip-protected)">
+<rect x="24" y="736" width="1392" height="3" rx="0" fill="#F4B860"/>
+<rect x="48" y="780" width="56" height="56" rx="16" fill="#362A18" stroke="#F4B860" stroke-width="1"/>
+<g transform="translate(62 794) scale(1.1667)" fill="none" stroke="#FFD08A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 L19 6 V11 C19 15.5 16 19 12 21 C8 19 5 15.5 5 11 V6 Z"/><path d="M9 12 L11.2 14.2 L15.2 10"/></g>
+<text x="124" y="769" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="9" font-weight="700" fill="#FFD08A" letter-spacing="1.4">SYSTEM PROTECTED APPROVAL REGION</text>
+<text x="124" y="795" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="16" font-weight="700" fill="#F2F6FF">Send release notes to the release channel?</text>
+<text x="124" y="820" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" font-weight="500" fill="#B7C4DD">Hardware-authenticated input only. Untrusted overlap forbidden.</text>
+<text x="124" y="844" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="10" font-weight="500" fill="#8C9BB8">Requested by Notes &amp; Assistant · local draft · awaiting hardware approval</text>
+<rect x="1020" y="784" width="110" height="48" rx="12" fill="#131D33" stroke="#C7D0FF" stroke-width="2"/>
+<text x="1075" y="812" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" font-weight="600" fill="#F2F6FF" text-anchor="middle">Cancel</text>
+<rect x="1142" y="784" width="250" height="48" rx="12" fill="url(#confirm-gradient)"/>
+<g transform="translate(1181 801) scale(0.5833)" fill="none" stroke="#1A1205" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11 V8 A4 4 0 0 1 16 8 V11"/></g>
+<text x="1201" y="812" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" font-weight="700" fill="#1A1205">Approve with hardware key</text>
+<rect x="1017" y="781" width="116" height="54" rx="15" fill="none" stroke="#C7D0FF" stroke-width="2"/>
+<text x="1206" y="860" font-family="Inter, 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="9" font-weight="500" fill="#8C9BB8" text-anchor="middle">Hardware key required · Enter approves · Esc cancels</text>
+</g>
+<rect x="24" y="736" width="1392" height="144" rx="20" fill="none" stroke="#3E527A" stroke-width="1"/>
+</g>
+</svg>
