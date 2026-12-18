@@ -172,8 +172,8 @@ in `adaptive_failed_attempt_energy_uj` / total energy. Adaptive total accepted i
 
 ## Verification
 
-When `services/placement` is included in the workspace member list (temporarily added for
-validation; the crate itself has no workspace path dependencies):
+The crate is a workspace member at `services/placement` (the crate itself has no workspace path
+dependencies); from the repository root:
 
 ```sh
 rustfmt --edition 2024 --check services/placement/src/lib.rs services/placement/src/sha256.rs services/placement/tests/placement_contract.rs
@@ -195,7 +195,9 @@ pinned LRU eviction and 8-entry cache capacity eviction; thermal and power re-ev
 (including refusal to run or fall back to cloud); cloud grant denial/registration/consumption/
 revocation/exhaustion and grant-table bounds; cancellation at BeforeLoad/AfterLoad/AfterBatch/
 BeforeCommit with cold-load and failed-attempt energy accounting; input validation, zero-batch
-safety, and ledger/memory invariants; SHA-256 known vectors.
+safety, and ledger/memory invariants; exact pressure threshold boundaries, execution-report
+selection parity, ephemeral cache isolation, cancelled cloud grant consumption with transfer
+energy, and privacy-domain/privacy-class grant binding; SHA-256 known vectors.
 
 ## Temporary Scaffolding / Removal Plan
 

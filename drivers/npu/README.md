@@ -150,9 +150,7 @@ Reported globally and per candidate in `capability-matrix.json`:
 
 ## Verification
 
-The crate lives under `drivers/npu` and is delivered without modifying root workspace files;
-temporarily add `"drivers/npu"` to root `Cargo.toml` `[workspace] members` (then restore the root
-manifest/lock in your workflow) or verify from an integrating workspace with the same member list:
+The crate is a workspace member at `drivers/npu`; from the repository root:
 
 ```sh
 python3 -B drivers/npu/tools/check_capability_matrix.py --check

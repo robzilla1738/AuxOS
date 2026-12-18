@@ -959,12 +959,17 @@ const fn pressure_batch_cap(pressure: PressureLevel) -> u32 {
     }
 }
 
-const fn pressure_transition_permille(per_mille: u64) -> PressureLevel {
-    if per_mille <= 600 {
+fn pressure_level(committed: u64, usable: u64) -> PressureLevel {
+    if usable == 0 {
+        return PressureLevel::Critical;
+    }
+    let scaled = committed as u128 * 1_000;
+    let capacity = usable as u128;
+    if scaled <= capacity * 600 {
         PressureLevel::Normal
-    } else if per_mille <= 800 {
+    } else if scaled <= capacity * 800 {
         PressureLevel::Elevated
-    } else if per_mille <= 920 {
+    } else if scaled <= capacity * 920 {
         PressureLevel::High
     } else {
         PressureLevel::Critical
@@ -1228,8 +1233,7 @@ impl PlacementService {
             return PressureLevel::Critical;
         }
         let committed = self.external_used.saturating_add(self.cache_used_bytes());
-        let per_mille = (((committed as u128) * 1000) / (usable as u128)) as u64;
-        pressure_transition_permille(per_mille)
+        pressure_level(committed, usable)
     }
 
     pub fn register_grant(&mut self, grant: DataReleaseGrant) -> Result<(), PlacementError> {
@@ -1312,7 +1316,7 @@ impl PlacementService {
         exclude: Option<CacheKey>,
         needed_bytes: u64,
         need_slot: bool,
-    ) -> Option<([Option<CacheKey>; MAX_RESIDENT_CACHES], u8, u64)> {
+    ) -> Option<([Option<CacheKey>; MAX_RESIDENT_CACHES], u8)> {
         let cache_used = self.cache_used_bytes();
         let mut free = self.config.memory_total_bytes as i128
             - self.config.memory_reserve_bytes as i128
@@ -1321,7 +1325,7 @@ impl PlacementService {
         let need = needed_bytes as i128;
         let mut evictions = [None; MAX_RESIDENT_CACHES];
         if free >= need && !need_slot {
-            return Some((evictions, 0, 0));
+            return Some((evictions, 0));
         }
 
         let mut evictable = [None; MAX_RESIDENT_CACHES];
@@ -1357,7 +1361,6 @@ impl PlacementService {
         }
 
         let mut evicted_count = 0u8;
-        let mut evicted_bytes = 0u64;
         let mut cursor = 0usize;
         while cursor < count && (free < need || (need_slot && evicted_count == 0)) {
             let Some(entry) = evictable.get(cursor).copied().flatten() else {
@@ -1368,13 +1371,12 @@ impl PlacementService {
                 *target = Some(entry.key);
             }
             evicted_count = evicted_count.saturating_add(1);
-            evicted_bytes = evicted_bytes.saturating_add(entry.bytes);
             free += entry.bytes as i128;
             cursor += 1;
         }
 
         if free >= need && (!need_slot || evicted_count > 0) {
-            Some((evictions, evicted_count, evicted_bytes))
+            Some((evictions, evicted_count))
         } else {
             None
         }
@@ -1547,7 +1549,7 @@ impl PlacementService {
         let exclude = if cache_hit { Some(key) } else { None };
         let (evictions, eviction_count) =
             match self.plan_evictions(exclude, peak_transient_bytes, need_slot) {
-                Some((evictions, count, _)) => (evictions, count),
+                Some((evictions, count)) => (evictions, count),
                 None => {
                     rejections.insert(Rejection::MemoryCapacity);
                     ([None; MAX_RESIDENT_CACHES], 0)
@@ -1683,7 +1685,7 @@ impl PlacementService {
                         "selected placement became infeasible",
                     ));
                 }
-                self.run_resolved(job, resolved, checkpoints)
+                self.run_resolved(job, resolved, selection, checkpoints)
             }
         }
     }
@@ -1720,7 +1722,8 @@ impl PlacementService {
                 hardware_qualified: false,
             }));
         }
-        self.run_resolved(job, resolved, checkpoints)
+        let selection = resolved.to_selection(1);
+        self.run_resolved(job, resolved, selection, checkpoints)
     }
 
     fn next_tick(&mut self) -> u64 {
@@ -1732,61 +1735,114 @@ impl PlacementService {
         &mut self,
         job: &Job,
         candidate: ResolvedCandidate,
+        selection: Selection,
         checkpoints: &mut dyn FnMut(Checkpoint) -> Control,
     ) -> Result<ExecutionOutcome, PlacementError> {
-        let selection = candidate.to_selection(1);
-        let mut evictions_applied = 0u16;
-        for eviction_index in 0..candidate.eviction_count as usize {
-            let Some(key) = candidate.evictions.get(eviction_index).copied().flatten() else {
-                return Err(PlacementError::InvariantViolation(
-                    "eviction plan truncated",
-                ));
-            };
-            let Some(slot) = self.find_cache_index(&key) else {
-                return Err(PlacementError::InvariantViolation(
-                    "eviction cache entry missing",
-                ));
-            };
-            self.caches[slot] = None;
-            evictions_applied = evictions_applied.saturating_add(1);
-        }
-
-        if candidate.engine_class == EngineClass::RemoteCloud {
-            let Some(grant_id) = candidate.cloud_grant_id else {
-                return Err(PlacementError::InvariantViolation("cloud grant missing"));
-            };
-            let mut found = false;
-            for entry in self.grants.iter_mut().flatten() {
-                if entry.grant.grant_id != grant_id {
-                    continue;
-                }
-                if entry.revoked || entry.uses_used >= entry.grant.max_uses {
-                    return Err(PlacementError::InvariantViolation("cloud grant exhausted"));
-                }
-                entry.uses_used = entry.uses_used.saturating_add(1);
-                found = true;
-                break;
-            }
-            if !found {
-                return Err(PlacementError::InvariantViolation("cloud grant missing"));
-            }
-        }
-
         if self.transient_used != 0 {
             return Err(PlacementError::InvariantViolation(
                 "transient memory already reserved",
             ));
         }
+        let eviction_count = candidate.eviction_count as usize;
+        if eviction_count > MAX_RESIDENT_CACHES {
+            return Err(PlacementError::InvariantViolation(
+                "eviction plan out of bounds",
+            ));
+        }
+        let mut eviction_slots = [None; MAX_RESIDENT_CACHES];
+        let mut evicted_bytes = 0u64;
+        for eviction_index in 0..eviction_count {
+            let Some(key) = candidate.evictions.get(eviction_index).copied().flatten() else {
+                return Err(PlacementError::InvariantViolation(
+                    "eviction plan truncated",
+                ));
+            };
+            for earlier in 0..eviction_index {
+                if candidate.evictions.get(earlier).copied().flatten() == Some(key) {
+                    return Err(PlacementError::InvariantViolation("duplicate eviction key"));
+                }
+            }
+            let Some(slot) = self.find_cache_index(&key) else {
+                return Err(PlacementError::InvariantViolation(
+                    "eviction cache entry missing",
+                ));
+            };
+            let Some(entry) = self.caches[slot] else {
+                return Err(PlacementError::InvariantViolation(
+                    "eviction cache entry missing",
+                ));
+            };
+            let Some(next_bytes) = evicted_bytes.checked_add(entry.bytes) else {
+                return Err(PlacementError::InvariantViolation(
+                    "eviction bytes overflow",
+                ));
+            };
+            evicted_bytes = next_bytes;
+            if let Some(target) = eviction_slots.get_mut(eviction_index) {
+                *target = Some(slot);
+            }
+        }
+        let Some(cache_after_evictions) = self.cache_used_bytes().checked_sub(evicted_bytes) else {
+            return Err(PlacementError::InvariantViolation(
+                "eviction accounting underflow",
+            ));
+        };
         let committed = self
             .external_used
-            .saturating_add(self.config.memory_reserve_bytes)
-            .saturating_add(self.cache_used_bytes())
-            .saturating_add(candidate.peak_transient_bytes);
+            .checked_add(self.config.memory_reserve_bytes)
+            .and_then(|value| value.checked_add(cache_after_evictions))
+            .and_then(|value| value.checked_add(candidate.peak_transient_bytes))
+            .ok_or(PlacementError::InvariantViolation(
+                "memory reservation overflow",
+            ))?;
         if committed > self.config.memory_total_bytes {
             return Err(PlacementError::InvariantViolation(
                 "memory reservation exceeds capacity",
             ));
         }
+        let grant_slot =
+            if candidate.engine_class == EngineClass::RemoteCloud {
+                let Some(grant_id) = candidate.cloud_grant_id else {
+                    return Err(PlacementError::InvariantViolation("cloud grant missing"));
+                };
+                let Some(slot) = self.grants.iter().position(
+                    |entry| matches!(entry, Some(entry) if entry.grant.grant_id == grant_id),
+                ) else {
+                    return Err(PlacementError::InvariantViolation("cloud grant missing"));
+                };
+                let Some(entry) = self.grants[slot] else {
+                    return Err(PlacementError::InvariantViolation("cloud grant missing"));
+                };
+                if entry.revoked || entry.uses_used >= entry.grant.max_uses {
+                    return Err(PlacementError::InvariantViolation("cloud grant exhausted"));
+                }
+                Some(slot)
+            } else {
+                None
+            };
+
+        let mut evictions_applied = 0u16;
+        for eviction_index in 0..eviction_count {
+            let Some(slot) = eviction_slots.get(eviction_index).copied().flatten() else {
+                return Err(PlacementError::InvariantViolation(
+                    "eviction plan truncated",
+                ));
+            };
+            if self.caches[slot].take().is_none() {
+                return Err(PlacementError::InvariantViolation(
+                    "eviction cache entry missing",
+                ));
+            }
+            evictions_applied = evictions_applied.saturating_add(1);
+        }
+
+        if let Some(slot) = grant_slot {
+            let Some(entry) = self.grants[slot].as_mut() else {
+                return Err(PlacementError::InvariantViolation("cloud grant missing"));
+            };
+            entry.uses_used = entry.uses_used.saturating_add(1);
+        }
+
         self.transient_used = candidate.peak_transient_bytes;
         let cloud = candidate.engine_class == EngineClass::RemoteCloud;
 

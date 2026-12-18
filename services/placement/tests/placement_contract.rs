@@ -8,7 +8,7 @@ use auxos_placement_service::{
     DEFAULT_CONFIG, DataReleaseGrant, ENGINE_LOCAL_CPU, ENGINE_LOCAL_GPU, ENGINE_LOCAL_NPU,
     ENGINE_REMOTE_CLOUD, EngineId, ExecutionOutcome, ExecutionReport, FROZEN_SUITE_CASE_COUNT, Job,
     Placement, PlacementConfig, PlacementError, PlacementService, PlanOutcome, PowerSource,
-    PowerState, Precision, PressureLevel, PrivacyClass, Rejection, RunStatus, Selection,
+    PowerState, Precision, PressureLevel, PrivacyClass, Rejection, RunStatus, Selection, Stage,
     SuiteCaseStatus, SuiteReport, SuiteStatus, ThermalBand, ThermalState, WorkloadClass,
     frozen_suite, frozen_suite_digest_hex, frozen_suite_sha256, run_frozen_suite,
 };
@@ -333,6 +333,8 @@ fn selects_engine_precision_batch_and_residency_with_explicit_reasons() {
     assert_eq!(report.cold_load_energy_uj, 5_000);
     assert_eq!(report.compute_energy_uj, 7_600);
     assert!(report.cached_resident);
+    assert_eq!(report.selection, planned);
+    assert!(planned.feasible_candidates > 1);
 
     let key = CacheKey {
         engine: ENGINE_LOCAL_NPU,
@@ -1386,4 +1388,221 @@ fn validates_inputs_and_enforces_bounded_state_invariants() {
         hex.bytes()
             .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
     );
+}
+
+#[test]
+fn pressure_thresholds_compare_exact_ratios_at_boundaries() {
+    let mut service = default_service();
+    let usable = DEFAULT_CONFIG.memory_total_bytes - DEFAULT_CONFIG.memory_reserve_bytes;
+    let threshold = |permille: u128| -> u64 { ((usable as u128 * permille) / 1_000) as u64 };
+
+    let normal = threshold(600);
+    service
+        .set_external_memory_used(normal)
+        .expect("60 percent boundary");
+    assert_eq!(service.pressure(), PressureLevel::Normal);
+    service
+        .set_external_memory_used(normal + 1)
+        .expect("just above normal");
+    assert_eq!(service.pressure(), PressureLevel::Elevated);
+
+    let elevated = threshold(800);
+    service
+        .set_external_memory_used(elevated)
+        .expect("80 percent boundary");
+    assert_eq!(service.pressure(), PressureLevel::Elevated);
+    service
+        .set_external_memory_used(elevated + 1)
+        .expect("just above elevated");
+    assert_eq!(service.pressure(), PressureLevel::High);
+
+    let high = threshold(920);
+    service
+        .set_external_memory_used(high)
+        .expect("92 percent boundary");
+    assert_eq!(service.pressure(), PressureLevel::High);
+    service
+        .set_external_memory_used(high + 1)
+        .expect("just above high");
+    assert_eq!(service.pressure(), PressureLevel::Critical);
+    service
+        .set_external_memory_used(usable)
+        .expect("full usable memory");
+    assert_eq!(service.pressure(), PressureLevel::Critical);
+    let _summary = service.verify_invariants().expect("boundary invariants");
+}
+
+#[test]
+fn cancellation_consumes_cloud_grant_and_charges_transfer_energy() {
+    let job = Job {
+        id: 91,
+        workload: WorkloadClass::BatchCompute,
+        items: 8,
+        steps: 8,
+        deadline_us: 200_000,
+        quality_floor_bps: 9_700,
+        privacy_domain: 9,
+        privacy: PrivacyClass::Public,
+        cache_rule: CacheRule::DomainScoped,
+    };
+    let mut service = tiny_service();
+    assert!(
+        service
+            .register_grant(DataReleaseGrant {
+                grant_id: 11,
+                job_id: 91,
+                privacy_domain: 9,
+                privacy: PrivacyClass::Public,
+                max_uses: 1,
+            })
+            .is_ok()
+    );
+    let planned = selected(service.plan(&job).expect("cloud plan"));
+    assert_eq!(planned.placement.engine, ENGINE_REMOTE_CLOUD);
+    assert_eq!(planned.cloud_grant_id, Some(11));
+
+    let mut cancel_after_load = |checkpoint: Checkpoint| match checkpoint.stage {
+        Stage::AfterLoad => Control::Cancel,
+        _ => Control::Continue,
+    };
+    let report = cancelled(
+        service
+            .execute_with_checkpoints(&job, &mut cancel_after_load)
+            .expect("cancel cloud after load"),
+    );
+    assert_eq!(report.selection.placement.engine, ENGINE_REMOTE_CLOUD);
+    assert_eq!(report.energy_uj, 6_000);
+    assert_eq!(report.transfer_energy_uj, 6_000);
+    assert_eq!(report.cold_load_energy_uj, 0);
+    assert!(!report.cold_load_performed);
+    assert_eq!(report.latency_us, 35_000);
+    assert_eq!(report.accepted_items, 0);
+    assert_eq!(report.cloud_grant_id, Some(11));
+    assert_eq!(service.grant_remaining(11), None);
+    let ledger = service.ledger();
+    assert_eq!(ledger.cloud_executions, 1);
+    assert_eq!(ledger.failed_attempts, 1);
+    assert_eq!(ledger.failed_transfer_energy_uj, 6_000);
+    assert_eq!(ledger.failed_attempt_energy_uj, 6_000);
+    assert_eq!(ledger.total_energy_uj, 6_000);
+    assert!(wait(service.plan(&job).expect("exhausted plan")).cloud_withheld);
+    assert!(denied(service.execute(&job).expect("exhausted execute")).cloud_withheld);
+    let _summary = service.verify_invariants().expect("cancel invariants");
+
+    let early_job = Job { id: 92, ..job };
+    let mut early = tiny_service();
+    assert!(
+        early
+            .register_grant(DataReleaseGrant {
+                grant_id: 12,
+                job_id: 92,
+                privacy_domain: 9,
+                privacy: PrivacyClass::Public,
+                max_uses: 1,
+            })
+            .is_ok()
+    );
+    let mut cancel_before_load = |checkpoint: Checkpoint| match checkpoint.stage {
+        Stage::BeforeLoad => Control::Cancel,
+        _ => Control::Continue,
+    };
+    let early_report = cancelled(
+        early
+            .execute_with_checkpoints(&early_job, &mut cancel_before_load)
+            .expect("cancel cloud before load"),
+    );
+    assert_eq!(early_report.energy_uj, 0);
+    assert_eq!(early_report.transfer_energy_uj, 0);
+    assert_eq!(early_report.latency_us, 0);
+    assert!(!early_report.cold_load_performed);
+    assert_eq!(early_report.cloud_grant_id, Some(12));
+    assert_eq!(early.grant_remaining(12), None);
+    let early_ledger = early.ledger();
+    assert_eq!(early_ledger.cloud_executions, 1);
+    assert_eq!(early_ledger.failed_attempts, 1);
+    assert_eq!(early_ledger.failed_attempt_energy_uj, 0);
+    assert_eq!(early_ledger.total_energy_uj, 0);
+    let _early_summary = early.verify_invariants().expect("early cancel invariants");
+}
+
+#[test]
+fn cloud_grants_bind_to_privacy_domain_and_class_and_ephemeral_skips_cache() {
+    let mut cloud = tiny_service();
+    let job = Job {
+        id: 97,
+        workload: WorkloadClass::BatchCompute,
+        items: 8,
+        steps: 8,
+        deadline_us: 200_000,
+        quality_floor_bps: 9_700,
+        privacy_domain: 9,
+        privacy: PrivacyClass::Private,
+        cache_rule: CacheRule::DomainScoped,
+    };
+    let grants = [
+        DataReleaseGrant {
+            grant_id: 21,
+            job_id: 97,
+            privacy_domain: 10,
+            privacy: PrivacyClass::Private,
+            max_uses: 1,
+        },
+        DataReleaseGrant {
+            grant_id: 22,
+            job_id: 97,
+            privacy_domain: 9,
+            privacy: PrivacyClass::Public,
+            max_uses: 1,
+        },
+        DataReleaseGrant {
+            grant_id: 23,
+            job_id: 97,
+            privacy_domain: 9,
+            privacy: PrivacyClass::Private,
+            max_uses: 1,
+        },
+    ];
+    for grant in grants {
+        assert!(cloud.register_grant(grant).is_ok());
+    }
+    let planned = selected(cloud.plan(&job).expect("bound cloud plan"));
+    assert_eq!(planned.placement.engine, ENGINE_REMOTE_CLOUD);
+    assert_eq!(planned.cloud_grant_id, Some(23));
+    let report = completed(cloud.execute(&job).expect("bound cloud execute"));
+    assert_eq!(report.cloud_grant_id, Some(23));
+    assert_eq!(cloud.grant_remaining(23), None);
+    assert_eq!(cloud.grant_remaining(21), Some(1));
+    assert_eq!(cloud.grant_remaining(22), Some(1));
+    let cloud_invariants = cloud.verify_invariants().expect("cloud invariants");
+    assert_eq!(cloud_invariants.ledger.cloud_executions, 1);
+
+    let mut service = default_service();
+    let normal = interactive_job(95, 5, PrivacyClass::Public);
+    let normal_report = completed(service.execute(&normal).expect("seed domain cache"));
+    assert!(normal_report.cached_resident);
+    assert_eq!(service.cache_count(), 1);
+
+    let ephemeral = Job {
+        id: 96,
+        cache_rule: CacheRule::Ephemeral,
+        ..normal
+    };
+    let ephemeral_plan = selected(service.plan(&ephemeral).expect("ephemeral plan"));
+    assert_eq!(ephemeral_plan.placement.residency, CacheResidency::Cold);
+    assert!(!ephemeral_plan.cache_hit);
+    assert!(ephemeral_plan.cold_load);
+    let ephemeral_report = completed(service.execute(&ephemeral).expect("ephemeral execute"));
+    assert!(!ephemeral_report.selection.cache_hit);
+    assert!(!ephemeral_report.cached_resident);
+    assert_eq!(ephemeral_report.energy_uj, 12_600);
+    assert_eq!(service.cache_count(), 1);
+    assert!(service.is_cached(&CacheKey {
+        engine: ENGINE_LOCAL_NPU,
+        precision: Precision::Int8,
+        privacy_domain: 5,
+        privacy: PrivacyClass::Public,
+    }));
+    assert_eq!(service.ledger().cold_loads, 2);
+    let cache_invariants = service.verify_invariants().expect("cache invariants");
+    assert_eq!(cache_invariants.cache_entries, 1);
 }

@@ -176,6 +176,8 @@ fn probe_board_returns_explicit_unsupported_results_with_diagnostics() -> Result
     assert!(alternate.summary.contains("alternate"));
 
     assert_eq!(probe_board("unknown-board"), Err(ProbeError::UnknownBoard));
+    assert_eq!(probe_board(""), Err(ProbeError::UnknownBoard));
+    assert_eq!(probe_board("PRIMARY-X86_64"), Err(ProbeError::UnknownBoard));
     assert_eq!(ProbeError::UnknownBoard.as_str(), "unknown_board");
     assert_eq!(ProbeError::UnknownBoard.to_string(), "unknown_board");
     Ok(())
@@ -395,6 +397,16 @@ fn operation_quota_and_protocol_size_limits_fail_closed() -> Result<(), NpuError
     assert_eq!(max_image.len(), MAX_MODEL_BYTES);
     let info = device.load_model(&max_image)?;
     assert_eq!(info.bytes, MAX_MODEL_BYTES as u64);
+    assert_eq!(
+        device.execute_op(0x7f, &[1, 2]),
+        Err(NpuError::UnsupportedOp(0x7f))
+    );
+    assert_eq!(device.execute_op(OP_RELU, &[]), Err(NpuError::OperandEmpty));
+    let oversized_operand = vec![0u8; MAX_OPERAND_BYTES + 1];
+    assert_eq!(
+        device.execute_op(OP_RELU, &oversized_operand),
+        Err(NpuError::OperandTooLarge)
+    );
     for _ in 0..MAX_OPS_PER_LOAD {
         let receipt = device.execute_op(OP_SOFTMAX, &[1, 2])?;
         assert_eq!(receipt.opcode, OP_SOFTMAX);
@@ -565,6 +577,57 @@ fn memory_isolation_teardown_and_reset_enforce_bounded_protocol() -> Result<(), 
         .code(),
         "reset_blocked_active_resources"
     );
+    Ok(())
+}
+
+#[test]
+fn reset_blocks_on_active_buffers_without_model_and_firmware_teardown_fails_closed()
+-> Result<(), NpuError> {
+    let mut device = ready_device()?;
+    let handle = device.map_buffer(128)?;
+    assert_eq!(
+        device.reset(),
+        Err(NpuError::ResetBlockedActiveResources {
+            model_loaded: false,
+            active_buffers: 1,
+            mapped_bytes: 128
+        })
+    );
+    assert_eq!(device.phase(), DevicePhase::FirmwareReady);
+    assert_eq!(device.device_memory_usage().mapped_bytes, 128);
+    assert!(device.firmware_info().is_some());
+    assert_eq!(device.unmap_buffer(handle)?, 128);
+    let reset = device.reset()?;
+    assert_eq!(reset.phase, DevicePhase::Discovered);
+    assert_eq!(device.firmware_info(), None);
+    assert_eq!(device.map_buffer(64), Err(NpuError::FirmwareNotReady));
+    assert_eq!(
+        device.load_model(&model_image(8)),
+        Err(NpuError::FirmwareNotReady)
+    );
+    assert_eq!(
+        device.unmap_buffer(handle),
+        Err(NpuError::InvalidBufferHandle)
+    );
+
+    let mut torn_down = ready_device()?;
+    let model = torn_down.load_model(&model_image(16))?;
+    let buffer = torn_down.map_buffer(256)?;
+    let teardown = torn_down.teardown();
+    assert_eq!(teardown.leaked_bytes, 0);
+    assert_eq!(teardown.bytes_released, model.bytes + 256);
+    assert_eq!(torn_down.phase(), DevicePhase::Discovered);
+    assert_eq!(torn_down.firmware_info(), None);
+    assert_eq!(torn_down.map_buffer(64), Err(NpuError::FirmwareNotReady));
+    assert_eq!(
+        torn_down.execute_op(OP_RELU, &[1]),
+        Err(NpuError::ModelNotLoaded)
+    );
+    assert_eq!(
+        torn_down.unmap_buffer(buffer),
+        Err(NpuError::InvalidBufferHandle)
+    );
+    assert_eq!(torn_down.device_memory_usage().total_bytes, 0);
     Ok(())
 }
 
