@@ -129,6 +129,14 @@
       "revision": "f2467745d41d12de11d98bff82bd0cef65009f97",
       "sha256": "b4d2e4f4b1d002d201800385c44a2a0e28e313392702875ba182fe9c4ff14bb8"
     },
+    "SMP": {
+      "artifact": "evidence/SMP/report.json",
+      "command": "python3 -B build/verify.py verify-smp --out-dir <clean-clone>/out-smp (recorded command in evidence/SMP/report.json)",
+      "environment": "macOS aarch64-apple-darwin; rustc stable 1.99.1 + nightly 1.102.0-nightly (x86_64-unknown-none -Z build-std); QEMU 10.2.1 (q35, qemu64,+smap,+smep, 256M, pinned EDK2 firmware, -smp 2); Python 3.14.6; offline --locked; 0 external crates; emulated two-core x86_64 VM",
+      "review": "Independent clean-clone verification on c20a3bf15f7459c36004ac0aa4036f504938f6d4 (fresh git clone, clean_inputs=true): protected build/verify.py verify-smp passed fmt, kernel/smp clippy -D warnings, model agreement test (16-step scripted decisions matched both auxos-authority-spec AuthorityModel and KernelAuthority), nightly kernel clippy -D warnings, and QEMU run_smp_test.py (two deterministic cold -smp 2 boots). Evidence: ACPI MADT topology cores=2 bsp_apic_id=0; AP bring-up online=2 low_trampoline_unmapped=1; existing VM records unchanged; four Ring-3 workers (2 per CPU) scheduled with preemption observed on both cores, exit_cpu attribution, frame_leak=0; 23 deterministic interleave records spanning both cores for revoke/map/transfer/process_exit including real CPU-1 Ring-3 process exit reaped concurrently with core-0 transfer queue and AP-worker decisions; TLB old=0x41->new=0x42 remap observed after shootdown acknowledgment with stale_access=0, unmap quiesced with PTE absent and frames reclaimed; 16/16 authority decisions matched auxos-kernel-smp model with zero mismatches; final AUXOS_SMP_SELFTEST status=pass.",
+      "revision": "c20a3bf15f7459c36004ac0aa4036f504938f6d4",
+      "sha256": "7668a475d24600e74856bfd2377eede55183adb3e0d0cb8a7fc044fab95a8f7d"
+    },
     "SPEC": {
       "artifact": "evidence/SPEC/report.json",
       "command": "python3 -B build/verify.py verify-spec --out-dir /tmp/final-vspec-out/SPEC",

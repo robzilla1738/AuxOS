@@ -1,0 +1,15 @@
+$ cargo +nightly clippy --manifest-path /private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-smp-clean/boot/Cargo.toml -p auxos-boot-kernel -Z build-std=core,compiler_builtins -Z build-std-features=compiler-builtins-mem --target x86_64-unknown-none --offline --locked --target-dir /var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-smp-verify-qop7rppy/clippy -- -D warnings
+exit_code=0
+--- stdout ---
+--- stderr ---
+   Compiling compiler_builtins v0.1.160 (/Users/robert/.rustup/toolchains/nightly-aarch64-apple-darwin/lib/rustlib/src/rust/library/compiler-builtins/compiler-builtins)
+   Compiling core v0.0.0 (/Users/robert/.rustup/toolchains/nightly-aarch64-apple-darwin/lib/rustlib/src/rust/library/core)
+   Compiling auxos-boot-kernel v0.1.0 (/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-smp-clean/boot/kernel)
+    Checking auxos-kernel-ipc v0.1.0 (/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-smp-clean/kernel/ipc)
+    Checking auxos-kernel-smp v0.1.0 (/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-smp-clean/kernel/smp)
+    Checking auxos-boot-handoff v0.1.0 (/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-smp-clean/boot/handoff)
+    Checking auxos-kernel-memory v0.1.0 (/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-smp-clean/kernel/memory)
+    Checking auxos-kernel-caps v0.1.0 (/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-smp-clean/kernel/caps)
+    Finished `dev` profile [unoptimized + partial debuginfo] target(s) in 8.06s
+warning: the following packages contain code that will be rejected by a future version of Rust: core v0.0.0 (/Users/robert/.rustup/toolchains/nightly-aarch64-apple-darwin/lib/rustlib/src/rust/library/core)
+note: to see what the problems were, use the option `--future-incompat-report`, or run `cargo report future-incompatibilities --id 1`

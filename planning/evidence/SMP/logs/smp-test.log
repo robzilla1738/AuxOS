@@ -1,0 +1,27 @@
+$ cargo +stable test --manifest-path /private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-smp-clean/Cargo.toml -p auxos-kernel-smp --offline --locked --target-dir /var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-smp-verify-qop7rppy/target
+exit_code=0
+--- stdout ---
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 1 test
+test scripted_decisions_match_spec_and_kernel_models ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+--- stderr ---
+   Compiling auxos-authority-spec v0.1.0 (/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-smp-clean/spec/authority)
+   Compiling auxos-kernel-ipc v0.1.0 (/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-smp-clean/kernel/ipc)
+   Compiling auxos-kernel-smp v0.1.0 (/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-smp-clean/kernel/smp)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.17s
+     Running unittests src/lib.rs (/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-smp-verify-qop7rppy/target/debug/deps/auxos_kernel_smp-fc1e9e9a9c8cafb1)
+     Running tests/model_agreement.rs (/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-smp-verify-qop7rppy/target/debug/deps/model_agreement-73c05cd019ee59f2)
+   Doc-tests auxos_kernel_smp

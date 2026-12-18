@@ -1,0 +1,160 @@
+{
+  "artifacts": {
+    "cold_boots": 2,
+    "smp": 2,
+    "smp_interleave_cores_by_operation": {
+      "admit": [
+        "1"
+      ],
+      "map": [
+        "0",
+        "1"
+      ],
+      "model": [
+        "0"
+      ],
+      "process_exit": [
+        "0",
+        "1"
+      ],
+      "revoke": [
+        "0",
+        "1"
+      ],
+      "transfer": [
+        "0",
+        "1"
+      ]
+    },
+    "smp_interleave_lines": [
+      "AUXOS_SMP_INTERLEAVE seq=0 core=0 op=model detail=setup_match",
+      "AUXOS_SMP_INTERLEAVE seq=1 core=0 op=model detail=setup_match",
+      "AUXOS_SMP_INTERLEAVE seq=2 core=0 op=model detail=setup_match",
+      "AUXOS_SMP_INTERLEAVE seq=3 core=0 op=model detail=setup_match",
+      "AUXOS_SMP_INTERLEAVE seq=4 core=0 op=model detail=setup_match",
+      "AUXOS_SMP_INTERLEAVE seq=5 core=0 op=model detail=setup_match",
+      "AUXOS_SMP_INTERLEAVE seq=6 core=0 op=model detail=setup_match",
+      "AUXOS_SMP_INTERLEAVE seq=7 core=1 op=process_exit detail=ring3_start",
+      "AUXOS_SMP_INTERLEAVE seq=8 core=0 op=transfer detail=queue_match",
+      "AUXOS_SMP_INTERLEAVE seq=9 core=1 op=process_exit detail=ring3_reaped_cpu1",
+      "AUXOS_SMP_INTERLEAVE seq=10 core=0 op=map detail=probe_old_mapped",
+      "AUXOS_SMP_INTERLEAVE seq=11 core=1 op=map detail=tlb_read_old_ok",
+      "AUXOS_SMP_INTERLEAVE seq=12 core=1 op=revoke detail=decision_match",
+      "AUXOS_SMP_INTERLEAVE seq=13 core=0 op=map detail=remap_new_shootdown_ack",
+      "AUXOS_SMP_INTERLEAVE seq=14 core=1 op=map detail=tlb_read_new_no_stale",
+      "AUXOS_SMP_INTERLEAVE seq=15 core=0 op=transfer detail=receive_rejected_match",
+      "AUXOS_SMP_INTERLEAVE seq=16 core=1 op=revoke detail=admit_denied_match",
+      "AUXOS_SMP_INTERLEAVE seq=17 core=0 op=map detail=unmap_quiesced_absent",
+      "AUXOS_SMP_INTERLEAVE seq=18 core=0 op=revoke detail=reclaim_revoked_match",
+      "AUXOS_SMP_INTERLEAVE seq=19 core=1 op=admit detail=admit_sibling_match",
+      "AUXOS_SMP_INTERLEAVE seq=20 core=1 op=transfer detail=queue_task1_match",
+      "AUXOS_SMP_INTERLEAVE seq=21 core=0 op=process_exit detail=kill_task1_match",
+      "AUXOS_SMP_INTERLEAVE seq=22 core=1 op=process_exit detail=reclaim_task1_match"
+    ],
+    "smp_report": "smp-report.json",
+    "smp_report_sha256": "8800359adbf75ed7c208d4f1e824a3e92e352afbe7ff3d91d6995c99d9cebcd7",
+    "smp_summary_lines": [
+      "AUXOS_SMP_TOPOLOGY cores=2 bsp_apic_id=0",
+      "AUXOS_SMP_BRINGUP status=pass cores=2 online=2 low_trampoline_unmapped=1",
+      "AUXOS_VM_PAGING status=pass kernel_wx=1 stack_guard_unmapped=1 user_isolation=1 nx=1 smep=1 smap=1",
+      "AUXOS_VM_FRAMES status=pass zeroed_reuse=pass double_free=rejected unusable_free=rejected leak=0",
+      "AUXOS_VM_USER pid=1 msg=supervisor_start",
+      "AUXOS_VM_USER pid=1 msg=supervisor_verified",
+      "AUXOS_VM_FAULT pid=2 vec=14 err=0x5 cr2=0x2000000 action=terminated",
+      "AUXOS_VM_USER pid=3 msg=worker_b_spawn_denied",
+      "AUXOS_VM_USER pid=3 msg=worker_b_done",
+      "AUXOS_SMP_SCHED status=pass tasks=4 cpu0_tasks=2 cpu1_tasks=2 preemptions_cpu0=observed preemptions_cpu1=observed frame_leak=0",
+      "AUXOS_SMP_TLB status=pass old=0x41 new=0x42 remap_observed=1 stale_access=0 shootdowns=2 acks=complete unmapped_quiesced=1 frames_reclaimed=1",
+      "AUXOS_SMP_AUTH status=pass decisions=16 mismatches=0 model=auxos-kernel-smp cores=2",
+      "AUXOS_SMP_SELFTEST status=pass cores=2 interleave=revoke,map,transfer,exit model_match=1 no_stale_access=1 frame_leak=0",
+      "AUXOS_VM_RECLAIM status=pass process_zero_checks=3 leak=0",
+      "AUXOS_VM_SCHED status=pass timer_preemption=observed thread_states=pass",
+      "AUXOS_VM_SUMMARY status=pass supervisor=user_mode processes=3 fault_contained=1 spawn_denied=1 reclamation=complete",
+      "AUXOS_BOOT_READY status=ok"
+    ]
+  },
+  "clean_inputs": true,
+  "command": [
+    "/opt/homebrew/opt/python@3.14/bin/python3.14",
+    "/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-smp-clean/build/verify.py",
+    "verify-smp",
+    "--out-dir",
+    "/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-smp-clean/out-smp"
+  ],
+  "dirty_inputs": [],
+  "environment": "qemu-emulated-x86_64-smp2",
+  "pins": {
+    "cargo_dependencies": {
+      "external_package_count": 0,
+      "lockfile_sha256": "e3d88781b3e2901c9c0283ba806e9edb494606c847696b427a78b45db74a92b7",
+      "package_count": 19
+    },
+    "darwin_linker": {
+      "cc_version": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+      "ld_project": "ld-27106.1",
+      "sdk_build_version": "26B118",
+      "sdk_version": "27.2"
+    },
+    "firmware_sha256": {
+      "edk2_i386_vars": "5d2ac383371b408398accee7ec27c8c09ea5b74a0de0ceea6513388b15be5d1e",
+      "edk2_x86_64_code": "33090cc07675baa5190d9f1e84bf5176b33bcbfa9bacac522961150cdb6dbb2a"
+    },
+    "handoff_sha256": {
+      "graph": "2bd548987a4bcdeac68cde117d3650c2da16a1d62aa03c3e46f47b87acd5248b",
+      "roadmap": "cc022a25f98047c03b00b5640622f03da71aeadfda2b5412c81925acfa282c7b"
+    },
+    "pins_manifest_sha256": "9220cb04f7ab41123efc4043464ac87f4c298f32395e86eccf577c5f02ec96dc",
+    "python": "3.14",
+    "qemu_version": "10.2.1",
+    "rust_host": {
+      "commit_hash": "58cf8f9c35b355199727627d07ae34a4e2846d67",
+      "host": "aarch64-apple-darwin",
+      "llvm_version": "23.1.1",
+      "release": "1.99.1",
+      "toolchain": "stable"
+    },
+    "rust_kernel_nightly": {
+      "commit_hash": "4d56d8a174171b8c8cdb218d8c633e3aa280b647",
+      "host": "aarch64-apple-darwin",
+      "llvm_version": "23.1.7",
+      "release": "1.102.0-nightly",
+      "toolchain": "nightly"
+    },
+    "source_date_epoch": 1760313600
+  },
+  "revision": "c20a3bf15f7459c36004ac0aa4036f504938f6d4",
+  "status": "passed",
+  "steps": [
+    {
+      "log_file": "smp-fmt.log",
+      "log_sha256": "1c5aee9a1b5a7fb1aedbb506b6f0e55ae0ad2073f3fba11aa3075e8289361705",
+      "name": "smp_fmt"
+    },
+    {
+      "log_file": "smp-fmt-boot.log",
+      "log_sha256": "0c3c97fdf7de1482cf8852a7ea8f1b01270017df75c0dbda4766215c922d0be0",
+      "name": "smp_fmt_boot"
+    },
+    {
+      "log_file": "smp-clippy.log",
+      "log_sha256": "d0577820797f4a8af99114fe9aaf83e308b2083ca14d4452f9ed60d46c77c924",
+      "name": "smp_clippy"
+    },
+    {
+      "log_file": "smp-test.log",
+      "log_sha256": "4a086f905a5a25625064e8da02122d9b2cb077bff1efe42ad43cd855b6e6ceba",
+      "name": "smp_test"
+    },
+    {
+      "log_file": "smp-clippy-kernel.log",
+      "log_sha256": "5a5a05bf96f95304f0f3381241ea04901b1de530a8dfc04fcb13a128ea51cd48",
+      "name": "smp_clippy_kernel"
+    },
+    {
+      "log_file": "smp-qemu.log",
+      "log_sha256": "54665b1c7dfc2ef1a217f6bb1417918dc8e7075e6ca015619846a1c6007bfacb",
+      "name": "smp_qemu"
+    }
+  ],
+  "task": "SMP"
+}

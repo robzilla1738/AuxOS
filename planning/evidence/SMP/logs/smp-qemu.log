@@ -1,0 +1,13 @@
+$ /opt/homebrew/opt/python@3.14/bin/python3.14 -B -O /private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-smp-clean/boot/qemu/run_smp_test.py --target-dir /var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-smp-verify-qop7rppy/qemu --report /private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-smp-clean/out-smp/smp-report.json
+exit_code=0
+--- stdout ---
+[1/3] Building production UEFI loader and kernel offline (--locked)...
+      BOOTX64.EFI sha256: 325eb1d21e2ab99cba7dd4e2e7615a5572933aae0d4360af5075750fe04fabd7
+      KERNEL.ELF  sha256: 7f32d2fa62192a2d54d3c84f1ad95ccabf1022c84c1ffd7697b12a16cf5c549e
+[2/3] Running cold two-core QEMU boot #1 (production binaries)...
+      PASS (exit=33, interleave=23 records, auth=16 decisions, tlb=0 stale)
+[3/3] Running cold two-core QEMU boot #2 (determinism check)...
+      PASS (17 summary + 23 interleave lines identical)
+Wrote verification report to /private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-smp-clean/out-smp/smp-report.json
+ALL AUXOS SMP VERIFICATION CHECKS PASSED.
+--- stderr ---

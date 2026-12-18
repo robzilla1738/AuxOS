@@ -1,0 +1,4 @@
+$ cargo +stable fmt --manifest-path /private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-smp-clean/Cargo.toml -p auxos-kernel-smp -- --check
+exit_code=0
+--- stdout ---
+--- stderr ---

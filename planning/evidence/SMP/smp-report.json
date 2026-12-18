@@ -1,0 +1,92 @@
+{
+  "binaries": {
+    "prod_kernel_loaded_sha256": "bdab0a4033662fd31a4bc2c79bf53693490bf16339929cb029b0ba40dfe2bc3e",
+    "prod_kernel_sha256": "7f32d2fa62192a2d54d3c84f1ad95ccabf1022c84c1ffd7697b12a16cf5c549e",
+    "prod_loader_sha256": "325eb1d21e2ab99cba7dd4e2e7615a5572933aae0d4360af5075750fe04fabd7"
+  },
+  "cold_boots": 2,
+  "deterministic_smp_evidence": true,
+  "environment": "qemu-emulated-x86_64-smp2",
+  "machine": "auxos-qemu-x86_64-q35-v1",
+  "qemu_version": "10.2.1",
+  "smp": 2,
+  "smp_interleave_cores_by_operation": {
+    "admit": [
+      "1"
+    ],
+    "map": [
+      "0",
+      "1"
+    ],
+    "model": [
+      "0"
+    ],
+    "process_exit": [
+      "0",
+      "1"
+    ],
+    "revoke": [
+      "0",
+      "1"
+    ],
+    "transfer": [
+      "0",
+      "1"
+    ]
+  },
+  "smp_interleave_lines": [
+    "AUXOS_SMP_INTERLEAVE seq=0 core=0 op=model detail=setup_match",
+    "AUXOS_SMP_INTERLEAVE seq=1 core=0 op=model detail=setup_match",
+    "AUXOS_SMP_INTERLEAVE seq=2 core=0 op=model detail=setup_match",
+    "AUXOS_SMP_INTERLEAVE seq=3 core=0 op=model detail=setup_match",
+    "AUXOS_SMP_INTERLEAVE seq=4 core=0 op=model detail=setup_match",
+    "AUXOS_SMP_INTERLEAVE seq=5 core=0 op=model detail=setup_match",
+    "AUXOS_SMP_INTERLEAVE seq=6 core=0 op=model detail=setup_match",
+    "AUXOS_SMP_INTERLEAVE seq=7 core=1 op=process_exit detail=ring3_start",
+    "AUXOS_SMP_INTERLEAVE seq=8 core=0 op=transfer detail=queue_match",
+    "AUXOS_SMP_INTERLEAVE seq=9 core=1 op=process_exit detail=ring3_reaped_cpu1",
+    "AUXOS_SMP_INTERLEAVE seq=10 core=0 op=map detail=probe_old_mapped",
+    "AUXOS_SMP_INTERLEAVE seq=11 core=1 op=map detail=tlb_read_old_ok",
+    "AUXOS_SMP_INTERLEAVE seq=12 core=1 op=revoke detail=decision_match",
+    "AUXOS_SMP_INTERLEAVE seq=13 core=0 op=map detail=remap_new_shootdown_ack",
+    "AUXOS_SMP_INTERLEAVE seq=14 core=1 op=map detail=tlb_read_new_no_stale",
+    "AUXOS_SMP_INTERLEAVE seq=15 core=0 op=transfer detail=receive_rejected_match",
+    "AUXOS_SMP_INTERLEAVE seq=16 core=1 op=revoke detail=admit_denied_match",
+    "AUXOS_SMP_INTERLEAVE seq=17 core=0 op=map detail=unmap_quiesced_absent",
+    "AUXOS_SMP_INTERLEAVE seq=18 core=0 op=revoke detail=reclaim_revoked_match",
+    "AUXOS_SMP_INTERLEAVE seq=19 core=1 op=admit detail=admit_sibling_match",
+    "AUXOS_SMP_INTERLEAVE seq=20 core=1 op=transfer detail=queue_task1_match",
+    "AUXOS_SMP_INTERLEAVE seq=21 core=0 op=process_exit detail=kill_task1_match",
+    "AUXOS_SMP_INTERLEAVE seq=22 core=1 op=process_exit detail=reclaim_task1_match"
+  ],
+  "smp_interleave_operations": [
+    "admit",
+    "map",
+    "model",
+    "process_exit",
+    "revoke",
+    "transfer"
+  ],
+  "smp_interleave_sequences": 23,
+  "smp_summary_lines": [
+    "AUXOS_SMP_TOPOLOGY cores=2 bsp_apic_id=0",
+    "AUXOS_SMP_BRINGUP status=pass cores=2 online=2 low_trampoline_unmapped=1",
+    "AUXOS_VM_PAGING status=pass kernel_wx=1 stack_guard_unmapped=1 user_isolation=1 nx=1 smep=1 smap=1",
+    "AUXOS_VM_FRAMES status=pass zeroed_reuse=pass double_free=rejected unusable_free=rejected leak=0",
+    "AUXOS_VM_USER pid=1 msg=supervisor_start",
+    "AUXOS_VM_USER pid=1 msg=supervisor_verified",
+    "AUXOS_VM_FAULT pid=2 vec=14 err=0x5 cr2=0x2000000 action=terminated",
+    "AUXOS_VM_USER pid=3 msg=worker_b_spawn_denied",
+    "AUXOS_VM_USER pid=3 msg=worker_b_done",
+    "AUXOS_SMP_SCHED status=pass tasks=4 cpu0_tasks=2 cpu1_tasks=2 preemptions_cpu0=observed preemptions_cpu1=observed frame_leak=0",
+    "AUXOS_SMP_TLB status=pass old=0x41 new=0x42 remap_observed=1 stale_access=0 shootdowns=2 acks=complete unmapped_quiesced=1 frames_reclaimed=1",
+    "AUXOS_SMP_AUTH status=pass decisions=16 mismatches=0 model=auxos-kernel-smp cores=2",
+    "AUXOS_SMP_SELFTEST status=pass cores=2 interleave=revoke,map,transfer,exit model_match=1 no_stale_access=1 frame_leak=0",
+    "AUXOS_VM_RECLAIM status=pass process_zero_checks=3 leak=0",
+    "AUXOS_VM_SCHED status=pass timer_preemption=observed thread_states=pass",
+    "AUXOS_VM_SUMMARY status=pass supervisor=user_mode processes=3 fault_contained=1 spawn_denied=1 reclamation=complete",
+    "AUXOS_BOOT_READY status=ok"
+  ],
+  "status": "PASS",
+  "task": "SMP"
+}
