@@ -69,6 +69,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "auxos-desktop-showcase"
+version = "0.1.0"
+dependencies = [
+ "auxos-accessibility",
+ "auxos-compositor",
+ "auxos-generated-ui",
+ "auxos-graphics",
+ "auxos-shell",
+ "auxos-surface-platform",
+]
+
+[[package]]
 name = "auxos-effects-service"
 version = "0.1.0"
 dependencies = [
@@ -138,6 +150,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "auxos-kernel-devices"
+version = "0.1.0"
+
+[[package]]
 name = "auxos-kernel-ipc"
 version = "0.1.0"
 dependencies = [
@@ -178,6 +194,10 @@ dependencies = [
  "auxos-boot-handoff",
  "auxos-storage-service",
 ]
+
+[[package]]
+name = "auxos-native-drivers"
+version = "0.1.0"
 
 [[package]]
 name = "auxos-network-service"
@@ -236,6 +256,10 @@ version = "0.1.0"
 
 [[package]]
 name = "auxos-tasks"
+version = "0.1.0"
+
+[[package]]
+name = "auxos-theme"
 version = "0.1.0"
 
 [[package]]

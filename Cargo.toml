@@ -4,8 +4,10 @@ members = [
     "boot/handoff",
     "build/fixture",
     "drivers/gpu",
+    "drivers/native",
     "drivers/npu",
     "kernel/caps",
+    "kernel/devices",
     "kernel/ipc",
     "kernel/memory",
     "kernel/smp",
@@ -36,15 +38,21 @@ members = [
     "toolchain/host",
     "ui/accessibility",
     "ui/compositor",
+    "ui/desktop",
     "ui/generated",
     "ui/graphics",
     "ui/platform",
     "ui/shell",
+    "ui/theme",
 ]
 exclude = [
     "boot",
     "boot/kernel",
     "boot/uefi-loader",
+    "platform/bringup",
+    "research/compute",
+    "research/continuity",
+    "research/upgrades",
     "ui/host",
 ]
 
