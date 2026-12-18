@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "fixture": "auxos_evolution_test_keys_v1",
+  "classification": "TEST_KEYS_ONLY_NOT_FOR_PRODUCTION",
+  "warning": "TEST KEYS ONLY: deterministic owner signing fixture key for host/software dry-run tests. Never deploy or reuse as a real owner signing key. Production must use owner-controlled signing through KEYS/hardware-backed storage.",
+  "owner_principal": 1,
+  "agent_principal": 2,
+  "outsider_principal": 3,
+  "owner_key_id": 7,
+  "owner_signing_key_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+  "wrong_signing_key_hex": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a"
+}

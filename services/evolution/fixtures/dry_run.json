@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "fixture": "auxos_evolution_dry_run_v1",
+  "classification": "SOFTWARE_FIXTURE_NOT_FOR_DEPLOYMENT",
+  "warning": "Deterministic bounded pipeline fixture for host/software tests only. It models branches, tests, authority diffs, builds and activation; it is not a compiler, deployment system or production signer.",
+  "base_source": "demo service v1 compute=2",
+  "improved_source": "demo service v2 OPTIMIZED compute=4",
+  "evaluator": "independent evaluator v1: pinned",
+  "authority_magic": "AUXAUTH1",
+  "user_data": "user project notes v1",
+  "owner_principal": 1,
+  "agent_principal": 2,
+  "owner_key_id": 7
+}
