@@ -1,0 +1,13 @@
+[package]
+name = "auxos-agents-service"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0 OR MIT"
+publish = false
+
+[dependencies]
+auxos-accounting-service = { path = "../accounting" }
+auxos-kernel-caps = { path = "../../kernel/caps" }
+
+[lints]
+workspace = true
