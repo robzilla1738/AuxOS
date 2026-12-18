@@ -1,0 +1,12 @@
+# AuxOS METAL fixture firmware/board identity (SYNTHETIC; not measured hardware)
+schema_version=1
+board_id=primary-x86_64
+board_manufacturer=Lenovo
+board_model=ThinkStation P3 Tiny Gen 2
+board_revision=FIXTURE-P3T-G2-REV-A
+firmware_vendor=Lenovo
+firmware_version=FIXTURE-LENOVO-N3WK-1.0
+firmware_build_sha256=bf5f4788e5ea38163b59376cfdfacb2427fbaec109f3949b071c498391570831
+firmware_memory_digest=1679cdb7b1e5255fcd867ce31da83d938d5ca3f2536670120394282eb75262a1
+serial_transport=rs232
+serial_settings=115200-8N1

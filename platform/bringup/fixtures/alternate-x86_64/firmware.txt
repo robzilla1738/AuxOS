@@ -1,0 +1,12 @@
+# AuxOS METAL fixture firmware/board identity (SYNTHETIC; not measured hardware)
+schema_version=1
+board_id=alternate-x86_64
+board_manufacturer=Framework
+board_model=Framework Desktop Mainboard (Mini-ITX)
+board_revision=FIXTURE-FW-DESK-REV-A
+firmware_vendor=Insyde
+firmware_version=FIXTURE-FW-INSYDE-1.0
+firmware_build_sha256=c64a571a0b730bb16be10f573ecd258468f6d27ca858587ed08fe4b3393d06a6
+firmware_memory_digest=1679cdb7b1e5255fcd867ce31da83d938d5ca3f2536670120394282eb75262a1
+serial_transport=pcie_16550_uart
+serial_settings=115200-8N1

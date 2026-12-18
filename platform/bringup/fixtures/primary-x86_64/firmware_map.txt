@@ -1,0 +1,9 @@
+# AuxOS METAL fixture firmware memory map (SYNTHETIC; not physical hardware evidence)
+schema_version=1
+firmware_region base=0x0000000000000000 len=0x00000000000a0000 kind=reserved
+firmware_region base=0x00000000000a0000 len=0x0000000000060000 kind=usable
+firmware_region base=0x0000000000100000 len=0x0000000001f00000 kind=usable
+firmware_region base=0x0000000002000000 len=0x0000000000100000 kind=usable
+firmware_region base=0x0000000002100000 len=0x000000007bf00000 kind=usable
+firmware_region base=0x000000007e000000 len=0x0000000000100000 kind=acpi_reclaimable
+firmware_region base=0x000000007e100000 len=0x0000000001f00000 kind=reserved

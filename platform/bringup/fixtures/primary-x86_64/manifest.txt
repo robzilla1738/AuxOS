@@ -1,0 +1,7 @@
+# AuxOS METAL fixture bundle manifest (SYNTHETIC; not physical hardware evidence)
+schema_version=1
+bundle_kind=fixture
+board_id=primary-x86_64
+serial_log_sha256=14ed8554acf76090cdefd96cd1e82a561fe6bb9f35c8df8722999275d3f46219
+firmware_metadata_sha256=07409714a5a6a43499e4d374771014ed1140287909f7cf3f17ca17bae9a58d5d
+firmware_map_sha256=d24b2c47b70f1a23ff7eb94ffa2b824f5263e8c6ea13f759294d860275fbf1fd
