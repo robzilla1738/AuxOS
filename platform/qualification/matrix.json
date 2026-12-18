@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "task_id": "FLEET",
+  "matrix_id": "auxos-fleet-qualification-matrix-v1",
+  "interface_id": "auxos-portable-board-interface-v1",
+  "board_registry": "platform/boards/registry.json",
+  "configurations": [
+    {
+      "config_id": "config-1-x86_64-primary",
+      "role": "first",
+      "display_name": "Lenovo ThinkStation P3 Tiny Gen 2 (primary x86_64 reference configuration)",
+      "architecture": "x86_64",
+      "interface_profile": "x86_64_uefi_pc_v1",
+      "expected_origin": "physical",
+      "board_id": "primary-x86_64",
+      "board_source": "platform/boards/boards/primary-x86_64.json",
+      "evidence_manifest": "config-1-x86_64-primary/evidence.json"
+    },
+    {
+      "config_id": "config-2-aarch64-physical",
+      "role": "second",
+      "display_name": "Second physical AArch64 configuration (board unselected; physical hardware blocked)",
+      "architecture": "aarch64",
+      "interface_profile": "aarch64_psci_board_v1",
+      "expected_origin": "physical",
+      "board_id": null,
+      "board_source": null,
+      "evidence_manifest": "config-2-aarch64-physical/evidence.json"
+    }
+  ],
+  "emulated_references": [
+    {
+      "ref_id": "qemu-q35-reference",
+      "label": "emulated_only_qemu_q35_x86_64",
+      "origin": "emulated",
+      "architecture": "x86_64",
+      "board_id": "qemu-q35-reference",
+      "board_source": "platform/boards/boards/qemu-q35-reference.json",
+      "qualifies_physical": false,
+      "eligible_for_fleet_physical_qualification": false
+    }
+  ]
+}

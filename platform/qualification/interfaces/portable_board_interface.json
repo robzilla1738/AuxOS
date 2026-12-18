@@ -1,0 +1,177 @@
+{
+  "schema_version": 1,
+  "interface_id": "auxos-portable-board-interface-v1",
+  "task_id": "FLEET",
+  "description": "Portable board qualification interface with explicit x86_64 and AArch64 bindings. Physical qualification requires captured per-configuration evidence; emulated paths never qualify physical hardware.",
+  "common": {
+    "evidence_sections": [
+      "architecture",
+      "board",
+      "firmware",
+      "memory",
+      "serial",
+      "boot"
+    ],
+    "required_artifacts": [
+      "board_probe",
+      "firmware_probe",
+      "memory_map",
+      "serial_boot_log",
+      "boot_trace"
+    ],
+    "required_board_fields": [
+      "board_id",
+      "kind",
+      "manufacturer",
+      "model",
+      "revision",
+      "serial_redacted",
+      "probe_sha256"
+    ],
+    "required_firmware_fields": [
+      "model",
+      "version",
+      "build_sha256",
+      "probe_sha256",
+      "measured"
+    ],
+    "required_memory_fields": [
+      "map_reconciled",
+      "total_bytes",
+      "page_size_bytes",
+      "region_count",
+      "map_sha256"
+    ],
+    "required_serial_fields": [
+      "transport",
+      "base",
+      "baud_rate",
+      "framing",
+      "captured",
+      "boot_log_sha256",
+      "panic_frames_dropped"
+    ],
+    "required_boot_fields": [
+      "handoff",
+      "entry_reached",
+      "cold_boot_count",
+      "serial_reconciled",
+      "result",
+      "trace_sha256",
+      "handoff_detail"
+    ],
+    "serial_baud_rate": 115200,
+    "serial_framing": "8N1",
+    "minimum_cold_boots_for_qualification": 2,
+    "emulated_qualifies_physical": false
+  },
+  "architectures": {
+    "x86_64": {
+      "profile_id": "x86_64_uefi_pc_v1",
+      "firmware_models": [
+        "uefi_x86_64"
+      ],
+      "boot_handoffs": {
+        "uefi_x86_64_handoff": {
+          "enum_fields": {
+            "exit_mode": [
+              "long_mode"
+            ],
+            "uefi_handoff_status": [
+              "accepted"
+            ]
+          },
+          "positive_int_fields": []
+        }
+      },
+      "serial_transports": {
+        "io_16550": {
+          "base_kind": "io_port",
+          "base_pattern": "^0x[0-9a-f]{3,4}$"
+        },
+        "mmio_16550": {
+          "base_kind": "mmio",
+          "base_pattern": "^0x[0-9a-f]{8,16}$"
+        },
+        "amt_sol": {
+          "base_kind": "io_port",
+          "base_pattern": "^0x[0-9a-f]{3,4}$"
+        }
+      },
+      "forbidden_serial_transports": [
+        "mmio_pl011"
+      ],
+      "memory_page_size_bytes": [
+        4096
+      ]
+    },
+    "aarch64": {
+      "profile_id": "aarch64_psci_board_v1",
+      "firmware_models": [
+        "uefi_aarch64",
+        "device_tree_aarch64"
+      ],
+      "boot_handoffs": {
+        "uefi_aarch64_handoff": {
+          "enum_fields": {
+            "exception_level": [
+              "EL1",
+              "EL2"
+            ],
+            "psci_conduit": [
+              "smc",
+              "hvc"
+            ],
+            "gic_version": [
+              "gicv2",
+              "gicv3",
+              "gicv4"
+            ]
+          },
+          "positive_int_fields": [
+            "timer_frequency_hz"
+          ]
+        },
+        "device_tree_psci_handoff": {
+          "enum_fields": {
+            "exception_level": [
+              "EL1",
+              "EL2"
+            ],
+            "psci_conduit": [
+              "smc",
+              "hvc"
+            ],
+            "gic_version": [
+              "gicv2",
+              "gicv3",
+              "gicv4"
+            ]
+          },
+          "positive_int_fields": [
+            "timer_frequency_hz"
+          ]
+        }
+      },
+      "serial_transports": {
+        "mmio_16550": {
+          "base_kind": "mmio",
+          "base_pattern": "^0x[0-9a-f]{8,16}$"
+        },
+        "mmio_pl011": {
+          "base_kind": "mmio",
+          "base_pattern": "^0x[0-9a-f]{8,16}$"
+        }
+      },
+      "forbidden_serial_transports": [
+        "io_16550",
+        "amt_sol"
+      ],
+      "memory_page_size_bytes": [
+        4096,
+        16384,
+        65536
+      ]
+    }
+  }
+}

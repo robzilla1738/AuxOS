@@ -1,0 +1,162 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:auxos:fleet:qualification-matrix:v1",
+  "title": "AuxOS FLEET qualification matrix",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "task_id",
+    "matrix_id",
+    "interface_id",
+    "board_registry",
+    "configurations",
+    "emulated_references"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "task_id": {
+      "const": "FLEET"
+    },
+    "matrix_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "interface_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "board_registry": {
+      "type": "string",
+      "minLength": 1
+    },
+    "configurations": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": {
+        "$ref": "#/$defs/configuration"
+      }
+    },
+    "emulated_references": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/emulated_reference"
+      }
+    }
+  },
+  "$defs": {
+    "configuration": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "config_id",
+        "role",
+        "display_name",
+        "architecture",
+        "interface_profile",
+        "expected_origin",
+        "board_id",
+        "board_source",
+        "evidence_manifest"
+      ],
+      "properties": {
+        "config_id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]{1,63}$"
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "first",
+            "second"
+          ]
+        },
+        "display_name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "architecture": {
+          "type": "string",
+          "enum": [
+            "x86_64",
+            "aarch64"
+          ]
+        },
+        "interface_profile": {
+          "type": "string",
+          "minLength": 1
+        },
+        "expected_origin": {
+          "const": "physical"
+        },
+        "board_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "board_source": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "evidence_manifest": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "emulated_reference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ref_id",
+        "label",
+        "origin",
+        "architecture",
+        "board_id",
+        "board_source",
+        "qualifies_physical",
+        "eligible_for_fleet_physical_qualification"
+      ],
+      "properties": {
+        "ref_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "label": {
+          "type": "string",
+          "pattern": "emulated"
+        },
+        "origin": {
+          "const": "emulated"
+        },
+        "architecture": {
+          "type": "string",
+          "enum": [
+            "x86_64",
+            "aarch64"
+          ]
+        },
+        "board_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "board_source": {
+          "type": "string",
+          "minLength": 1
+        },
+        "qualifies_physical": {
+          "const": false
+        },
+        "eligible_for_fleet_physical_qualification": {
+          "const": false
+        }
+      }
+    }
+  }
+}

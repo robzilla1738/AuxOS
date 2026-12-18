@@ -1,0 +1,235 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:auxos:fleet:portable-board-interface:v1",
+  "title": "AuxOS FLEET portable board interface contract",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "interface_id",
+    "task_id",
+    "description",
+    "common",
+    "architectures"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "interface_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "task_id": {
+      "const": "FLEET"
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1
+    },
+    "common": {
+      "type": "object",
+      "required": [
+        "evidence_sections",
+        "required_artifacts",
+        "required_board_fields",
+        "required_firmware_fields",
+        "required_memory_fields",
+        "required_serial_fields",
+        "required_boot_fields",
+        "serial_baud_rate",
+        "serial_framing",
+        "minimum_cold_boots_for_qualification",
+        "emulated_qualifies_physical"
+      ],
+      "properties": {
+        "evidence_sections": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "architecture",
+              "board",
+              "firmware",
+              "memory",
+              "serial",
+              "boot"
+            ]
+          },
+          "minItems": 6,
+          "maxItems": 6,
+          "uniqueItems": true
+        },
+        "required_artifacts": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 5,
+          "uniqueItems": true
+        },
+        "required_board_fields": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "required_firmware_fields": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "required_memory_fields": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "required_serial_fields": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "required_boot_fields": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "serial_baud_rate": {
+          "const": 115200
+        },
+        "serial_framing": {
+          "const": "8N1"
+        },
+        "minimum_cold_boots_for_qualification": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "emulated_qualifies_physical": {
+          "const": false
+        }
+      }
+    },
+    "architectures": {
+      "type": "object",
+      "required": [
+        "x86_64",
+        "aarch64"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "x86_64": {
+          "$ref": "#/$defs/architecture"
+        },
+        "aarch64": {
+          "$ref": "#/$defs/architecture"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "architecture": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "profile_id",
+        "firmware_models",
+        "boot_handoffs",
+        "serial_transports",
+        "forbidden_serial_transports",
+        "memory_page_size_bytes"
+      ],
+      "properties": {
+        "profile_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "firmware_models": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1
+        },
+        "boot_handoffs": {
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "patternProperties": {
+            "^[a-z0-9_]+$": {
+              "type": "object",
+              "required": [
+                "enum_fields",
+                "positive_int_fields"
+              ],
+              "properties": {
+                "enum_fields": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "patternProperties": {
+                    "^[a-z0-9_]+$": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "minItems": 1
+                    }
+                  }
+                },
+                "positive_int_fields": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "serial_transports": {
+          "type": "object",
+          "minProperties": 1,
+          "patternProperties": {
+            "^[a-z0-9_]+$": {
+              "type": "object",
+              "required": [
+                "base_kind",
+                "base_pattern"
+              ],
+              "properties": {
+                "base_kind": {
+                  "enum": [
+                    "io_port",
+                    "mmio"
+                  ]
+                },
+                "base_pattern": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          }
+        },
+        "forbidden_serial_transports": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "memory_page_size_bytes": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 4096
+          },
+          "minItems": 1
+        }
+      }
+    }
+  }
+}
