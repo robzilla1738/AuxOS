@@ -1,0 +1,223 @@
+{
+  "assumptions": [
+    "Scope is a host software model only; native services run with deterministic test keys and SimDisk, and no migration result is claimed for physical hardware.",
+    "The acknowledged object set is fixed and quiescent before migration starts; no concurrent writer mutates the source branch during export, restore, or checkpoint commit.",
+    "SimDisk provides durability at explicit flush boundaries only (no torn sectors, partial sector writes, reordering, NAND/NVMe caches, or physical power-cut behavior).",
+    "The native migration is a single-branch branch relocation via export_branch/restore_into_clean plus UPDATE schema checkpoint 1->2; multi-branch/whole-store migration and storage schema v2 codecs are not modeled natively.",
+    "UPDATE release v1 supports schema [1,1] and release v2 supports [1,2]; v2 is active before migration and v1 is the previous rollback slot. Schema checkpoint 2 represents the migrated user-data schema; STORE state/export schema bytes remain v1.",
+    "The recovery planner inspects durable target branch presence and the UPDATE checkpoint to skip or retry steps; it lives in this research harness, not in production services.",
+    "Object retention is checked by reading every acknowledged object with STORE decryption/checksum verification and comparing stable object ID, name, and bytes on source and restored target.",
+    "If pinned Z3 5.5.0 is not available, recheck.py still verifies pinned hashes, extracted definitions, and the deterministic Python model check, and records z3.checked=false instead of claiming SMT rechecking."
+  ],
+  "definition_anchors": {
+    "research/upgrades/src/model.rs": [
+      "pub const MIGRATION_SCHEMA_V1: u32 = 1;",
+      "pub const MIGRATION_SCHEMA_V2: u32 = 2;",
+      "pub const PUBLISH_FLUSH_BOUNDARIES: u32 = 2;",
+      "pub const MODEL_PHASE_COUNT: usize = 6;",
+      "pub const MODEL_ACTION_COUNT: usize = 4;",
+      "pub const MODEL_FAULT_COUNT: usize = 5;",
+      "pub enum Phase {",
+      "pub enum Action {",
+      "pub enum Fault {",
+      "pub fn apply(self, action: Action, fault: Fault) -> Result<Transition, ModelError> {",
+      "pub const fn durable_commit(self) -> bool {",
+      "pub fn recovery_action(phase: Phase) -> Result<Action, ModelError> {",
+      "pub const fn rollback_to_v1_allowed(checkpoint_schema: u32) -> bool {",
+      "pub const fn invariant_holds(self) -> bool {"
+    ],
+    "research/upgrades/src/native.rs": [
+      "pub const GAP_IDS: [&str; 2] = [",
+      "inplace_storage_schema_v2_unimplemented",
+      "migration_coordinator_and_idempotent_resume_missing",
+      "pub const SCENARIOS: [ScenarioSpec; 9] = [",
+      "pub fn run_all_scenarios() -> MigResult<DrillReport> {",
+      "pub fn probe_implementation_gaps() -> MigResult<GapProbe> {",
+      "StorageService::restore_into_clean(",
+      "store.export_branch(MIGRATION_DOMAIN, MIGRATION_BRANCH, &mut buffer)",
+      "update.commit_schema_checkpoint(MIGRATION_SCHEMA_V2)",
+      "let (disk, probe) = SimDisk::from_durable(&self.target_durable, crash_plan);",
+      "let (disk, probe) = SimDisk::from_durable(&self.update_durable, crash_plan);",
+      "let restore_nonempty_rejected = restore_rejection_error == \"target_not_empty\";"
+    ],
+    "services/block/src/lib.rs": [
+      "pub const ROOT_SECTORS: u32 = 2;",
+      "pub const MANIFEST_SECTORS: u32 = 2;",
+      "pub const DATA_SECTORS: u32 = 30;",
+      "pub const SCRATCH_SECTORS: u32 = ROOT_SECTORS + 2 * BANK_SECTORS;",
+      "pub const MAX_ENTRIES: usize = 8;",
+      "pub fn publish_entry(&mut self, id: u64, data: &[u8]) -> Result<WriteReceipt, BlockError> {",
+      "/// Writes the inactive bank, flushes at boundary 1, writes the inactive root",
+      "/// slot, and flushes at boundary 2 before returning a receipt. The active bank",
+      "let new_bank = 1 - old_root.bank;",
+      "if old_root.bank > 1 {",
+      "self.device.flush()?;"
+    ],
+    "services/storage/src/lib.rs": [
+      "pub const STATE_ENTRY_ID: u64 = 1;",
+      "pub const STATE_SCHEMA_VERSION: u32 = 1;",
+      "pub const EXPORT_SCHEMA_VERSION: u32 = 1;",
+      "pub const MAX_CHUNKS: usize = 12;",
+      "pub const MAX_OBJECTS: usize = 4;",
+      "const STATE_MAGIC: [u8; 8] = *b\"AUXST001\";",
+      "const EXPORT_MAGIC: [u8; 8] = *b\"AUXEXP01\";",
+      "if schema != STATE_SCHEMA_VERSION {",
+      "return Err(StorageError::UnsupportedSchema);",
+      "pub fn export_branch(",
+      "pub fn restore_into_clean(",
+      "if schema != EXPORT_SCHEMA_VERSION {",
+      "return Err(StorageError::UnsupportedExportSchema);",
+      "if block.root().manifest.entry_count != 0 {",
+      "return Err(StorageError::TargetNotEmpty);",
+      "publish_entry(STATE_ENTRY_ID, &buffer[..length])"
+    ],
+    "services/update/src/lib.rs": [
+      "pub const STATE_ENTRY_ID: u64 = 1;",
+      "pub const STATE_SCHEMA_VERSION: u32 = 1;",
+      "pub const MIN_SUPPORTED_SCHEMA: u32 = 1;",
+      "pub const MAX_SUPPORTED_SCHEMA: u32 = 4;",
+      "const STATE_MAGIC: [u8; 8] = *b\"AUXUPD01\";",
+      "fn commit(&mut self, next: UpdateState) -> Result<(), UpdateError> {",
+      "publish_entry(STATE_ENTRY_ID, &buffer[..length])",
+      "pub fn commit_schema_checkpoint(",
+      "if new_schema < self.state.checkpoint.schema_version {",
+      "if new_schema == self.state.checkpoint.schema_version {",
+      "fn check_schema_checkpoint(&self, metadata: &ReleaseMetadata) -> Result<(), UpdateError> {",
+      ".contains(&self.state.checkpoint.schema_version)",
+      "pub fn rollback_to_previous(&mut self, now: u64) -> Result<RollbackReceipt, UpdateError> {",
+      "UpdateError::IncompatibleRollback",
+      "pub fn verified_boot(&self) -> Result<BootDecision, UpdateError> {"
+    ]
+  },
+  "extracted_definitions": {
+    "block_flush_boundaries_per_publish": 2,
+    "migration_schema_v1": 1,
+    "migration_schema_v2": 2,
+    "model_action_count": 4,
+    "model_fault_count": 5,
+    "model_phase_count": 6,
+    "storage_export_magic": "AUXEXP01",
+    "storage_export_schema_version": 1,
+    "storage_max_chunks": 12,
+    "storage_max_objects": 4,
+    "storage_state_magic": "AUXST001",
+    "storage_state_schema_version": 1,
+    "update_max_supported_schema": 4,
+    "update_min_supported_schema": 1,
+    "update_state_schema_version": 1
+  },
+  "gaps": [
+    {
+      "detail": "services/storage accepts only STATE_SCHEMA_VERSION=1 and EXPORT_SCHEMA_VERSION=1; unknown state/export schemas return UnsupportedSchema/UnsupportedExportSchema. There is no v2 state/export codec, no in-place schema migration API, and restore_into_clean requires an empty target. The native drill therefore observes branch relocation and UPDATE schema checkpoint advance, not a v2 storage layout migration.",
+      "id": "inplace_storage_schema_v2_unimplemented",
+      "status": "open"
+    },
+    {
+      "detail": "No production coordinator or journal binds STORE restore to UPDATE schema checkpoint commit. services/storage restore_into_clean rejects a non-empty target with TargetNotEmpty, while commit_schema_checkpoint is idempotent when the schema is unchanged; the research recovery planner must inspect target branch presence and checkpoint state to skip or retry. Only one branch is migrated per export blob.",
+      "id": "migration_coordinator_and_idempotent_resume_missing",
+      "status": "open"
+    }
+  ],
+  "model_check": {
+    "expected_actions": 4,
+    "expected_crash_faults": 4,
+    "expected_faults": 5,
+    "expected_phases": 6,
+    "expected_recovery_max_steps": 2,
+    "expected_transitions": 22,
+    "model_file": "research/upgrades/proofs/model.json",
+    "required_invariants": [
+      "acknowledged_objects_retained_in_source_or_restored_target",
+      "target_is_clean_or_restored_never_partial",
+      "checkpoint_schema_is_1_or_2",
+      "rollback_to_v1_allowed_iff_checkpoint_equals_1",
+      "v2_supports_checkpoint_2_and_v1_rejects_it",
+      "recovery_reaches_migrated_within_two_actions",
+      "all_valid_transitions_preserve_phase_invariant"
+    ]
+  },
+  "model_enums": {
+    "Action": [
+      "Export",
+      "Restore",
+      "CommitCheckpoint",
+      "ConfirmComplete"
+    ],
+    "Fault": [
+      "None",
+      "BeforeFlush1",
+      "AfterFlush1",
+      "BeforeFlush2",
+      "AfterFlush2"
+    ],
+    "Phase": [
+      "SourceReady",
+      "Exported",
+      "RestoreInterrupted",
+      "Restored",
+      "CheckpointInterrupted",
+      "Migrated"
+    ]
+  },
+  "open_claims": [
+    {
+      "detail": "All interruption evidence uses host SimDisk explicit flush boundaries. Physical hardware qualification and power-cut rig validation are not performed and remain open.",
+      "id": "physical_power_cut_migration",
+      "status": "open"
+    },
+    {
+      "detail": "The modeled schema checkpoint advance does not implement or verify a schema v2 STORE state/export layout; see inplace_storage_schema_v2_unimplemented.",
+      "id": "inplace_schema_v2_migration",
+      "status": "gap"
+    }
+  ],
+  "pinned_definitions": {
+    "research/upgrades/proofs/model.json": "e1f4b3891415c1c38ba6613de1a76641f7b838231bcb5a381a2b3a2dd1cd68b0",
+    "research/upgrades/src/model.rs": "899ce97c01b71137da895f13a2000fb5fd35662486d8b37bc6d7bb72058fe518",
+    "research/upgrades/src/native.rs": "bb50137d749a369d179a71b8e8b7f9683191a5721a30393cb8991b373c4dc7e2",
+    "services/block/src/lib.rs": "3e0bb405e31bceab60ed91f81ca7853a2abdf7bb3b24ea6e166d8d2be39d4e29",
+    "services/storage/src/lib.rs": "df2c70271516b13f0e7966d3a9b64ecb2375c5daab6fb46332f89e6f3d14cc41",
+    "services/update/src/lib.rs": "78717783afbef3d70bc6c87e4d1030b0bcf090f7e0e5e0ff0b08b910fd1e38c0"
+  },
+  "proof_files": {
+    "migration.smt2": {
+      "obligations": [
+        "migration.block_publish_old_or_new_no_torn",
+        "migration.restore_faults_retain_acknowledged_object",
+        "migration.restore_target_never_partial",
+        "migration.checkpoint_faults_old_or_new_with_rollback_rule",
+        "migration.migrated_state_schema_safe_and_target_complete",
+        "migration.recovery_plan_reaches_migrated_within_two_steps",
+        "migration.all_transitions_preserve_invariant",
+        "migration.two_step_interruption_to_migrated_retains_acknowledged_object"
+      ],
+      "sha256": "8b94a02b60ddc2f4efe19dfd500338f842e7bbd74faae29a21978ddf267fbd36"
+    }
+  },
+  "schema_version": 1,
+  "scope": {
+    "abstract_model": "bounded deterministic storage-migration state machine over existing STORE export/restore and UPDATE schema-checkpoint concepts",
+    "hardware": "not_tested",
+    "machine_features": [],
+    "native_harness": "host SimDisk + auxos-block/storage/update services with crash injection at the two publish_entry flush boundaries",
+    "proven": "acknowledged-object retention, no torn/partial target, checkpoint/rollback schema safety, and recovery completion in the pinned model"
+  },
+  "task": "MIGRATE",
+  "unsupported_cases": [
+    "Physical hardware, real power-cut rigs, NVMe/flash controller caches, torn sectors, and driver/IOMMU integration.",
+    "In-place schema v2 STORE state/export migration, migration journals, or conversion of existing v1 volume state bytes to a v2 layout (not implemented in services/storage).",
+    "Migration of more than one branch/domain, snapshots, or the full store; the native export/restore contract is branch-scoped.",
+    "Concurrent source or target writes, multiple migration coordinators, crash during source setup/export, and source media failure.",
+    "UPDATE staging/activation and key rotation interruption during migration setup (covered separately by the UPDATE drill; only schema checkpoint commit is interrupted here).",
+    "Unbounded object counts/depth beyond fixed STORE limits (MAX_OBJECTS=4, MAX_CHUNKS=12) and arithmetic overflow of counters."
+  ],
+  "z3": {
+    "candidates": [
+      "/opt/homebrew/bin/z3",
+      "/usr/local/bin/z3",
+      "/usr/bin/z3"
+    ],
+    "sha256": "742c492d4a72a03cec8e8f09b46b7a061f3d371677b6a6147c6daab7abc96191",
+    "version": "5.5.0"
+  }
+}

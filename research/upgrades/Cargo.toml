@@ -1,0 +1,22 @@
+[package]
+name = "auxos-migrate-research"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0 OR MIT"
+publish = false
+
+[workspace]
+
+[[bin]]
+name = "migrate-drill"
+path = "src/main.rs"
+
+[dependencies]
+auxos-block-service = { path = "../../services/block" }
+auxos-boot-handoff = { path = "../../boot/handoff" }
+auxos-identity-service = { path = "../../services/identity" }
+auxos-storage-service = { path = "../../services/storage" }
+auxos-update-service = { path = "../../services/update" }
+
+[lints.rust]
+unsafe_code = "forbid"

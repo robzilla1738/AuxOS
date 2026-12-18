@@ -1,0 +1,86 @@
+{
+  "schema_version": 1,
+  "task": "MIGRATE",
+  "scope": "software_model",
+  "property_id": "acknowledged_object_retention_across_interrupted_storage_migration",
+  "property": "For every acknowledged object on the source branch, every interruption at the two-boundary publish of the target restore or the UPDATE schema checkpoint leaves the target either clean or completely restored, never partial, and keeps the acknowledged object readable in the source and in the target once the restore commits; recovery reaches target restored with schema checkpoint 2, v2 active boot, and v1 rollback rejected while retaining all acknowledged objects.",
+  "phases": [
+    {"name": "SourceReady", "target_presence": "Clean", "checkpoint_schema": 1},
+    {"name": "Exported", "target_presence": "Clean", "checkpoint_schema": 1},
+    {"name": "RestoreInterrupted", "target_presence": "Clean", "checkpoint_schema": 1},
+    {"name": "Restored", "target_presence": "Restored", "checkpoint_schema": 1},
+    {"name": "CheckpointInterrupted", "target_presence": "Restored", "checkpoint_schema": 1},
+    {"name": "Migrated", "target_presence": "Restored", "checkpoint_schema": 2}
+  ],
+  "actions": [
+    "Export",
+    "Restore",
+    "CommitCheckpoint",
+    "ConfirmComplete"
+  ],
+  "faults": [
+    {"name": "None", "crash": false, "flush": null, "after_flush": null},
+    {"name": "BeforeFlush1", "crash": true, "flush": 1, "after_flush": false},
+    {"name": "AfterFlush1", "crash": true, "flush": 1, "after_flush": true},
+    {"name": "BeforeFlush2", "crash": true, "flush": 2, "after_flush": false},
+    {"name": "AfterFlush2", "crash": true, "flush": 2, "after_flush": true}
+  ],
+  "transitions": [
+    {"from": "SourceReady", "action": "Export", "fault": "None", "result": "Ok", "to": "Exported"},
+
+    {"from": "Exported", "action": "Restore", "fault": "None", "result": "Ok", "to": "Restored"},
+    {"from": "Exported", "action": "Restore", "fault": "BeforeFlush1", "result": "ErrDeviceIo", "to": "RestoreInterrupted"},
+    {"from": "Exported", "action": "Restore", "fault": "AfterFlush1", "result": "ErrDeviceIo", "to": "RestoreInterrupted"},
+    {"from": "Exported", "action": "Restore", "fault": "BeforeFlush2", "result": "ErrDeviceIo", "to": "RestoreInterrupted"},
+    {"from": "Exported", "action": "Restore", "fault": "AfterFlush2", "result": "ErrDeviceIo", "to": "Restored"},
+
+    {"from": "RestoreInterrupted", "action": "Restore", "fault": "None", "result": "Ok", "to": "Restored"},
+    {"from": "RestoreInterrupted", "action": "Restore", "fault": "BeforeFlush1", "result": "ErrDeviceIo", "to": "RestoreInterrupted"},
+    {"from": "RestoreInterrupted", "action": "Restore", "fault": "AfterFlush1", "result": "ErrDeviceIo", "to": "RestoreInterrupted"},
+    {"from": "RestoreInterrupted", "action": "Restore", "fault": "BeforeFlush2", "result": "ErrDeviceIo", "to": "RestoreInterrupted"},
+    {"from": "RestoreInterrupted", "action": "Restore", "fault": "AfterFlush2", "result": "ErrDeviceIo", "to": "Restored"},
+
+    {"from": "Restored", "action": "CommitCheckpoint", "fault": "None", "result": "Ok", "to": "Migrated"},
+    {"from": "Restored", "action": "CommitCheckpoint", "fault": "BeforeFlush1", "result": "ErrDeviceIo", "to": "CheckpointInterrupted"},
+    {"from": "Restored", "action": "CommitCheckpoint", "fault": "AfterFlush1", "result": "ErrDeviceIo", "to": "CheckpointInterrupted"},
+    {"from": "Restored", "action": "CommitCheckpoint", "fault": "BeforeFlush2", "result": "ErrDeviceIo", "to": "CheckpointInterrupted"},
+    {"from": "Restored", "action": "CommitCheckpoint", "fault": "AfterFlush2", "result": "ErrDeviceIo", "to": "Migrated"},
+
+    {"from": "CheckpointInterrupted", "action": "CommitCheckpoint", "fault": "None", "result": "Ok", "to": "Migrated"},
+    {"from": "CheckpointInterrupted", "action": "CommitCheckpoint", "fault": "BeforeFlush1", "result": "ErrDeviceIo", "to": "CheckpointInterrupted"},
+    {"from": "CheckpointInterrupted", "action": "CommitCheckpoint", "fault": "AfterFlush1", "result": "ErrDeviceIo", "to": "CheckpointInterrupted"},
+    {"from": "CheckpointInterrupted", "action": "CommitCheckpoint", "fault": "BeforeFlush2", "result": "ErrDeviceIo", "to": "CheckpointInterrupted"},
+    {"from": "CheckpointInterrupted", "action": "CommitCheckpoint", "fault": "AfterFlush2", "result": "ErrDeviceIo", "to": "Migrated"},
+
+    {"from": "Migrated", "action": "ConfirmComplete", "fault": "None", "result": "Ok", "to": "Migrated"}
+  ],
+  "recovery_actions": {
+    "Exported": "Restore",
+    "RestoreInterrupted": "Restore",
+    "Restored": "CommitCheckpoint",
+    "CheckpointInterrupted": "CommitCheckpoint",
+    "Migrated": "ConfirmComplete"
+  },
+  "releases": {
+    "v1": {"schema_version": 1, "min_schema": 1, "max_schema": 1},
+    "v2": {"schema_version": 2, "min_schema": 1, "max_schema": 2}
+  },
+  "invariants": [
+    "acknowledged_objects_retained_in_source_or_restored_target",
+    "target_is_clean_or_restored_never_partial",
+    "checkpoint_schema_is_1_or_2",
+    "rollback_to_v1_allowed_iff_checkpoint_equals_1",
+    "v2_supports_checkpoint_2_and_v1_rejects_it",
+    "recovery_reaches_migrated_within_two_actions",
+    "all_valid_transitions_preserve_phase_invariant"
+  ],
+  "expected": {
+    "phases": 6,
+    "actions": 4,
+    "faults": 5,
+    "crash_faults": 4,
+    "flush_boundaries": 2,
+    "transitions": 22,
+    "recovery_max_steps": 2
+  }
+}
