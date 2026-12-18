@@ -1,0 +1,21 @@
+{
+  "classification": "TEST_SIGNING_KEYS_ONLY_NOT_FOR_PRODUCTION",
+  "purpose": "Deterministic offline HMAC-SHA256 update-metadata test keys for UPDATE drills only; never authorize production releases or real devices.",
+  "keys": [
+    {
+      "id": 1,
+      "role": "initial_test_signer",
+      "secret_hex": "1111111111111111111111111111111111111111111111111111111111111111"
+    },
+    {
+      "id": 2,
+      "role": "rotation_test_signer",
+      "secret_hex": "2222222222222222222222222222222222222222222222222222222222222222"
+    },
+    {
+      "id": 3,
+      "role": "post_rotation_test_signer",
+      "secret_hex": "3333333333333333333333333333333333333333333333333333333333333333"
+    }
+  ]
+}
