@@ -397,6 +397,99 @@ class TrustChainTests(unittest.TestCase):
         with self.assertRaisesRegex(trust_chain.TrustChainError, "external crates"):
             self.host.capture()
 
+    def test_manifest_forgery_pins_identity_and_invoked_path_fail_closed(self) -> None:
+        forged_pins = copy.deepcopy(self.host.pins)
+        forged_pins["rust_host"]["release"] = "1.99.2"
+        self.host.pins = forged_pins
+        forged_pins_text = json.dumps(forged_pins, indent=2, sort_keys=True) + "\n"
+        self.host.pins_path.write_text(forged_pins_text, encoding="utf-8")
+        pins_sha = trust_chain.sha256_file(self.host.pins_path)
+        forged_manifest = copy.deepcopy(self.manifest)
+        forged_manifest["pins"]["sha256"] = pins_sha
+        forged_manifest["repo_inputs"]["build/pins.lock.json"] = pins_sha
+        forged_manifest["chain_digest"] = trust_chain.compute_chain_digest(forged_manifest)
+        with self.assertRaisesRegex(trust_chain.TrustChainError, "identity mismatch against pins.rust_host"):
+            self.host.validate(forged_manifest)
+
+        self.host.pins = copy.deepcopy(self.host.pins)
+        self.host.pins["rust_host"]["release"] = self.host.rust_host["release"]
+        self.host.pins_path.write_text(
+            json.dumps(self.host.pins, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+        )
+        pins_sha = trust_chain.sha256_file(self.host.pins_path)
+        missing_invoked = copy.deepcopy(self.manifest)
+        missing_invoked["pins"]["sha256"] = pins_sha
+        missing_invoked["repo_inputs"]["build/pins.lock.json"] = pins_sha
+        missing_invoked["tools"]["rustc"]["invoked_path"] = str(
+            self.host.root / "missing-rustc"
+        )
+        missing_invoked["chain_digest"] = trust_chain.compute_chain_digest(
+            missing_invoked
+        )
+        with self.assertRaisesRegex(trust_chain.TrustChainError, "invoked binary missing"):
+            self.host.validate(missing_invoked)
+
+        bool_counts = copy.deepcopy(self.manifest)
+        bool_counts["dependency_cache"]["lockfile_package_count"] = True
+        bool_counts["chain_digest"] = trust_chain.compute_chain_digest(bool_counts)
+        with self.assertRaisesRegex(trust_chain.TrustChainError, "must be an integer"):
+            self.host.validate(bool_counts)
+
+        trusted = json.loads(self.host.trusted_host_path.read_text(encoding="utf-8"))
+        trusted["policy_path"] = "toolchain/bootstrap/other_policy.json"
+        self.host.trusted_host_path.write_text(
+            json.dumps(trusted, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+        )
+        with self.assertRaisesRegex(trust_chain.TrustChainError, "policy_path"):
+            self.host.validate(self.manifest)
+
+    def test_python_patch_version_minimum_and_policy_strictness(self) -> None:
+        self.host.pins["python"]["min_version"] = "3.14.0"
+        self.host.pins_path.write_text(
+            json.dumps(self.host.pins, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+        )
+        manifest = self.host.capture()
+        self.assertEqual(
+            manifest["tools"]["python"]["identity"]["min_version"], "3.14.0"
+        )
+
+        self.host.pins["python"]["min_version"] = "3.14.3"
+        self.host.pins_path.write_text(
+            json.dumps(self.host.pins, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+        )
+        with self.assertRaisesRegex(trust_chain.TrustChainError, "below minimum pinned"):
+            self.host.capture()
+
+        bad_policy_cases = [
+            (
+                lambda p: p["required_roles"].append("unknown.role"),
+                "unsupported roles",
+            ),
+            (
+                lambda p: p["repo_inputs"].append("Cargo.lock"),
+                "duplicates",
+            ),
+            (
+                lambda p: p.update({"trusted_host_file": "../escape.json"}),
+                "safe repository-relative path",
+            ),
+            (
+                lambda p: p["environment"].update({"BAD": "a\0b"}),
+                "NUL",
+            ),
+        ]
+        for mutate, expected in bad_policy_cases:
+            with self.subTest(expected=expected):
+                policy = copy.deepcopy(self.host.policy)
+                mutate(policy)
+                with self.assertRaisesRegex(trust_chain.TrustChainError, expected):
+                    trust_chain.validate_policy(policy)
+
+        malformed_pins = copy.deepcopy(self.host.pins)
+        malformed_pins["reproducibility"].pop("fixture_binary")
+        with self.assertRaisesRegex(trust_chain.TrustChainError, "fixture_binary"):
+            trust_chain.validate_pins(malformed_pins)
+
     def test_trusted_host_payload_is_deterministic(self) -> None:
         trusted = trust_chain.build_trusted_host(self.manifest)
         second = trust_chain.build_trusted_host(self.host.capture())

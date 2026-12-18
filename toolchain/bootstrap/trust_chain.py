@@ -42,7 +42,8 @@ HEX64_RE = re.compile(r"^[0-9a-f]{64}$")
 HEX40_RE = re.compile(r"^[0-9a-f]{40}$")
 LD_PROJECT_RE = re.compile(r"PROJECT:(ld-[^\s]+)")
 GIT_VERSION_RE = re.compile(r"^git version \d+\.\d+")
-PYTHON_VERSION_RE = re.compile(r"^Python (\d+)\.(\d+)")
+PYTHON_VERSION_RE = re.compile(r"^Python (\d+)\.(\d+)(?:\.(\d+))?")
+PYTHON_MM_RE = re.compile(r"^\d+\.\d+$")
 
 Probe = Callable[[Sequence[str]], str]
 WhichFn = Callable[[str], str | None]
@@ -459,7 +460,11 @@ def _capture_python(
         raise TrustChainError(
             f"python major.minor mismatch: expected {pinned_mm!r}, got {actual_mm!r}"
         )
-    actual_tuple = (int(match.group(1)), int(match.group(2)))
+    actual_tuple = (
+        int(match.group(1)),
+        int(match.group(2)),
+        int(match.group(3)) if match.group(3) is not None else 0,
+    )
     if actual_tuple < parse_version_tuple(min_version):
         raise TrustChainError(
             f"python version {actual_mm} below minimum pinned {min_version}"
@@ -476,12 +481,18 @@ def _capture_python(
 
 
 def validate_policy(policy: Mapping[str, Any]) -> None:
+    policy = _require_mapping(policy, "policy")
     if _require_int(policy.get("schema_version"), "policy.schema_version") != SCHEMA_VERSION:
         raise TrustChainError("unsupported policy schema_version")
     if _require_str(policy.get("task"), "policy.task") != TASK_ID:
         raise TrustChainError(f"policy.task must be {TASK_ID}")
-    _require_str(policy.get("pins_file"), "policy.pins_file")
-    _require_str(policy.get("trusted_host_file"), "policy.trusted_host_file")
+    for field in ("pins_file", "trusted_host_file"):
+        relative = _require_str(policy.get(field), f"policy.{field}")
+        rel_path = Path(relative)
+        if rel_path.is_absolute() or ".." in rel_path.parts or not rel_path.parts:
+            raise TrustChainError(
+                f"policy.{field} must be a safe repository-relative path: {relative!r}"
+            )
     roles = _require_list(policy.get("required_roles"), "policy.required_roles")
     if any(not isinstance(role, str) or not role for role in roles):
         raise TrustChainError("policy.required_roles entries must be non-empty strings")
@@ -490,12 +501,23 @@ def validate_policy(policy: Mapping[str, Any]) -> None:
     missing_roles = [role for role in REQUIRED_TOOL_ROLES if role not in roles]
     if missing_roles:
         raise TrustChainError(f"policy.required_roles missing required roles: {missing_roles}")
+    unknown_roles = sorted(set(roles) - set(REQUIRED_TOOL_ROLES))
+    if unknown_roles:
+        raise TrustChainError(
+            f"policy.required_roles contains unsupported roles: {unknown_roles}"
+        )
     repo_inputs = _require_list(policy.get("repo_inputs"), "policy.repo_inputs")
     for relative in repo_inputs:
         _require_str(relative, "policy.repo_inputs[]")
         rel_path = Path(relative)
-        if rel_path.is_absolute() or ".." in rel_path.parts:
+        if (
+            rel_path.is_absolute()
+            or ".." in rel_path.parts
+            or not rel_path.parts
+        ):
             raise TrustChainError(f"policy.repo_inputs entry escapes repository: {relative!r}")
+    if len(set(repo_inputs)) != len(repo_inputs):
+        raise TrustChainError("policy.repo_inputs contains duplicates")
     environment = _require_mapping(policy.get("environment"), "policy.environment")
     for key, value in environment.items():
         _require_str(key, "policy.environment key")
@@ -503,12 +525,15 @@ def validate_policy(policy: Mapping[str, Any]) -> None:
             raise TrustChainError(f"invalid environment key in policy: {key!r}")
         if not isinstance(value, str):
             raise TrustChainError(f"policy.environment.{key} must be a string")
+        if "\0" in value:
+            raise TrustChainError(f"policy.environment.{key} must not contain NUL")
     template = _require_list(policy.get("rustflags_template"), "policy.rustflags_template")
-    if any(not isinstance(flag, str) for flag in template):
-        raise TrustChainError("policy.rustflags_template entries must be strings")
+    if any(not isinstance(flag, str) or not flag for flag in template):
+        raise TrustChainError("policy.rustflags_template entries must be non-empty strings")
 
 
 def validate_pins(pins: Mapping[str, Any]) -> None:
+    pins = _require_mapping(pins, "pins")
     for section in ("rust_host", "rust_kernel_nightly", "darwin_linker", "python", "cargo_dependencies", "reproducibility"):
         if section not in pins or not isinstance(pins[section], dict):
             raise TrustChainError(f"pins missing mapping section: {section}")
@@ -516,14 +541,51 @@ def validate_pins(pins: Mapping[str, Any]) -> None:
         section = pins[label]
         for key in ("toolchain", "release", "commit_hash", "commit_date", "host", "llvm_version"):
             _require_str(section.get(key), f"pins.{label}.{key}")
+        if not HEX40_RE.match(section["commit_hash"]):
+            raise TrustChainError(f"pins.{label}.commit_hash must be a 40-hex commit")
+    linker = pins["darwin_linker"]
+    for key in (
+        "cc_binary",
+        "ld_binary",
+        "cc_version",
+        "ld_project",
+        "sdk_version",
+        "sdk_build_version",
+    ):
+        _require_str(linker.get(key), f"pins.darwin_linker.{key}")
+    python = pins["python"]
+    min_version = _require_str(python.get("min_version"), "pins.python.min_version")
+    parse_version_tuple(min_version)
+    pinned_mm = _require_str(
+        python.get("pinned_major_minor"), "pins.python.pinned_major_minor"
+    )
+    if not PYTHON_MM_RE.match(pinned_mm):
+        raise TrustChainError("pins.python.pinned_major_minor must be 'major.minor'")
     dependencies = pins["cargo_dependencies"]
-    _require_str(dependencies.get("lockfile"), "pins.cargo_dependencies.lockfile")
+    lockfile = _require_str(dependencies.get("lockfile"), "pins.cargo_dependencies.lockfile")
+    lock_rel = Path(lockfile)
+    if lock_rel.is_absolute() or ".." in lock_rel.parts or not lock_rel.parts:
+        raise TrustChainError("pins.cargo_dependencies.lockfile must be repository-relative")
     _require_hex64(dependencies.get("lockfile_sha256"), "pins.cargo_dependencies.lockfile_sha256")
     _require_bool(dependencies.get("offline"), "pins.cargo_dependencies.offline")
-    _require_int(dependencies.get("external_crates_allowed"), "pins.cargo_dependencies.external_crates_allowed")
-    epoch = pins["reproducibility"].get("source_date_epoch")
+    allowed = _require_int(
+        dependencies.get("external_crates_allowed"),
+        "pins.cargo_dependencies.external_crates_allowed",
+    )
+    if allowed < 0:
+        raise TrustChainError("pins.cargo_dependencies.external_crates_allowed must be >= 0")
+    reproducibility = pins["reproducibility"]
+    epoch = reproducibility.get("source_date_epoch")
     if isinstance(epoch, bool) or not isinstance(epoch, int) or epoch <= 0:
         raise TrustChainError("pins.reproducibility.source_date_epoch must be a positive integer")
+    _require_str(
+        reproducibility.get("fixture_package"),
+        "pins.reproducibility.fixture_package",
+    )
+    _require_str(
+        reproducibility.get("fixture_binary"),
+        "pins.reproducibility.fixture_binary",
+    )
 
 
 def _select_which(env: Mapping[str, str], which: WhichFn | None) -> WhichFn:
@@ -840,31 +902,48 @@ def build_trusted_host(
     *,
     policy_path_label: str | None = None,
 ) -> dict[str, Any]:
-    policy = manifest.get("policy")
-    if not isinstance(policy, dict):
-        raise TrustChainError("manifest.policy missing for trusted-host pin")
+    manifest = _require_mapping(manifest, "manifest")
+    policy = _require_mapping(manifest.get("policy"), "manifest.policy")
     tools = _require_mapping(manifest.get("tools"), "manifest.tools")
     pinned_tools: dict[str, Any] = {}
     for role in sorted(tools):
         record = _require_mapping(tools[role], f"manifest.tools.{role}")
+        size = _require_int(record.get("size_bytes"), f"manifest.tools.{role}.size_bytes")
+        if size <= 0:
+            raise TrustChainError(f"manifest.tools.{role}.size_bytes must be positive")
         pinned_tools[role] = {
-            "path": str(record["path"]),
-            "sha256": str(record["sha256"]),
-            "size_bytes": int(record["size_bytes"]),
-            "version": str(record["version"]),
-            "identity": dict(record["identity"]),
+            "path": _require_str(record.get("path"), f"manifest.tools.{role}.path"),
+            "sha256": _require_hex64(
+                record.get("sha256"), f"manifest.tools.{role}.sha256"
+            ),
+            "size_bytes": size,
+            "version": _require_str(
+                record.get("version"), f"manifest.tools.{role}.version"
+            ),
+            "identity": dict(
+                _require_mapping(
+                    record.get("identity"), f"manifest.tools.{role}.identity"
+                )
+            ),
         }
+    host = _require_mapping(manifest.get("host"), "manifest.host")
     return {
         "schema_version": SCHEMA_VERSION,
         "task": TASK_ID,
-        "host": str(_require_mapping(manifest.get("host"), "manifest.host")["pinned_triple"]),
-        "policy_path": policy_path_label or str(policy["path"]),
-        "policy_sha256": str(policy["sha256"]),
+        "host": _require_str(host.get("pinned_triple"), "manifest.host.pinned_triple"),
+        "policy_path": _require_str(
+            policy_path_label if policy_path_label is not None else policy.get("path"),
+            "manifest.policy.path",
+        ),
+        "policy_sha256": _require_hex64(
+            policy.get("sha256"), "manifest.policy.sha256"
+        ),
         "tools": pinned_tools,
     }
 
 
 def validate_trusted_host_schema(trusted_host: Mapping[str, Any]) -> None:
+    trusted_host = _require_mapping(trusted_host, "trusted_host")
     if _require_int(trusted_host.get("schema_version"), "trusted_host.schema_version") != SCHEMA_VERSION:
         raise TrustChainError("unsupported trusted_host schema_version")
     if _require_str(trusted_host.get("task"), "trusted_host.task") != TASK_ID:
@@ -902,6 +981,109 @@ def _validate_tool_record(role: str, record: Mapping[str, Any]) -> None:
     _require_mapping(record.get("identity"), f"manifest.tools.{role}.identity")
 
 
+def _expect_tool_field(
+    role: str, field: str, actual: Any, expected: Any, source: str
+) -> None:
+    if actual != expected:
+        raise TrustChainError(
+            f"{role} identity mismatch against {source}.{field}: "
+            f"expected {expected!r}, got {actual!r}"
+        )
+
+
+def _validate_tools_match_pins(
+    tools: Mapping[str, Mapping[str, Any]], pins: Mapping[str, Any]
+) -> None:
+    for role, pin_label in (
+        ("rustc", "rust_host"),
+        ("cargo", "rust_host"),
+        ("rustc.kernel", "rust_kernel_nightly"),
+        ("cargo.kernel", "rust_kernel_nightly"),
+    ):
+        identity = _require_mapping(tools[role].get("identity"), f"tools.{role}.identity")
+        pin = pins[pin_label]
+        for field, expected in (
+            ("channel", pin["toolchain"]),
+            ("pin", pin_label),
+            ("release", pin["release"]),
+        ):
+            _expect_tool_field(
+                f"tools.{role}", field, identity.get(field), expected, f"pins.{pin_label}"
+            )
+        if role in ("rustc", "rustc.kernel"):
+            for field in ("commit_hash", "commit_date", "host", "llvm_version"):
+                _expect_tool_field(
+                    f"tools.{role}",
+                    field,
+                    identity.get(field),
+                    pin[field],
+                    f"pins.{pin_label}",
+                )
+            _require_str(identity.get("sysroot"), f"tools.{role}.identity.sysroot")
+    linker = pins["darwin_linker"]
+    cc_identity = _require_mapping(
+        tools["linker.cc"].get("identity"), "tools.linker.cc.identity"
+    )
+    for field, expected in (
+        ("cc_version", linker["cc_version"]),
+        ("sdk_version", linker["sdk_version"]),
+        ("sdk_build_version", linker["sdk_build_version"]),
+    ):
+        _expect_tool_field(
+            "tools.linker.cc", field, cc_identity.get(field), expected, "pins.darwin_linker"
+        )
+    if tools["linker.cc"].get("version") != linker["cc_version"]:
+        raise TrustChainError("tools.linker.cc version mismatch against pins.darwin_linker.cc_version")
+    if Path(str(tools["linker.cc"].get("path"))).resolve() != Path(
+        str(linker["cc_binary"])
+    ).resolve():
+        raise TrustChainError("tools.linker.cc path mismatch against pins.darwin_linker.cc_binary")
+    ld_identity = _require_mapping(
+        tools["linker.ld"].get("identity"), "tools.linker.ld.identity"
+    )
+    for field, expected in (
+        ("ld_project", linker["ld_project"]),
+        ("sdk_version", linker["sdk_version"]),
+        ("sdk_build_version", linker["sdk_build_version"]),
+    ):
+        _expect_tool_field(
+            "tools.linker.ld", field, ld_identity.get(field), expected, "pins.darwin_linker"
+        )
+    if tools["linker.ld"].get("version") != linker["ld_project"]:
+        raise TrustChainError("tools.linker.ld version mismatch against pins.darwin_linker.ld_project")
+    if Path(str(tools["linker.ld"].get("path"))).resolve() != Path(
+        str(linker["ld_binary"])
+    ).resolve():
+        raise TrustChainError("tools.linker.ld path mismatch against pins.darwin_linker.ld_binary")
+    python_identity = _require_mapping(
+        tools["python"].get("identity"), "tools.python.identity"
+    )
+    python_pin = pins["python"]
+    _expect_tool_field(
+        "tools.python",
+        "major_minor",
+        python_identity.get("major_minor"),
+        python_pin["pinned_major_minor"],
+        "pins.python",
+    )
+    _expect_tool_field(
+        "tools.python",
+        "min_version",
+        python_identity.get("min_version"),
+        python_pin["min_version"],
+        "pins.python",
+    )
+    version_match = PYTHON_VERSION_RE.match(str(tools["python"].get("version", "")))
+    if not version_match or (
+        f"{int(version_match.group(1))}.{int(version_match.group(2))}"
+        != python_pin["pinned_major_minor"]
+    ):
+        raise TrustChainError(
+            f"tools.python version {tools['python'].get('version')!r} does not match "
+            f"pins.python.pinned_major_minor {python_pin['pinned_major_minor']!r}"
+        )
+
+
 def validate_manifest(
     manifest: Mapping[str, Any],
     repo_root: Path,
@@ -909,6 +1091,7 @@ def validate_manifest(
     pins_path: Path,
     trusted_host_path: Path,
 ) -> dict[str, Any]:
+    manifest = _require_mapping(manifest, "manifest")
     repo_root = Path(repo_root).resolve()
     policy_path = Path(policy_path).resolve()
     pins_path = Path(pins_path).resolve()
@@ -948,6 +1131,8 @@ def validate_manifest(
 
     if trusted_host.get("policy_sha256") != sha256_file(policy_path):
         raise TrustChainError("trusted_host.policy_sha256 does not match current policy")
+    if trusted_host.get("policy_path") != manifest_policy.get("path"):
+        raise TrustChainError("trusted_host.policy_path does not match manifest policy path")
     if trusted_host.get("host") != pins["rust_host"]["host"]:
         raise TrustChainError("trusted_host.host does not match pinned rust host triple")
     host_section = _require_mapping(manifest.get("host"), "manifest.host")
@@ -999,7 +1184,9 @@ def validate_manifest(
         if sha256_file(live_path) != record["sha256"]:
             raise TrustChainError(f"live binary hash drift for {role}: {live_path}")
         invoked_path = Path(str(record["invoked_path"]))
-        if invoked_path.is_file() and sha256_file(invoked_path) != record["invoked_sha256"]:
+        if not invoked_path.is_file():
+            raise TrustChainError(f"invoked binary missing for {role}: {invoked_path}")
+        if sha256_file(invoked_path) != record["invoked_sha256"]:
             raise TrustChainError(f"invoked shim hash drift for {role}: {invoked_path}")
         for field in ("path", "sha256", "size_bytes", "version", "identity"):
             if record[field] != pin_record.get(field):
@@ -1007,6 +1194,7 @@ def validate_manifest(
                     f"trusted host pin mismatch for {role}.{field}: "
                     f"pinned={pin_record.get(field)!r}, captured={record[field]!r}"
                 )
+    _validate_tools_match_pins(tools, pins)
 
     if manifest.get("rustflags_template") != list(policy["rustflags_template"]):
         raise TrustChainError("manifest.rustflags_template does not match policy")
@@ -1027,9 +1215,17 @@ def validate_manifest(
     if current_lock_sha != pins["cargo_dependencies"]["lockfile_sha256"]:
         raise TrustChainError("Cargo.lock no longer matches pins lockfile_sha256")
     packages, external = _parse_lockfile(lock_path)
-    if dependency_cache.get("lockfile_package_count") != packages:
+    recorded_packages = _require_int(
+        dependency_cache.get("lockfile_package_count"),
+        "manifest.dependency_cache.lockfile_package_count",
+    )
+    if recorded_packages != packages:
         raise TrustChainError("manifest.dependency_cache.lockfile_package_count drift")
-    if dependency_cache.get("external_package_count") != len(external):
+    recorded_external = _require_int(
+        dependency_cache.get("external_package_count"),
+        "manifest.dependency_cache.external_package_count",
+    )
+    if recorded_external != len(external):
         raise TrustChainError("manifest.dependency_cache.external_package_count drift")
     if dependency_cache.get("external_packages") != external:
         raise TrustChainError("manifest.dependency_cache.external_packages drift")

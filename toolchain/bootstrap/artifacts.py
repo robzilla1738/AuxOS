@@ -98,6 +98,8 @@ def _parse_macho_slice(data: bytes, *, label: str) -> dict[str, Any]:
         elif cmd == MACHO_LC_UUID:
             has_uuid = True
         pos += cmdsize
+    if pos != limit:
+        raise ArtifactError(f"Mach-O sizeofcmds does not match load commands in {label}")
     return {
         "format": "macho",
         "bits": 64 if is64 else 32,
@@ -281,10 +283,21 @@ def build_artifact_manifest(root: Path) -> dict[str, Any]:
 
 
 def validate_artifact_manifest(manifest: Mapping[str, Any], label: str = "artifact manifest") -> None:
-    if manifest.get("schema_version") != SCHEMA_VERSION:
+    manifest = _require_mapping(manifest, label)
+    schema_version = manifest.get("schema_version")
+    if (
+        isinstance(schema_version, bool)
+        or not isinstance(schema_version, int)
+        or schema_version != SCHEMA_VERSION
+    ):
         raise ArtifactError(f"{label}: unsupported schema_version")
     files = _require_mapping(manifest.get("files"), f"{label}.files")
-    if manifest.get("file_count") != len(files):
+    file_count = manifest.get("file_count")
+    if (
+        isinstance(file_count, bool)
+        or not isinstance(file_count, int)
+        or file_count != len(files)
+    ):
         raise ArtifactError(f"{label}: file_count does not match files")
     total = 0
     for relative, entry in files.items():
@@ -298,7 +311,12 @@ def validate_artifact_manifest(manifest: Mapping[str, Any], label: str = "artifa
         _require_str(entry_map.get("format"), f"{label}.files[{relative}].format")
         if not isinstance(entry_map.get("signed"), bool):
             raise ArtifactError(f"{label}.files[{relative}].signed must be boolean")
-    if manifest.get("total_size_bytes") != total:
+    total_field = manifest.get("total_size_bytes")
+    if (
+        isinstance(total_field, bool)
+        or not isinstance(total_field, int)
+        or total_field != total
+    ):
         raise ArtifactError(f"{label}: total_size_bytes does not match files")
     expected_digest = sha256_bytes(canonical_json(files))
     if _require_sha(manifest.get("tree_digest"), f"{label}.tree_digest") != expected_digest:
@@ -404,18 +422,34 @@ def enforce_artifact_contract(
     require_unsigned: bool = True,
     require_no_uuid: bool = True,
 ) -> None:
-    if not report.get("byte_identical"):
+    if not isinstance(report, dict):
+        raise ArtifactError("artifact comparison report must be an object")
+    file_count_a = report.get("file_count_a")
+    file_count_b = report.get("file_count_b")
+    if (
+        isinstance(file_count_a, bool)
+        or not isinstance(file_count_a, int)
+        or file_count_a <= 0
+        or isinstance(file_count_b, bool)
+        or not isinstance(file_count_b, int)
+        or file_count_b <= 0
+    ):
+        raise ArtifactError("artifact comparison contains no artifact files to verify")
+    if report.get("byte_identical") is not True:
         raise ArtifactError(
             "artifact byte comparison failed: "
             f"missing_in_a={report.get('missing_in_a')}, "
             f"missing_in_b={report.get('missing_in_b')}, "
             f"mismatches={report.get('mismatches')}"
         )
-    if "direct_byte_identical" in report and not report.get("direct_byte_identical"):
+    if (
+        "direct_byte_identical" in report
+        and report.get("direct_byte_identical") is not True
+    ):
         raise ArtifactError("direct artifact byte comparison failed")
-    if require_unsigned and not report.get("all_unsigned"):
+    if require_unsigned and report.get("all_unsigned") is not True:
         raise ArtifactError(f"signed artifacts rejected: {report.get('signed_details')}")
-    if require_no_uuid and not report.get("no_macho_uuid"):
+    if require_no_uuid and report.get("no_macho_uuid") is not True:
         raise ArtifactError(
             f"Mach-O LC_UUID load commands rejected: {report.get('macho_uuid_artifacts')}"
         )

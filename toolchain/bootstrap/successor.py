@@ -25,6 +25,8 @@ HEADER_SIZE = 56
 MASK64 = (1 << 64) - 1
 SIGN_BIT = 1 << 63
 DEFAULT_MAX_STEPS = 1_000_000
+MAX_STACK_VALUES = 1_000_000
+MAX_CALL_DEPTH = 10_000
 
 OP_CONST = 0x01
 OP_ADD = 0x02
@@ -115,20 +117,25 @@ def tokenize(source: str) -> list[Token]:
                 i += 1
                 column += 1
             continue
-        if ch.isalpha() or ch == "_":
+        if ("a" <= ch <= "z") or ("A" <= ch <= "Z") or ch == "_":
             start = i
             start_col = column
-            while i < length and (source[i].isalnum() or source[i] == "_"):
+            while i < length and (
+                ("a" <= source[i] <= "z")
+                or ("A" <= source[i] <= "Z")
+                or ("0" <= source[i] <= "9")
+                or source[i] == "_"
+            ):
                 i += 1
                 column += 1
             word = source[start:i]
             kind = "kw" if word in KEYWORDS else "ident"
             tokens.append(Token(kind, word, line, start_col))
             continue
-        if ch.isdigit():
+        if "0" <= ch <= "9":
             start = i
             start_col = column
-            while i < length and source[i].isdigit():
+            while i < length and "0" <= source[i] <= "9":
                 i += 1
                 column += 1
             tokens.append(Token("int", source[start:i], line, start_col))
@@ -411,10 +418,24 @@ class Parser:
             expr = BinaryExpr(op.value, expr, self.parse_unary(), op)
         return expr
 
+    def _parse_int_literal(self, token: Token) -> int:
+        significant = token.value.lstrip("0") or "0"
+        if len(significant) > 19:
+            raise self.error("integer literal out of i64 range", token)
+        try:
+            return int(significant)
+        except ValueError as exc:
+            raise self.error("integer literal out of i64 range", token) from exc
+
     def parse_unary(self) -> Expr:
         token = self.peek()
         if token.kind == "op" and token.value in ("-", "!"):
             self.advance()
+            if token.value == "-" and self.peek().kind == "int":
+                literal = self.peek()
+                if self._parse_int_literal(literal) == SIGN_BIT:
+                    self.advance()
+                    return IntExpr(-SIGN_BIT, token)
             return UnaryExpr(token.value, self.parse_unary(), token)
         return self.parse_primary()
 
@@ -422,7 +443,7 @@ class Parser:
         token = self.peek()
         if token.kind == "int":
             self.advance()
-            value = int(token.value)
+            value = self._parse_int_literal(token)
             if value > (1 << 63) - 1:
                 raise self.error("integer literal out of i64 range", token)
             return IntExpr(value, token)
@@ -799,15 +820,39 @@ class _Frame:
     local_count: int
 
 
-def execute_bytecode(data: bytes, *, max_steps: int = DEFAULT_MAX_STEPS) -> dict[str, Any]:
-    if max_steps <= 0:
-        raise VmError("max_steps must be positive")
+def execute_bytecode(
+    data: bytes,
+    *,
+    max_steps: int = DEFAULT_MAX_STEPS,
+    max_stack_values: int = MAX_STACK_VALUES,
+    max_call_depth: int = MAX_CALL_DEPTH,
+) -> dict[str, Any]:
+    if (
+        isinstance(max_steps, bool)
+        or not isinstance(max_steps, int)
+        or max_steps <= 0
+    ):
+        raise VmError("max_steps must be positive integer")
+    if (
+        isinstance(max_stack_values, bool)
+        or not isinstance(max_stack_values, int)
+        or max_stack_values <= 0
+    ):
+        raise VmError("max_stack_values must be positive integer")
+    if (
+        isinstance(max_call_depth, bool)
+        or not isinstance(max_call_depth, int)
+        or max_call_depth <= 0
+    ):
+        raise VmError("max_call_depth must be positive integer")
     bytecode = decode_bytecode(data)
     code = bytecode.code
     functions = bytecode.functions
     entry_function = functions[bytecode.entry_index]
     if entry_function.arity != 0:
         raise VmError("entry function must take zero arguments")
+    if entry_function.local_count > max_stack_values:
+        raise VmError("operand stack limit exceeded")
     stack: list[int] = [0] * entry_function.local_count
     frames: list[_Frame] = [
         _Frame(bytecode.entry_index, entry_function.entry_pc, 0, entry_function.local_count)
@@ -816,6 +861,11 @@ def execute_bytecode(data: bytes, *, max_steps: int = DEFAULT_MAX_STEPS) -> dict
 
     def operand_floor(frame: _Frame) -> int:
         return frame.base + frame.local_count
+
+    def push_value(value: int) -> None:
+        if len(stack) >= max_stack_values:
+            raise VmError("operand stack limit exceeded")
+        stack.append(value)
 
     def pop_value(frame: _Frame) -> int:
         if len(stack) <= operand_floor(frame):
@@ -833,6 +883,8 @@ def execute_bytecode(data: bytes, *, max_steps: int = DEFAULT_MAX_STEPS) -> dict
 
     while frames:
         frame = frames[-1]
+        if len(frames) > max_call_depth:
+            raise VmError("call depth limit exceeded")
         if frame.pc >= len(code):
             raise VmError("program counter out of bounds")
         steps += 1
@@ -845,7 +897,7 @@ def execute_bytecode(data: bytes, *, max_steps: int = DEFAULT_MAX_STEPS) -> dict
             require_bytes(frame, 8)
             (value,) = struct.unpack_from("<q", code, frame.pc)
             frame.pc += 8
-            stack.append(value)
+            push_value(value)
         elif opcode in (OP_ADD, OP_SUB, OP_MUL, OP_DIV, OP_MOD):
             left, right = binary_operands(frame)
             if opcode == OP_ADD:
@@ -864,11 +916,11 @@ def execute_bytecode(data: bytes, *, max_steps: int = DEFAULT_MAX_STEPS) -> dict
                     raise VmError("modulo by zero")
                 remainder = abs(left) % abs(right)
                 result = -remainder if left < 0 else remainder
-            stack.append(wrap_i64(result))
+            push_value(wrap_i64(result))
         elif opcode == OP_NEG:
-            stack.append(wrap_i64(-pop_value(frame)))
+            push_value(wrap_i64(-pop_value(frame)))
         elif opcode == OP_NOT:
-            stack.append(1 if pop_value(frame) == 0 else 0)
+            push_value(1 if pop_value(frame) == 0 else 0)
         elif opcode in (OP_EQ, OP_NE, OP_LT, OP_LE, OP_GT, OP_GE):
             left, right = binary_operands(frame)
             if opcode == OP_EQ:
@@ -883,7 +935,7 @@ def execute_bytecode(data: bytes, *, max_steps: int = DEFAULT_MAX_STEPS) -> dict
                 flag = left > right
             else:
                 flag = left >= right
-            stack.append(1 if flag else 0)
+            push_value(1 if flag else 0)
         elif opcode == OP_JZ:
             require_bytes(frame, 4)
             (target,) = struct.unpack_from("<I", code, frame.pc)
@@ -905,7 +957,7 @@ def execute_bytecode(data: bytes, *, max_steps: int = DEFAULT_MAX_STEPS) -> dict
             frame.pc += 2
             if slot >= frame.local_count:
                 raise VmError("local load slot out of bounds")
-            stack.append(stack[frame.base + slot])
+            push_value(stack[frame.base + slot])
         elif opcode == OP_STORE:
             require_bytes(frame, 2)
             (slot,) = struct.unpack_from("<H", code, frame.pc)
@@ -920,11 +972,16 @@ def execute_bytecode(data: bytes, *, max_steps: int = DEFAULT_MAX_STEPS) -> dict
             frame.pc += 2
             if function_index >= len(functions):
                 raise VmError("call target out of bounds")
+            if len(frames) >= max_call_depth:
+                raise VmError("call depth limit exceeded")
             callee = functions[function_index]
             if len(stack) < operand_floor(frame) + callee.arity:
                 raise VmError("call argument stack underflow")
             base = len(stack) - callee.arity
-            stack.extend([0] * (callee.local_count - callee.arity))
+            new_slots = callee.local_count - callee.arity
+            if len(stack) + new_slots > max_stack_values:
+                raise VmError("operand stack limit exceeded")
+            stack.extend([0] * new_slots)
             frames.append(_Frame(function_index, callee.entry_pc, base, callee.local_count))
         elif opcode == OP_RET:
             if len(stack) < operand_floor(frame) + 1:
@@ -939,7 +996,7 @@ def execute_bytecode(data: bytes, *, max_steps: int = DEFAULT_MAX_STEPS) -> dict
                     "entry": entry_function.name,
                     "functions": len(functions),
                 }
-            stack.append(value)
+            push_value(value)
         else:
             raise VmError(f"unknown opcode 0x{opcode:02x}")
     raise VmError("execution ended without returning")

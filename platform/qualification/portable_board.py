@@ -184,7 +184,11 @@ class ArchitectureProfile:
         self, memory: dict[str, Any], prefix: str
     ) -> list[str]:
         page_size = memory.get("page_size_bytes")
-        if isinstance(page_size, bool) or page_size not in self.memory_page_size_bytes:
+        if (
+            isinstance(page_size, bool)
+            or not isinstance(page_size, int)
+            or page_size not in self.memory_page_size_bytes
+        ):
             return [
                 f"{prefix}: memory.page_size_bytes must be one of "
                 f"{list(self.memory_page_size_bytes)} for {self.architecture} "
@@ -552,6 +556,8 @@ def validate_interface_document(data: Any) -> list[str]:
 
 def _validate_architecture_invariants(architectures: dict[str, Any]) -> list[str]:
     errors: list[str] = []
+    canonical_mmio_pattern = "^0x[0-9a-f]{8,16}$"
+    canonical_io_port_pattern = "^0x[0-9a-f]{3,4}$"
     for arch in VALID_ARCHITECTURES:
         profile = architectures[arch]
         prefix = f"portable-interface.architectures.{arch}"
@@ -563,22 +569,90 @@ def _validate_architecture_invariants(architectures: dict[str, Any]) -> list[str
                 f"{prefix}: transports cannot be both allowed and forbidden: "
                 f"{sorted(overlap)}"
             )
+        for name, transport in transports.items():
+            base_kind = transport.get("base_kind")
+            pattern = transport.get("base_pattern")
+            expected_pattern = (
+                canonical_mmio_pattern
+                if base_kind == "mmio"
+                else canonical_io_port_pattern
+                if base_kind == "io_port"
+                else None
+            )
+            if expected_pattern is not None and pattern != expected_pattern:
+                errors.append(
+                    f"{prefix}.serial_transports.{name}: base_pattern must be "
+                    f"{expected_pattern!r} for base_kind '{base_kind}'"
+                )
         handoffs = profile["boot_handoffs"]
         firmware = profile["firmware_models"]
         if arch == "x86_64":
             if "uefi_x86_64" not in firmware:
                 errors.append(f"{prefix}: firmware_models must include 'uefi_x86_64'")
+            for forbidden_model in ("uefi_aarch64", "device_tree_aarch64"):
+                if forbidden_model in firmware:
+                    errors.append(
+                        f"{prefix}: firmware_models must not include AArch64 model "
+                        f"'{forbidden_model}'"
+                    )
             if "uefi_x86_64_handoff" not in handoffs:
                 errors.append(
                     f"{prefix}: boot_handoffs must include 'uefi_x86_64_handoff'"
                 )
+            for forbidden_handoff in (
+                "uefi_aarch64_handoff",
+                "device_tree_psci_handoff",
+            ):
+                if forbidden_handoff in handoffs:
+                    errors.append(
+                        f"{prefix}: boot_handoffs must not include AArch64 handoff "
+                        f"'{forbidden_handoff}'"
+                    )
+            x86_binding = handoffs.get("uefi_x86_64_handoff")
+            if isinstance(x86_binding, dict):
+                x86_enum_fields = x86_binding.get("enum_fields", {})
+                for field, allowed in (
+                    ("exit_mode", {"long_mode"}),
+                    ("uefi_handoff_status", {"accepted"}),
+                ):
+                    values = x86_enum_fields.get(field)
+                    if not isinstance(values, list) or set(values) != allowed:
+                        errors.append(
+                            f"{prefix}.boot_handoffs.uefi_x86_64_handoff.enum_fields."
+                            f"{field} must be exactly {sorted(allowed)}"
+                        )
             io_uart = transports.get("io_16550")
             if not isinstance(io_uart, dict) or io_uart.get("base_kind") != "io_port":
                 errors.append(
                     f"{prefix}: serial_transports must include io_16550 with base_kind io_port"
                 )
+            for required_transport in ("mmio_16550", "amt_sol"):
+                if required_transport not in transports:
+                    errors.append(
+                        f"{prefix}: serial_transports must include "
+                        f"'{required_transport}'"
+                    )
+            for name, expected_kind in (
+                ("io_16550", "io_port"),
+                ("amt_sol", "io_port"),
+                ("mmio_16550", "mmio"),
+            ):
+                transport = transports.get(name)
+                if isinstance(transport, dict) and transport.get("base_kind") != expected_kind:
+                    errors.append(
+                        f"{prefix}.serial_transports.{name}: base_kind must be "
+                        f"'{expected_kind}'"
+                    )
             if "io_16550" in forbidden:
                 errors.append(f"{prefix}: io_16550 cannot be forbidden on x86_64")
+            if "mmio_pl011" in transports:
+                errors.append(
+                    f"{prefix}: serial_transports must not include mmio_pl011 on x86_64"
+                )
+            if "mmio_pl011" not in forbidden:
+                errors.append(
+                    f"{prefix}: forbidden_serial_transports must include 'mmio_pl011'"
+                )
             if 4096 not in profile["memory_page_size_bytes"]:
                 errors.append(f"{prefix}: memory_page_size_bytes must include 4096")
         else:
@@ -587,6 +661,11 @@ def _validate_architecture_invariants(architectures: dict[str, Any]) -> list[str
                     errors.append(
                         f"{prefix}: firmware_models must include '{required_model}'"
                     )
+            if "uefi_x86_64" in firmware:
+                errors.append(
+                    f"{prefix}: firmware_models must not include x86_64 model "
+                    f"'uefi_x86_64'"
+                )
             for required_handoff in (
                 "uefi_aarch64_handoff",
                 "device_tree_psci_handoff",
@@ -595,6 +674,11 @@ def _validate_architecture_invariants(architectures: dict[str, Any]) -> list[str
                     errors.append(
                         f"{prefix}: boot_handoffs must include '{required_handoff}'"
                     )
+            if "uefi_x86_64_handoff" in handoffs:
+                errors.append(
+                    f"{prefix}: boot_handoffs must not include x86_64 handoff "
+                    f"'uefi_x86_64_handoff'"
+                )
             for name, transport in transports.items():
                 if (
                     not isinstance(transport, dict)
@@ -620,16 +704,25 @@ def _validate_architecture_invariants(architectures: dict[str, Any]) -> list[str
                 if not isinstance(binding, dict):
                     continue
                 enum_fields = binding.get("enum_fields", {})
-                for required_enum in (
-                    "exception_level",
-                    "psci_conduit",
-                    "gic_version",
-                ):
+                expected_domains = {
+                    "exception_level": {"EL1", "EL2"},
+                    "psci_conduit": {"smc", "hvc"},
+                    "gic_version": {"gicv2", "gicv3", "gicv4"},
+                }
+                for required_enum, allowed_values in expected_domains.items():
                     if required_enum not in enum_fields:
                         errors.append(
                             f"{prefix}.boot_handoffs.{name}: enum_fields must include "
                             f"'{required_enum}'"
                         )
+                    else:
+                        values = enum_fields[required_enum]
+                        if not isinstance(values, list) or set(values) != allowed_values:
+                            errors.append(
+                                f"{prefix}.boot_handoffs.{name}.enum_fields."
+                                f"{required_enum} must be exactly "
+                                f"{sorted(allowed_values)}"
+                            )
                 if "timer_frequency_hz" not in binding.get("positive_int_fields", []):
                     errors.append(
                         f"{prefix}.boot_handoffs.{name}: positive_int_fields must "

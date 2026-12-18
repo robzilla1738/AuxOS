@@ -242,6 +242,32 @@ class ArtifactManifestTests(unittest.TestCase):
         bad["files"]["app"]["sha256"] = "not-a-hash"
         with self.assertRaises(artifacts.ArtifactError):
             artifacts.compare_artifact_manifests(bad, manifest)
+        for field, value, expected in (
+            ("schema_version", True, "schema_version"),
+            ("file_count", True, "file_count"),
+            ("total_size_bytes", True, "total_size_bytes"),
+        ):
+            with self.subTest(field=field):
+                corrupted = json.loads(json.dumps(manifest))
+                corrupted[field] = value
+                with self.assertRaisesRegex(artifacts.ArtifactError, expected):
+                    artifacts.validate_artifact_manifest(corrupted)
+
+    def test_macho_sizeofcmds_mismatch_and_empty_artifact_dirs_fail_closed(self) -> None:
+        malformed = bytearray(macho_binary(uuid=True)) + b"\x00" * 8
+        struct.pack_into("<I", malformed, 20, 32)
+        with self.assertRaisesRegex(artifacts.ArtifactError, "sizeofcmds"):
+            artifacts.classify_artifact(bytes(malformed), label="malformed")
+
+        left = self.work / "empty-left"
+        right = self.work / "empty-right"
+        left.mkdir()
+        right.mkdir()
+        report = artifacts.compare_artifact_dirs(left, right)
+        with self.assertRaisesRegex(artifacts.ArtifactError, "no artifact files"):
+            artifacts.enforce_artifact_contract(report)
+        with self.assertRaises(artifacts.ArtifactError):
+            artifacts.validate_artifact_manifest([])  # type: ignore[arg-type]
 
 
 if __name__ == "__main__":

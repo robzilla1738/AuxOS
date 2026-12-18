@@ -98,6 +98,10 @@ class SuccessorCompilerTests(unittest.TestCase):
         }
         """
         self.assertEqual(run_ok(arithmetic), 1)
+        self.assertEqual(
+            run_ok("fn main() -> i64 { return -9223372036854775808; }"),
+            -(1 << 63),
+        )
 
         division = """
         fn main() -> i64 {
@@ -130,6 +134,9 @@ class SuccessorCompilerTests(unittest.TestCase):
             ("fn main() -> i64 { let x: i64 = 1; return x; }", "expected '='"),
             ("fn main() -> bool { return 0; }", "only i64 return types"),
             ("fn main() -> i64 { return 9223372036854775808; }", "out of i64 range"),
+            ("fn main() -> i64 { return " + "9" * 5000 + "; }", "out of i64 range"),
+            ("fn main() -> i64 { return ²; }", "unexpected character"),
+            ("fn main() -> i64 { return ٣; }", "unexpected character"),
             ("fn main() -> i64 { return \"bad\"; }", "unexpected character"),
         ]
         for source, expected in cases:
@@ -153,6 +160,34 @@ class SuccessorCompilerTests(unittest.TestCase):
             successor.execute_bytecode(loop, max_steps=100)
         with self.assertRaisesRegex(successor.VmError, "max_steps must be positive"):
             successor.execute_bytecode(div_zero, max_steps=0)
+        with self.assertRaisesRegex(successor.VmError, "max_stack_values must be positive"):
+            successor.execute_bytecode(div_zero, max_stack_values=0)
+        with self.assertRaisesRegex(successor.VmError, "max_call_depth must be positive"):
+            successor.execute_bytecode(div_zero, max_call_depth=0)
+
+        recursive = successor.compile_source(
+            "fn rec() -> i64 { return rec(); } "
+            "fn main() -> i64 { return rec(); }"
+        )
+        with self.assertRaisesRegex(successor.VmError, "call depth limit exceeded"):
+            successor.execute_bytecode(
+                recursive, max_steps=1000, max_call_depth=16
+            )
+
+        code = (
+            bytes([successor.OP_CONST])
+            + struct.pack("<q", 0)
+            + bytes([successor.OP_JMP])
+            + struct.pack("<I", 0)
+        )
+        header = successor.MAGIC + struct.pack("<I", 1) + b"\x00" * 32 + struct.pack(
+            "<III", 1, len(code), 0
+        )
+        table = struct.pack("<H", 4) + b"main" + struct.pack("<HHI", 0, 0, 0)
+        with self.assertRaisesRegex(successor.VmError, "operand stack limit exceeded"):
+            successor.execute_bytecode(
+                header + table + code, max_steps=1000, max_stack_values=32
+            )
 
         valid = successor.compile_source(EXAMPLE.read_bytes())
         truncations = [b"", valid[:10], valid[:-1], valid + b"\x00"]

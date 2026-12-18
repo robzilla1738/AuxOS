@@ -271,6 +271,8 @@ def load_board_registry(
         if board_errors or board is None:
             errors.extend(board_errors)
             continue
+        if not _is_schema_v1(board.get("schema_version")):
+            errors.append(f"board:{entry_id}: schema_version must be 1")
         if board.get("board_id") != entry_id:
             errors.append(
                 f"board:{entry_id}: board_id '{board.get('board_id')}' does not match registry id"
@@ -282,6 +284,23 @@ def load_board_registry(
         kind = board.get("kind")
         if kind not in REQUIRED_BOARD_KINDS:
             errors.append(f"board:{entry_id}: invalid kind {kind!r}")
+        elif role in ("primary", "alternate") and kind != "physical_workstation":
+            errors.append(
+                f"board:{entry_id}: role {role!r} requires kind 'physical_workstation'"
+            )
+        elif role == "emulated_reference" and kind != "emulated_vm":
+            errors.append(
+                f"board:{entry_id}: role 'emulated_reference' requires kind 'emulated_vm'"
+            )
+        if (
+            role == "emulated_reference"
+            and isinstance(entry_id, str)
+            and entry_id not in emulated
+        ):
+            errors.append(
+                f"board:{entry_id}: emulated_reference role must be listed in "
+                f"emulated_reference_boards"
+            )
         if not _is_non_empty_str(board.get("qualification_status")):
             errors.append(
                 f"board:{entry_id}: qualification_status must be a non-empty string"
@@ -393,14 +412,22 @@ def _validate_matrix(
         if path_errors or registry_path is None:
             errors.extend(path_errors)
             registry = None
-        elif not registry_path.is_file():
-            errors.append(
-                f"{prefix}.board_registry: path '{matrix.get('board_registry')}' does not exist"
-            )
-            registry = None
         else:
-            registry, registry_errors = load_board_registry(registry_path)
-            errors.extend(registry_errors)
+            boards_root = (repo_root / "platform" / "boards").resolve()
+            if not registry_path.is_relative_to(boards_root):
+                errors.append(
+                    f"{prefix}.board_registry: '{matrix.get('board_registry')}' "
+                    f"must resolve under platform/boards"
+                )
+                registry = None
+            elif not registry_path.is_file():
+                errors.append(
+                    f"{prefix}.board_registry: path '{matrix.get('board_registry')}' does not exist"
+                )
+                registry = None
+            else:
+                registry, registry_errors = load_board_registry(registry_path)
+                errors.extend(registry_errors)
 
     configurations_raw = matrix.get("configurations")
     config_map: dict[str, dict[str, Any]] = {}
@@ -656,6 +683,11 @@ def _validate_matrix(
                                     f"{eprefix}: board_source '{board_source}' does not match "
                                     f"registered path for '{board_id}'"
                                 )
+                            if registry_entry.get("role") != "emulated_reference":
+                                errors.append(
+                                    f"{eprefix}: board '{board_id}' must be registered with "
+                                    f"role 'emulated_reference'"
+                                )
                             board_data = registry_entry["data"]
                             if board_data.get("kind") != "emulated_vm":
                                 errors.append(
@@ -904,6 +936,21 @@ def _validate_evidence_record(
                                     f"platform/boards candidate "
                                     f"{candidate_identity.get(field)!r}",
                                 )
+                        for field, candidate_field in (
+                            ("revision", "board_revision"),
+                            ("serial_redacted", "serial_number_redacted"),
+                        ):
+                            candidate_value = candidate_identity.get(candidate_field)
+                            if (
+                                _is_measured_text(candidate_value)
+                                and board.get(field) != candidate_value
+                            ):
+                                add_section(
+                                    "board",
+                                    f"board.{field} {board.get(field)!r} does not match "
+                                    f"platform/boards candidate measured "
+                                    f"{candidate_field} {candidate_value!r}",
+                                )
             elif origin == "emulated":
                 if kind != "emulated_vm":
                     add_section(
@@ -1024,6 +1071,7 @@ def _validate_evidence_record(
     artifact_hashes: dict[str, str | None] = {
         role: None for role in interface.required_artifacts
     }
+    seen_artifact_paths: dict[Path, str] = {}
     if "artifacts" in record:
         if not isinstance(artifacts, dict):
             add_top("artifacts must be an object")
@@ -1047,6 +1095,30 @@ def _validate_evidence_record(
                     role, artifacts[role], evidence_root, role_error
                 )
                 artifact_hashes[role] = declared
+                artifact_value = artifacts[role]
+                if isinstance(artifact_value, dict) and _is_non_empty_str(
+                    artifact_value.get("path")
+                ):
+                    rel_value, rel_value_errors = _safe_relative_path(
+                        artifact_value.get("path"), f"artifacts.{role}.path"
+                    )
+                    if not rel_value_errors and rel_value is not None:
+                        resolved_value, resolved_errors = _contained_path(
+                            evidence_root,
+                            rel_value,
+                            f"artifacts.{role}.path",
+                            str(artifact_value.get("path")),
+                        )
+                        if not resolved_errors and resolved_value is not None:
+                            previous_role = seen_artifact_paths.get(resolved_value)
+                            if previous_role is not None:
+                                add_section(
+                                    section,
+                                    f"artifacts.{role}.path duplicates "
+                                    f"artifacts.{previous_role}.path",
+                                )
+                            else:
+                                seen_artifact_paths[resolved_value] = role
     else:
         for role in interface.required_artifacts:
             add_section(ARTIFACT_SECTIONS[role], f"artifacts.{role} is required")

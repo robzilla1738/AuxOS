@@ -188,16 +188,33 @@ def run_pinned_gate(repo_root: Path, out_dir: Path) -> dict[str, Any]:
         pin_report = json.loads(report_path.read_text(encoding="utf-8"))
     except json.JSONDecodeError as exc:
         raise DrillError(f"failed to parse check-pins report: {exc}") from exc
+    if not isinstance(pin_report, dict):
+        raise DrillError("check-pins report must be a JSON object")
+    for key in (
+        "pins_manifest_sha256",
+        "rust_host",
+        "rust_kernel_nightly",
+        "darwin_linker",
+        "python",
+        "cargo_dependencies",
+    ):
+        if key not in pin_report:
+            raise DrillError(f"check-pins report missing required field '{key}'")
+    pins_sha = trust_chain.sha256_file(repo_root / PINS_RELATIVE)
+    if pin_report.get("pins_manifest_sha256") != pins_sha:
+        raise DrillError(
+            "check-pins report pins_manifest_sha256 does not match live pins manifest"
+        )
     summary = {
         "status": "pass",
         "command": result["command"],
         "exit_code": result["exit_code"],
-        "pins_manifest_sha256": pin_report.get("pins_manifest_sha256"),
-        "rust_host": pin_report.get("rust_host"),
-        "rust_kernel_nightly": pin_report.get("rust_kernel_nightly"),
-        "darwin_linker": pin_report.get("darwin_linker"),
-        "cargo_dependencies": pin_report.get("cargo_dependencies"),
-        "python": pin_report.get("python"),
+        "pins_manifest_sha256": pin_report["pins_manifest_sha256"],
+        "rust_host": pin_report["rust_host"],
+        "rust_kernel_nightly": pin_report["rust_kernel_nightly"],
+        "darwin_linker": pin_report["darwin_linker"],
+        "cargo_dependencies": pin_report["cargo_dependencies"],
+        "python": pin_report["python"],
         "report_file": report_path.relative_to(out_dir).as_posix(),
         "report_sha256": trust_chain.sha256_file(report_path),
         **_log_record(log_path, out_dir),
@@ -223,11 +240,16 @@ def fixture_workspace_manifest(repo_root: Path) -> str:
     if not root_manifest.is_file():
         raise DrillError(f"workspace Cargo.toml not found: {root_manifest}")
     text = root_manifest.read_text(encoding="utf-8")
+    headers = {
+        line.strip()[1:-1].strip()
+        for line in text.splitlines()
+        if line.strip().startswith("[") and line.strip().endswith("]")
+    }
+    if "workspace.package" not in headers or "profile.release" not in headers:
+        raise DrillError("root Cargo.toml missing workspace.package or profile.release sections")
     sections = _extract_toml_sections(
         text, ("workspace.package", "workspace.lints", "profile.release")
     )
-    if "[workspace.package]" not in sections or "[profile.release]" not in sections:
-        raise DrillError("root Cargo.toml missing workspace.package or profile.release sections")
     return '[workspace]\nresolver = "2"\nmembers = ["fixture"]\n\n' + sections
 
 
@@ -282,7 +304,7 @@ def expand_rustflags(
     replacements: Mapping[str, str],
 ) -> list[str]:
     expanded_flags: list[str] = []
-    pending = re.compile(r"\{[a-z_]+\}")
+    pending = re.compile(r"\{[^{}]*\}")
     for flag in template:
         expanded = flag
         for key, value in replacements.items():
@@ -550,9 +572,16 @@ def verify_successor_seed(repo_root: Path, out_dir: Path) -> dict[str, Any]:
                 )
             steps_match = re.search(r"\bsteps=(\d+)\b", run_result["stdout"])
             bytecode_bytes = bytecode_path.read_bytes()
+            if not bytecode_bytes.startswith(successor.MAGIC):
+                raise DrillError("successor bytecode artifact is missing the AUXSUCC magic")
             classification = artifacts.classify_artifact(
                 bytecode_bytes, label="successor_program.succbc"
             )
+            if classification["format"] != "raw":
+                raise DrillError(
+                    "successor bytecode artifact must classify as raw bytecode data, "
+                    f"got {classification['format']!r}"
+                )
             if classification["signed"]:
                 raise DrillError("successor bytecode artifact unexpectedly signed")
             builds.append(

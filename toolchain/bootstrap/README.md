@@ -56,7 +56,10 @@ COMPILER_DRILL status=partial pinned_host_tools=9 trust_chain=pass dependency_ca
    `.cargo/config.toml` `[net] offline = true`, `Cargo.lock` pinned by `build/pins.lock.json`, and
    zero external crates allowed. The dependency-cache record reports `CARGO_HOME`/`RUSTUP_HOME`,
    registry/git cache presence, and lockfile package/external counts; the pinned build requires no
-   network or downloaded crate cache.
+   network or downloaded crate cache. Manifest validation cross-checks recorded tool identities
+   against the current pins manifest, requires invoked shims and live resolved binaries to exist
+   and match their hashes, and rejects malformed/boolean counts, unknown policy roles, unsafe
+   repository paths, and NUL environment values.
 4. **Deterministic native fixture build.** The two independent builds copy the pinned
    `build/fixture` source into separate clean minimal workspaces with different directory-name
    lengths, reusing the root `[workspace.package]`, `[workspace.lints*]`, and `[profile.release]`
@@ -71,11 +74,12 @@ COMPILER_DRILL status=partial pinned_host_tools=9 trust_chain=pass dependency_ca
    provide kernel-enforced filesystem/network/process isolation or native AuxOS process contracts;
    the trust chain records the host tool facts and build environment, not kernel-enforced sandboxing.
 6. **Unsigned artifact scope.** Artifact comparison verifies byte identity and embedded signature
-   absence: Mach-O load commands must omit `LC_CODE_SIGNATURE` and `LC_UUID`; PE/UEFI images must
-   have an empty Authenticode security directory; ELF has no standard embedded signature convention
-   and is recorded unsigned; arbitrary data (seed bytecode) is `not_applicable`. This compares
-   unsigned artifacts; it does not sign, authenticate, or attest them. The successor seed has no
-   AuxOS target backend and cannot rebuild AuxOS.
+   absence: Mach-O load commands must omit `LC_CODE_SIGNATURE` and `LC_UUID` and satisfy
+   `sizeofcmds`; PE/UEFI images must have an empty Authenticode security directory; ELF has no
+   standard embedded signature convention and is recorded unsigned; arbitrary data (seed bytecode)
+   is `not_applicable`. Manifests reject boolean-as-count schema values and comparisons with no
+   artifact files fail closed. This compares unsigned artifacts; it does not sign, authenticate, or
+   attest them. The successor seed has no AuxOS target backend and cannot rebuild AuxOS.
 7. **Python standard library only.** All harness, seed compiler/VM, and tests use Python 3.10+
    standard library only and run with `python3 -B`/`PYTHONDONTWRITEBYTECODE=1` to avoid tracked
    bytecode pollution.
@@ -156,13 +160,15 @@ linker, shared library, network, or timestamp dependency:
 - **Language:** integer-only `.succ` source with `fn name(a: i64, ...) -> i64` functions, recursion,
   `let` bindings, assignment, `if`/`else`, `while`, `return`, arithmetic `+ - * / %` (signed i64
   wraparound; division/modulo truncate toward zero and reject zero), comparisons `== != < <= > >=`,
-  logical `&& || !` with short-circuiting, unary `-`, `//` comments, and lexical scopes.
+  logical `&& || !` with short-circuiting, unary `-`, `//` comments, ASCII identifiers/digits,
+  including the exact i64 minimum literal, and lexical scopes.
 - **Compiler:** lexer, recursive-descent parser, compile-time function/arity/scope checks, stack-slot
   local allocation, absolute jump fixups, and canonical bytecode container (`AUXSUCC\0`, version 1,
   source SHA-256, function table with arity/local count/entry PC, instruction stream).
-- **VM:** bounded stack VM (`--max-steps`, default 1,000,000), call frames with locals/arguments,
-  i64 semantics, runtime checks for division/modulo by zero, stack/call/jump bounds, unknown
-  opcodes, truncation, trailing bytes, and step-limit exhaustion.
+- **VM:** bounded stack VM (`--max-steps`, default 1,000,000; total stack value bound 1,000,000;
+  call-depth bound 10,000), call frames with locals/arguments, i64 semantics, runtime checks for
+  division/modulo by zero, operand stack/call depth/jump bounds, unknown opcodes, truncation,
+  trailing bytes, and step-limit exhaustion.
 - **Artifact determinism:** identical source bytes compile to byte-identical bytecode regardless of
   source path or directory length; the example returns `6055` in 198 steps.
 

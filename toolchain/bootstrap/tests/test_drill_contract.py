@@ -132,6 +132,8 @@ class DrillContractTests(unittest.TestCase):
             drill.expand_rustflags(
                 ["--remap-path-prefix={missing}=/auxos-src"], {"src": "/tmp"}
             )
+        with self.assertRaisesRegex(drill.DrillError, "unexpanded rustflags placeholder"):
+            drill.expand_rustflags(["--flag={UPPER}"], {"src": "/tmp"})
 
 
 if __name__ == "__main__":

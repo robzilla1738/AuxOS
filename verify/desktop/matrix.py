@@ -516,7 +516,7 @@ def normalize_device_rows(device_rows: list[dict[str, Any]] | None = None) -> li
         problem = physical_row_problem(provided)
         if status == "pass" and problem is None:
             row_status = "pass"
-            row_blocker = provided_blocker if provided_blocker is not None else None
+            row_blocker = provided_blocker if isinstance(provided_blocker, str) else None
             if hardware_present is not True:
                 hardware_present = True
         elif problem == "fail":
@@ -627,6 +627,8 @@ def evaluate_daily_driver_claim(
 def _counts(rows: list[dict[str, Any]]) -> dict[str, int]:
     counts = {"pass": 0, "fail": 0, "blocked": 0}
     for row in rows:
+        if not isinstance(row, dict):
+            continue
         status = row.get("status")
         if status in counts:
             counts[status] += 1
@@ -672,15 +674,23 @@ def _build_workflow_rows(
     software_rows: list[dict[str, Any]],
     device_rows: list[dict[str, Any]],
 ) -> list[dict[str, Any]]:
-    software_by_id = {row["id"]: row for row in software_rows}
-    devices_by_id = {row["id"]: row for row in device_rows}
+    software_by_id = {
+        row["id"]: row
+        for row in software_rows
+        if isinstance(row, dict) and isinstance(row.get("id"), str)
+    }
+    devices_by_id = {
+        row["id"]: row
+        for row in device_rows
+        if isinstance(row, dict) and isinstance(row.get("id"), str)
+    }
     rows: list[dict[str, Any]] = []
     for workflow in WORKFLOWS:
         software = []
         reasons: list[str] = []
         for probe_id in workflow["software_probes"]:
             probe_row = software_by_id.get(probe_id)
-            probe_status = probe_row["status"] if probe_row else "fail"
+            probe_status = probe_row.get("status") if probe_row else "fail"
             software.append({"id": probe_id, "status": probe_status})
             if probe_status != "pass":
                 reasons.append(f"software_fail:{probe_id}")
@@ -693,7 +703,11 @@ def _build_workflow_rows(
                     "id": device_id,
                     "status": view_status,
                     "evidence_problem": problem,
-                    "blocker": device_row.get("blocker") if device_row else "missing physical row",
+                    "blocker": (
+                        device_row.get("blocker")
+                        if device_row
+                        else "missing physical row"
+                    ),
                 }
             )
             if view_status == "fail":
@@ -801,38 +815,91 @@ def build_report(
         "physical_daily_driver": claim["physical_daily_driver"],
         "status": status,
     }
-    require_honest_report(report)
     report["transcript_sha256"] = transcript_digest(report)
+    require_honest_report(report)
     report["status_line"] = format_marker(report)
     return report
 
 
+def _same_counter(actual: Any, expected: int) -> bool:
+    return (
+        isinstance(actual, int)
+        and not isinstance(actual, bool)
+        and actual == expected
+    )
+
+
 def verify_honesty(report: dict[str, Any]) -> list[str]:
     """Return every honesty violation in a report (empty means honest)."""
+    if not isinstance(report, dict):
+        return ["malformed_report"]
     violations: list[str] = []
-    software_rows = report.get("software", {}).get("rows", [])
-    device_rows = report.get("devices", {}).get("rows", [])
-    workflow_rows = report.get("workflows", {}).get("rows", [])
+    software_section = report.get("software")
+    devices_section = report.get("devices")
+    workflows_section = report.get("workflows")
+    if not (
+        isinstance(software_section, dict)
+        and isinstance(devices_section, dict)
+        and isinstance(workflows_section, dict)
+    ):
+        return ["malformed_report_sections"]
+    software_rows = software_section.get("rows")
+    device_rows = devices_section.get("rows")
+    workflow_rows = workflows_section.get("rows")
     if (
         not isinstance(software_rows, list)
         or not isinstance(device_rows, list)
         or not isinstance(workflow_rows, list)
     ):
         return ["malformed_report_rows"]
-    recomputed = evaluate_daily_driver_claim(device_rows, workflow_rows)
+
+    required_software_ids = {spec["id"] for spec in SOFTWARE_PROBES}
+    software_by_id: dict[str, dict[str, Any]] = {}
+    clean_software_rows: list[dict[str, Any]] = []
     for row in software_rows:
         if not isinstance(row, dict):
             violations.append("malformed_software_row")
             continue
-        if row.get("status") not in ("pass", "fail"):
-            violations.append(
-                f"invalid_software_status:{row.get('id', 'unknown')}:{row.get('status')}"
-            )
+        row_id = row.get("id")
+        if not isinstance(row_id, str):
+            violations.append("malformed_software_row")
+            continue
+        if row_id not in required_software_ids:
+            violations.append(f"unknown_software_row:{row_id}")
+            continue
+        if row_id in software_by_id:
+            violations.append(f"duplicate_software_row:{row_id}")
+        else:
+            software_by_id[row_id] = row
+        clean_software_rows.append(
+            {"id": row_id, "status": row.get("status")}
+        )
+        status = row.get("status")
+        if status not in ("pass", "fail"):
+            violations.append(f"invalid_software_status:{row_id}:{status}")
+    for probe_id in sorted(required_software_ids):
+        if probe_id not in software_by_id:
+            violations.append(f"missing_software_row:{probe_id}")
+
+    required_device_ids = set(REQUIRED_PHYSICAL_IDS)
+    device_by_id: dict[str, dict[str, Any]] = {}
+    clean_device_rows: list[dict[str, Any]] = []
     for row in device_rows:
         if not isinstance(row, dict):
             violations.append("malformed_device_row")
             continue
-        device_id = row.get("id", "unknown")
+        device_id = row.get("id")
+        if not isinstance(device_id, str):
+            violations.append("malformed_device_row")
+            continue
+        if device_id not in required_device_ids:
+            violations.append(f"unknown_device_row:{device_id}")
+            continue
+        if device_id in device_by_id:
+            violations.append(f"duplicate_device_row:{device_id}")
+        else:
+            device_by_id[device_id] = row
+        clean_device_rows.append(row)
         status = row.get("status")
         if status not in ("pass", "fail", "blocked"):
             violations.append(f"invalid_device_status:{device_id}:{status}")
@@ -840,18 +907,35 @@ def verify_honesty(report: dict[str, Any]) -> list[str]:
             problem = physical_row_problem(row)
             if problem is not None:
                 violations.append(f"unsupported_physical_pass:{device_id}:{problem}")
+    for device_id in REQUIRED_PHYSICAL_IDS:
+        if device_id not in device_by_id:
+            violations.append(f"missing_device_row:{device_id}")
+
     expected_workflows = {
-        row["id"]: row for row in _build_workflow_rows(software_rows, device_rows)
+        row["id"]: row
+        for row in _build_workflow_rows(clean_software_rows, clean_device_rows)
     }
+    required_workflow_ids = set(REQUIRED_WORKFLOW_IDS)
+    workflow_by_id: dict[str, dict[str, Any]] = {}
     for row in workflow_rows:
         if not isinstance(row, dict):
             violations.append("malformed_workflow_row")
             continue
-        workflow_id = row.get("id", "unknown")
+        workflow_id = row.get("id")
+        if not isinstance(workflow_id, str):
+            violations.append("malformed_workflow_row")
+            continue
+        if workflow_id not in required_workflow_ids:
+            violations.append(f"unknown_workflow:{workflow_id}")
+            continue
+        if workflow_id in workflow_by_id:
+            violations.append(f"duplicate_workflow_row:{workflow_id}")
+        else:
+            workflow_by_id[workflow_id] = row
         status = row.get("status")
         if status not in ("pass", "fail", "blocked"):
             violations.append(f"invalid_workflow_status:{workflow_id}:{status}")
-        expected = expected_workflows.get(row.get("id"))
+        expected = expected_workflows.get(workflow_id)
         if expected is None:
             violations.append(f"unknown_workflow:{workflow_id}")
         elif any(
@@ -864,8 +948,24 @@ def verify_honesty(report: dict[str, Any]) -> list[str]:
             or row.get("physical_status") != "pass"
         ):
             violations.append(f"workflow_pass_without_components:{workflow_id}")
+    for workflow_id in REQUIRED_WORKFLOW_IDS:
+        if workflow_id not in workflow_by_id:
+            violations.append(f"missing_workflow_row:{workflow_id}")
 
-    daily = report.get("daily_driver", {})
+    software_counts = _counts(software_rows)
+    device_counts = _counts(device_rows)
+    workflow_counts = _counts(workflow_rows)
+    for section_name, section, counts in (
+        ("software", software_section, software_counts),
+        ("devices", devices_section, device_counts),
+        ("workflows", workflows_section, workflow_counts),
+    ):
+        for key in ("pass", "fail", "blocked"):
+            if not _same_counter(section.get(key), counts[key]):
+                violations.append(f"{section_name}_{key}_count_mismatch")
+
+    recomputed = evaluate_daily_driver_claim(device_rows, workflow_rows)
+    daily = report.get("daily_driver")
     if not isinstance(daily, dict):
         violations.append("malformed_daily_driver")
         daily = {}
@@ -877,6 +977,19 @@ def verify_honesty(report: dict[str, Any]) -> list[str]:
         violations.append("daily_driver_physical_mismatch")
     if report.get("physical_daily_driver") != recomputed["physical_daily_driver"]:
         violations.append("top_level_physical_daily_driver_mismatch")
+    for key in (
+        "physical_rows_required",
+        "physical_rows_passed",
+        "physical_rows_failed",
+        "physical_rows_blocked",
+        "physical_rows_missing",
+        "physical_rows_invalid_evidence",
+        "workflows_required",
+    ):
+        if not _same_counter(daily.get(key), int(recomputed[key])):
+            violations.append(f"daily_driver_{key}_mismatch")
+    if daily.get("reasons") != recomputed["reasons"]:
+        violations.append("daily_driver_reasons_mismatch")
 
     declared_support = (
         daily.get("claimable") is True
@@ -895,9 +1008,44 @@ def verify_honesty(report: dict[str, Any]) -> list[str]:
             violations.append("status_pass_with_incomplete_physical_rows")
     elif status not in ("fail", "incomplete"):
         violations.append(f"invalid_report_status:{status}")
+    failures_present = any(
+        isinstance(row, dict) and row.get("status") == "fail"
+        for rows in (software_rows, device_rows, workflow_rows)
+        for row in rows
+    )
+    expected_status = (
+        "fail" if failures_present else ("pass" if recomputed["claimable"] else "incomplete")
+    )
+    if status != expected_status:
+        violations.append(f"report_status_mismatch:{status}:expected:{expected_status}")
+
+    if "transcript_sha256" not in report:
+        violations.append("missing_transcript_sha256")
+    else:
+        recorded_transcript = report.get("transcript_sha256")
+        if (
+            not isinstance(recorded_transcript, str)
+            or len(recorded_transcript) != 64
+            or any(ch not in "0123456789abcdef" for ch in recorded_transcript)
+        ):
+            violations.append("invalid_transcript_sha256")
+        else:
+            try:
+                expected_transcript = transcript_digest(report)
+            except (TypeError, ValueError):
+                violations.append("transcript_digest_unavailable")
+            else:
+                if recorded_transcript != expected_transcript:
+                    violations.append("transcript_sha256_mismatch")
 
     status_line = report.get("status_line")
-    if isinstance(status_line, str) and status_line:
+    if "status_line" in report and not (
+        isinstance(status_line, str) and status_line.strip()
+    ):
+        violations.append("invalid_status_line")
+    if isinstance(status_line, str) and status_line.strip():
+        if not status_line.startswith("DESK_DRILL "):
+            violations.append("malformed_status_line")
         tokens = _marker_tokens(status_line)
         marker_physical = tokens.get("physical_daily_driver")
         marker_status = tokens.get("status")
@@ -910,6 +1058,54 @@ def verify_honesty(report: dict[str, Any]) -> list[str]:
             violations.append("marker_claims_daily_driver_supported")
         if marker_supported == "0" and recomputed["claimable"]:
             violations.append("marker_denies_supported_daily_driver")
+        expected_marker_tokens = {
+            "status": str(status),
+            "physical_daily_driver": str(report.get("physical_daily_driver")),
+            "daily_driver_claim": str(daily.get("decision")),
+            "configuration": str(
+                report.get("configuration", {}).get("id")
+                if isinstance(report.get("configuration"), dict)
+                else None
+            ),
+            "transcript_sha256": str(report.get("transcript_sha256")),
+            "daily_driver_supported": "1" if recomputed["claimable"] else "0",
+            "software_status": (
+                "pass" if software_counts["fail"] == 0 else "fail"
+            ),
+            "software_passes": str(software_counts["pass"]),
+            "software_failures": str(software_counts["fail"]),
+            "devices_pass": str(device_counts["pass"]),
+            "devices_fail": str(device_counts["fail"]),
+            "devices_blocked": str(device_counts["blocked"]),
+            "workflows_pass": str(workflow_counts["pass"]),
+            "workflows_fail": str(workflow_counts["fail"]),
+            "workflows_blocked": str(workflow_counts["blocked"]),
+            "physical_rows_required": str(recomputed["physical_rows_required"]),
+            "physical_rows_passed": str(recomputed["physical_rows_passed"]),
+            "physical_rows_blocked": str(recomputed["physical_rows_blocked"]),
+            "physical_rows_missing": str(recomputed["physical_rows_missing"]),
+            "physical_rows_invalid_evidence": str(
+                recomputed["physical_rows_invalid_evidence"]
+            ),
+        }
+        for key, expected_value in expected_marker_tokens.items():
+            if tokens.get(key) != expected_value:
+                violations.append(f"marker_{key}_mismatch")
+        for row in software_rows:
+            if isinstance(row, dict) and isinstance(row.get("id"), str):
+                row_id = row["id"]
+                if tokens.get(f"software_{row_id}") != row.get("status"):
+                    violations.append(f"marker_software_row_mismatch:{row_id}")
+        for row in device_rows:
+            if isinstance(row, dict) and isinstance(row.get("id"), str):
+                row_id = row["id"]
+                if tokens.get(f"device_{row_id}") != row.get("status"):
+                    violations.append(f"marker_device_row_mismatch:{row_id}")
+        for row in workflow_rows:
+            if isinstance(row, dict) and isinstance(row.get("id"), str):
+                row_id = row["id"]
+                if tokens.get(f"workflow_{row_id}") != row.get("status"):
+                    violations.append(f"marker_workflow_row_mismatch:{row_id}")
     return violations
 
 
@@ -921,8 +1117,22 @@ def require_honest_report(report: dict[str, Any]) -> None:
 
 def claim_daily_driver_support(report: dict[str, Any]) -> dict[str, Any]:
     """Return the honesty-checked verdict for claiming daily-driver support."""
-    device_rows = report.get("devices", {}).get("rows", [])
-    workflow_rows = report.get("workflows", {}).get("rows", [])
+    if not isinstance(report, dict):
+        verdict = evaluate_daily_driver_claim([], [])
+        return {
+            "accepted": False,
+            "decision": "rejected",
+            "reasons": ["malformed_report"],
+            "verdict": verdict,
+        }
+    devices_section = report.get("devices")
+    workflows_section = report.get("workflows")
+    device_rows = (
+        devices_section.get("rows", []) if isinstance(devices_section, dict) else []
+    )
+    workflow_rows = (
+        workflows_section.get("rows", []) if isinstance(workflows_section, dict) else []
+    )
     if not isinstance(device_rows, list):
         device_rows = []
     if not isinstance(workflow_rows, list):

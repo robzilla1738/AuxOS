@@ -393,6 +393,90 @@ class HonestyRuleTests(unittest.TestCase):
         self.assertEqual(shell_row["status"], "fail")
         self.assertEqual(shell_row["reason"], "missing_probe_result")
 
+    def test_tampered_counts_rows_markers_and_transcripts_fail_closed(self) -> None:
+        report = matrix.build_report(passing_probe_results())
+
+        def drop_wifi(d: dict) -> None:
+            d["devices"]["rows"] = [
+                row for row in d["devices"]["rows"] if row.get("id") != "wifi"
+            ]
+
+        def drop_software_shell(d: dict) -> None:
+            d["software"]["rows"] = [
+                row for row in d["software"]["rows"] if row.get("id") != "SHELL"
+            ]
+
+        def duplicate_software_shell(d: dict) -> None:
+            d["software"]["rows"].append(copy.deepcopy(d["software"]["rows"][0]))
+
+        def add_unknown_device(d: dict) -> None:
+            d["devices"]["rows"].append(
+                {"id": "phantom", "status": "pass", "evidence_kind": "physical"}
+            )
+
+        cases = [
+            (lambda d: d["software"].update({"pass": 7}), "software_pass_count_mismatch"),
+            (lambda d: d["devices"].update({"blocked": 0}), "devices_blocked_count_mismatch"),
+            (
+                lambda d: d["daily_driver"].update({"physical_rows_passed": 7}),
+                "daily_driver_physical_rows_passed_mismatch",
+            ),
+            (
+                lambda d: d["daily_driver"].update({"reasons": []}),
+                "daily_driver_reasons_mismatch",
+            ),
+            (drop_wifi, "missing_device_row:wifi"),
+            (drop_software_shell, "missing_software_row:SHELL"),
+            (duplicate_software_shell, "duplicate_software_row:SHELL"),
+            (add_unknown_device, "unknown_device_row:phantom"),
+            (
+                lambda d: d["software"].update({"rows": ["not-an-object"]}),
+                "malformed_software_row",
+            ),
+            (
+                lambda d: d.update({"devices": []}),
+                "malformed_report_sections",
+            ),
+            (
+                lambda d: d.update({"transcript_sha256": "0" * 64}),
+                "transcript_sha256_mismatch",
+            ),
+            (
+                lambda d: d.update(
+                    {
+                        "status_line": d["status_line"].replace(
+                            "devices_blocked=7", "devices_blocked=0"
+                        )
+                    }
+                ),
+                "marker_devices_blocked_mismatch",
+            ),
+        ]
+        for mutate, expected in cases:
+            with self.subTest(expected=expected):
+                forged = copy.deepcopy(report)
+                mutate(forged)
+                violations = matrix.verify_honesty(forged)
+                self.assertIn(expected, violations)
+                self.assertFalse(
+                    matrix.claim_daily_driver_support(forged)["accepted"]
+                )
+                with self.assertRaises(matrix.HonestyError):
+                    matrix.require_honest_report(forged)
+
+        complete = matrix.build_report(
+            passing_probe_results(), device_rows=physical_pass_rows()
+        )
+        self.assertEqual(matrix.verify_honesty(complete), [])
+        downgraded = copy.deepcopy(complete)
+        downgraded["status"] = "incomplete"
+        self.assertIn(
+            "report_status_mismatch:incomplete:expected:pass",
+            matrix.verify_honesty(downgraded),
+        )
+        self.assertIn("malformed_report", matrix.verify_honesty(None))  # type: ignore[arg-type]
+        self.assertFalse(matrix.claim_daily_driver_support(None)["accepted"])  # type: ignore[arg-type]
+
     def test_report_and_marker_are_deterministic(self) -> None:
         first = matrix.build_report(passing_probe_results())
         second = matrix.build_report(passing_probe_results())
@@ -419,6 +503,21 @@ class ProbeParserTests(unittest.TestCase):
         ok, reason = drill.validate_marker(spec, fields)
         self.assertTrue(ok)
         self.assertIsNone(reason)
+
+    def test_validate_marker_rejects_duplicate_fields(self) -> None:
+        shell = self.specs["SHELL"]
+        valid = marker_line(shell)
+        duplicate = (
+            f"{shell['marker']} status=fail status=pass "
+            + " ".join(f"{key}={value}" for key, value in shell["required_fields"].items())
+        )
+        self.assertIsNone(drill.parse_marker(duplicate, shell["marker"]))
+        ok, reason = drill.validate_marker(
+            shell, drill.parse_marker(duplicate, shell["marker"])
+        )
+        self.assertFalse(ok)
+        self.assertEqual(reason, "marker_missing")
+        self.assertIsNotNone(drill.parse_marker(valid, shell["marker"]))
 
     def test_validate_marker_enforces_status_and_required_fields(self) -> None:
         media = self.specs["MEDIA"]

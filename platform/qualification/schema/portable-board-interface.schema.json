@@ -29,6 +29,7 @@
     },
     "common": {
       "type": "object",
+      "additionalProperties": false,
       "required": [
         "evidence_sections",
         "required_artifacts",
@@ -153,7 +154,8 @@
             "type": "string",
             "minLength": 1
           },
-          "minItems": 1
+          "minItems": 1,
+          "uniqueItems": true
         },
         "boot_handoffs": {
           "type": "object",
@@ -162,6 +164,7 @@
           "patternProperties": {
             "^[a-z0-9_]+$": {
               "type": "object",
+              "additionalProperties": false,
               "required": [
                 "enum_fields",
                 "positive_int_fields"
@@ -174,17 +177,21 @@
                     "^[a-z0-9_]+$": {
                       "type": "array",
                       "items": {
-                        "type": "string"
+                        "type": "string",
+                        "minLength": 1
                       },
-                      "minItems": 1
+                      "minItems": 1,
+                      "uniqueItems": true
                     }
                   }
                 },
                 "positive_int_fields": {
                   "type": "array",
                   "items": {
-                    "type": "string"
-                  }
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "uniqueItems": true
                 }
               }
             }
@@ -192,10 +199,12 @@
         },
         "serial_transports": {
           "type": "object",
+          "additionalProperties": false,
           "minProperties": 1,
           "patternProperties": {
             "^[a-z0-9_]+$": {
               "type": "object",
+              "additionalProperties": false,
               "required": [
                 "base_kind",
                 "base_pattern"
@@ -227,7 +236,8 @@
             "type": "integer",
             "minimum": 4096
           },
-          "minItems": 1
+          "minItems": 1,
+          "uniqueItems": true
         }
       }
     }

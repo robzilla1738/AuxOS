@@ -72,11 +72,18 @@ and cross-bound into the corresponding evidence section (`probe_sha256`,
 - Memory page sizes: `4096`, `16384`, or `65536` bytes.
 
 `portable_board.py` rejects missing architecture profiles, duplicate profile IDs,
-non-MMIO AArch64 transports, missing forbidden-transport entries, malformed base
-patterns, non-power-of-two page sizes, wrong baud/framing, and edits that remove
-the required PSCI/GIC/timer boot fields. `project_board_candidate()` projects
+non-MMIO AArch64 transports, cross-architecture firmware model/handoff bindings,
+widened or missing PSCI/GIC/timer/x86 handoff field domains, missing forbidden-transport
+entries, loose or non-canonical base patterns, non-power-of-two page sizes, wrong
+baud/framing, and non-integer page sizes. `project_board_candidate()` projects
 `platform/boards` candidate JSON into the portable board form while marking all
 candidate data `qualifies_physical = False`.
+
+`qualification.py` additionally requires the matrix `board_registry` to resolve under
+`platform/boards`, validates candidate board `schema_version: 1` and role/kind
+consistency (physical primary/alternate boards vs. emulated references), compares
+physical evidence against measured candidate identity fields when present, and rejects
+duplicate artifact paths across roles.
 
 ## Qualification Matrix and Per-Configuration Results
 

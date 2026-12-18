@@ -90,7 +90,11 @@ A daily-driver support claim (`daily_driver.claimable=true`,
 A row claiming `status=pass` with software/none evidence, a non-real device, missing device
 id/evidence reference, or missing row is downgraded to `blocked` with `evidence_problem`
 recorded and produces a rejection reason (`physical_evidence_rejected:<id>:<problem>` or
-`missing_physical_row:<id>`). Workflows treat such rows as blocked. In this hardware-free
+`missing_physical_row:<id>`). Workflows treat such rows as blocked. `verify_honesty`
+also fails closed on malformed report sections/rows, missing or duplicate required rows,
+tampered summary counts or daily-driver counters/reasons, stale or missing
+`transcript_sha256`, and contradictory or incomplete `DESK_DRILL` marker tokens; marker
+parsing rejects duplicate `key=` fields. In this hardware-free
 run all physical rows are blocked, so `claim_daily_driver_support(report)` returns
 `accepted=false decision=rejected` with `physical_blocked:<id>` and
 `workflow_not_pass:<id>:blocked` reasons. The CLI flag `--claim-daily-driver` attempts the

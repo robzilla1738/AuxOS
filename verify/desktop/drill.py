@@ -43,6 +43,8 @@ def parse_marker(output: str, marker: str) -> dict[str, str] | None:
             for token in line.split()[1:]:
                 if "=" in token:
                     key, value = token.split("=", 1)
+                    if key in fields:
+                        return None
                     fields[key] = value
             found = fields
     return found

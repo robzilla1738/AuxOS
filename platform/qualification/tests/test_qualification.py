@@ -368,6 +368,43 @@ class PortableInterfaceTests(unittest.TestCase):
                 "powers of two",
             ),
             (
+                "loose_mmio_base_pattern",
+                lambda data: data["architectures"]["aarch64"][
+                    "serial_transports"
+                ]["mmio_pl011"].update({"base_pattern": ".*"}),
+                "base_pattern",
+            ),
+            (
+                "loose_mmio_base_width",
+                lambda data: data["architectures"]["aarch64"][
+                    "serial_transports"
+                ]["mmio_16550"].update({"base_pattern": "^0x[0-9a-f]{1,16}$"}),
+                "base_pattern",
+            ),
+            (
+                "aarch64_handoff_domain_widened",
+                lambda data: data["architectures"]["aarch64"]["boot_handoffs"][
+                    "uefi_aarch64_handoff"
+                ]["enum_fields"].update({"exception_level": ["EL1", "EL2", "EL3"]}),
+                "exception_level",
+            ),
+            (
+                "x86_handoff_fields_missing",
+                lambda data: data["architectures"]["x86_64"]["boot_handoffs"][
+                    "uefi_x86_64_handoff"
+                ].update({"enum_fields": {"uefi_handoff_status": ["accepted"]}}),
+                "exit_mode",
+            ),
+            (
+                "x86_pl011_not_forbidden",
+                lambda data: (
+                    data["architectures"]["x86_64"].update(
+                        {"forbidden_serial_transports": []}
+                    ),
+                ),
+                "mmio_pl011",
+            ),
+            (
                 "wrong_baud",
                 lambda data: data["common"].update({"serial_baud_rate": 9600}),
                 "115200",
@@ -625,6 +662,11 @@ class DefaultMatrixAndReportTests(unittest.TestCase):
                     {"board_source": "platform/boards/../boards/primary-x86_64.json"}
                 ),
                 "without '..' traversal",
+            )
+            run_case(
+                "board_registry_outside_platform_boards",
+                lambda d: d.update({"board_registry": "build/pins.lock.json"}),
+                "must resolve under platform/boards",
             )
             run_case(
                 "emulated_missing_coverage",
@@ -1097,6 +1139,18 @@ class EvidenceRejectionTests(unittest.TestCase):
                 "memory",
             ),
             (
+                "memory_float_page_size",
+                lambda r: r["memory"].update({"page_size_bytes": 4096.0}),
+                "memory.page_size_bytes",
+                "memory",
+            ),
+            (
+                "evidence_schema_version_bool",
+                lambda r: r.update({"schema_version": True}),
+                "schema_version must be 1",
+                None,
+            ),
+            (
                 "memory_missing_regions",
                 lambda r: r["memory"].pop("region_count"),
                 "missing required field 'memory.region_count'",
@@ -1217,6 +1271,21 @@ class EvidenceRejectionTests(unittest.TestCase):
                 ),
                 "unknown role 'extra_probe'",
             ),
+            (
+                "duplicate_artifact_path",
+                lambda r: (
+                    r["artifacts"]["serial_boot_log"].update(
+                        {"path": r["artifacts"]["board_probe"]["path"]}
+                    ),
+                    r["artifacts"]["serial_boot_log"].update(
+                        {"sha256": r["artifacts"]["board_probe"]["sha256"]}
+                    ),
+                    r["serial"].update(
+                        {"boot_log_sha256": r["artifacts"]["board_probe"]["sha256"]}
+                    ),
+                ),
+                "duplicates artifacts.board_probe.path",
+            ),
         ]
 
         for name, mutate, expected in artifact_cases:
@@ -1336,6 +1405,47 @@ class EvidenceRejectionTests(unittest.TestCase):
             self.assertEqual(
                 report["physical_qualification"]["aarch64_serial"], "blocked"
             )
+
+    def test_candidate_schema_and_measured_identity_must_match(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_dir = Path(tmp)
+            fixture = _make_temp_repo(tmp_dir)
+            repo_root: Path = fixture["repo_root"]
+            candidate_path = (
+                repo_root / "platform" / "boards" / "boards" / f"{AARCH64_BOARD_ID}.json"
+            )
+            candidate = json.loads(candidate_path.read_text(encoding="utf-8"))
+            candidate["board_identity"]["board_revision"] = "Rev A1"
+            candidate["board_identity"]["serial_number_redacted"] = (
+                "SN-REDACTED-FIXTURE-AARCH64"
+            )
+            _write_json(candidate_path, candidate)
+            evidence_root: Path = fixture["evidence_root"]
+            record = _aarch64_evidence(evidence_root)
+            record["board"]["revision"] = "Rev B2"
+            _write_manifest(evidence_root, "config-2-aarch64-physical", record)
+            report = qualification.run_fleet_drill(
+                fixture["matrix_path"],
+                repo_root=repo_root,
+                evidence_root=evidence_root,
+                interface_path=INTERFACE_PATH,
+            )
+            self.assertEqual(report["status"], "fail")
+            self.assertIn(
+                "does not match platform/boards candidate measured board_revision",
+                "\n".join(report["errors"]),
+            )
+
+            candidate["schema_version"] = True
+            _write_json(candidate_path, candidate)
+            broken = qualification.run_fleet_drill(
+                fixture["matrix_path"],
+                repo_root=repo_root,
+                evidence_root=evidence_root,
+                interface_path=INTERFACE_PATH,
+            )
+            self.assertEqual(broken["status"], "fail")
+            self.assertIn("schema_version must be 1", "\n".join(broken["errors"]))
 
     def test_candidate_board_must_be_qualified_and_board_selected(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
