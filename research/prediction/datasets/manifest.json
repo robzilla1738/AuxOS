@@ -1,0 +1,30 @@
+{
+  "files": {
+    "heldout_comparisons.json": {
+      "comparisons": 20,
+      "sha256": "e086b8d417a375c4fcc4145bec691e6d224f9366cbcd626c071672941b2ebf0b"
+    },
+    "train_comparisons.json": {
+      "comparisons": 72,
+      "sha256": "8651360d32b8e4463aa4e1ebb3efb97bd8594cc9f0b73fa509b167cf16728791"
+    }
+  },
+  "heldout_count": 20,
+  "lower_is_better": true,
+  "prediction_scope": "simulated_benchmark",
+  "primary_metric_names": {
+    "desktop": "p95_frame_latency_ms",
+    "model": "p50_request_latency_ms",
+    "scheduler": "p50_scheduling_latency_ms"
+  },
+  "protocol": "fork-drill-v1",
+  "seed": 20261218,
+  "split_contract": {
+    "heldout_hardware_profiles_withheld": true,
+    "heldout_labels_present_in_input_file": false,
+    "heldout_revisions_disjoint": true,
+    "heldout_snapshots_disjoint": true
+  },
+  "threshold_correct": 16,
+  "train_count": 72
+}

@@ -1,0 +1,706 @@
+{
+  "comparisons": [
+    {
+      "actual_change_pct": -0.23791368719532358,
+      "actual_direction": "decrease",
+      "actual_log_ratio": -0.0023819715149759856,
+      "baseline_fork_id": "fork-0001-3b1a8e3689a4",
+      "baseline_primary_metric": 6.054506774356332,
+      "baseline_replay_counts": {
+        "runtime.calibration": 1
+      },
+      "candidate_fork_id": "fork-0002-d4e92e6bcee3",
+      "candidate_primary_metric": 6.04010227404797,
+      "candidate_replay_counts": {
+        "runtime.calibration": 1
+      },
+      "comparison_id": "heldout-scheduler-01",
+      "confidence": 0.6892259523485653,
+      "direction_correct": true,
+      "interval_covered": true,
+      "kind": "scheduler",
+      "lower_90": -0.012829326332549754,
+      "predicted_change_pct": -0.2957162125563073,
+      "predicted_direction": "decrease",
+      "predicted_log_ratio": -0.0029615431685829498,
+      "primary_metric_name": "p50_scheduling_latency_ms",
+      "probability_decrease": 0.6892259523485653,
+      "sigma": 0.005999186190357552,
+      "snapshot_id": "5f2e310457fdbdf5095783d532a00d8eecdf847a182cb07cf6cab01f6ee9a859",
+      "snapshot_verified": true,
+      "suppressed_effects": 2,
+      "upper_90": 0.006906239995383853
+    },
+    {
+      "actual_change_pct": -0.17667359554948137,
+      "actual_direction": "decrease",
+      "actual_log_ratio": -0.0017682984741061172,
+      "baseline_fork_id": "fork-0003-bf7e2965abe4",
+      "baseline_primary_metric": 12.182663324648802,
+      "baseline_replay_counts": {
+        "runtime.calibration": 1
+      },
+      "candidate_fork_id": "fork-0004-94a53eb61d7a",
+      "candidate_primary_metric": 12.161139775319457,
+      "candidate_replay_counts": {
+        "runtime.calibration": 1
+      },
+      "comparison_id": "heldout-scheduler-02",
+      "confidence": 0.7484302916326211,
+      "direction_correct": false,
+      "interval_covered": true,
+      "kind": "scheduler",
+      "lower_90": -0.005143820254474178,
+      "predicted_change_pct": 0.3537570154085623,
+      "predicted_direction": "increase",
+      "predicted_log_ratio": 0.003531327670605095,
+      "primary_metric_name": "p50_scheduling_latency_ms",
+      "probability_decrease": 0.25156970836737885,
+      "sigma": 0.005274115448897152,
+      "snapshot_id": "c9bec2059adf137509dd977cbb5d2a56efde2fa3006fce0290a158f600e1b98d",
+      "snapshot_verified": true,
+      "suppressed_effects": 2,
+      "upper_90": 0.012206475595684368
+    },
+    {
+      "actual_change_pct": -0.33019369465995263,
+      "actual_direction": "decrease",
+      "actual_log_ratio": -0.0033074003703013294,
+      "baseline_fork_id": "fork-0005-340e9368bd4b",
+      "baseline_primary_metric": 10.978393785978367,
+      "baseline_replay_counts": {
+        "runtime.calibration": 1
+      },
+      "candidate_fork_id": "fork-0006-7b31e80df77d",
+      "candidate_primary_metric": 10.942143821922127,
+      "candidate_replay_counts": {
+        "runtime.calibration": 1
+      },
+      "comparison_id": "heldout-scheduler-03",
+      "confidence": 0.9075639807844462,
+      "direction_correct": true,
+      "interval_covered": true,
+      "kind": "scheduler",
+      "lower_90": -0.009602305559834476,
+      "predicted_change_pct": -0.42765129737485363,
+      "predicted_direction": "decrease",
+      "predicted_log_ratio": -0.00428568340968684,
+      "primary_metric_name": "p50_scheduling_latency_ms",
+      "probability_decrease": 0.9075639807844462,
+      "sigma": 0.0032322767588756946,
+      "snapshot_id": "871a0d5c3737988b3ae40bc6a2ce78c6571f11c4bca55889549ca4aaef36eca5",
+      "snapshot_verified": true,
+      "suppressed_effects": 2,
+      "upper_90": 0.0010309387404607954
+    },
+    {
+      "actual_change_pct": 0.23474874264295398,
+      "actual_direction": "increase",
+      "actual_log_ratio": 0.0023447363823406774,
+      "baseline_fork_id": "fork-0007-9da0400b8517",
+      "baseline_primary_metric": 17.093331627460636,
+      "baseline_replay_counts": {
+        "runtime.calibration": 1
+      },
+      "candidate_fork_id": "fork-0008-9f76982c6f52",
+      "candidate_primary_metric": 17.13345800853189,
+      "candidate_replay_counts": {
+        "runtime.calibration": 1
+      },
+      "comparison_id": "heldout-scheduler-04",
+      "confidence": 0.8678662969955798,
+      "direction_correct": true,
+      "interval_covered": true,
+      "kind": "scheduler",
+      "lower_90": -0.0017064340385585007,
+      "predicted_change_pct": 0.36110944990046523,
+      "predicted_direction": "increase",
+      "predicted_log_ratio": 0.0036045901511045286,
+      "primary_metric_name": "p50_scheduling_latency_ms",
+      "probability_decrease": 0.13213370300442018,
+      "sigma": 0.0032288734405543063,
+      "snapshot_id": "74f62c1fc19ca6c9724eac532a02ad92ca80c7d8d1960650b53527ee045a91b0",
+      "snapshot_verified": true,
+      "suppressed_effects": 2,
+      "upper_90": 0.008915614340767559
+    },
+    {
+      "actual_change_pct": 0.32317564668562504,
+      "actual_direction": "increase",
+      "actual_log_ratio": 0.003226545565816121,
+      "baseline_fork_id": "fork-0009-46d03dbcd1b1",
+      "baseline_primary_metric": 15.669194790363287,
+      "baseline_replay_counts": {
+        "runtime.calibration": 1
+      },
+      "candidate_fork_id": "fork-0010-e35ac1528941",
+      "candidate_primary_metric": 15.719833811957473,
+      "candidate_replay_counts": {
+        "runtime.calibration": 1
+      },
+      "comparison_id": "heldout-scheduler-05",
+      "confidence": 0.5499211372796261,
+      "direction_correct": false,
+      "interval_covered": true,
+      "kind": "scheduler",
+      "lower_90": -0.005838496160147547,
+      "predicted_change_pct": -0.04136880601850468,
+      "predicted_direction": "decrease",
+      "predicted_log_ratio": -0.0004137736526971499,
+      "primary_metric_name": "p50_scheduling_latency_ms",
+      "probability_decrease": 0.5499211372796261,
+      "sigma": 0.0032979971096300117,
+      "snapshot_id": "362322cac3ed7fb434fb99b026f924e798c97d09bf7b5befa5fc37b25cbbd16b",
+      "snapshot_verified": true,
+      "suppressed_effects": 2,
+      "upper_90": 0.005010948854753247
+    },
+    {
+      "actual_change_pct": 0.2266476641251236,
+      "actual_direction": "increase",
+      "actual_log_ratio": 0.0022639120573838454,
+      "baseline_fork_id": "fork-0011-09bee256b52d",
+      "baseline_primary_metric": 13.809372327263556,
+      "baseline_replay_counts": {
+        "runtime.calibration": 1
+      },
+      "candidate_fork_id": "fork-0012-9ef7d35889bd",
+      "candidate_primary_metric": 13.840670947073642,
+      "candidate_replay_counts": {
+        "runtime.calibration": 1
+      },
+      "comparison_id": "heldout-scheduler-06",
+      "confidence": 0.5620185999035517,
+      "direction_correct": true,
+      "interval_covered": true,
+      "kind": "scheduler",
+      "lower_90": -0.004732819780819509,
+      "predicted_change_pct": 0.04963342524741954,
+      "predicted_direction": "increase",
+      "predicted_log_ratio": 0.0004962111193708568,
+      "primary_metric_name": "p50_scheduling_latency_ms",
+      "probability_decrease": 0.43798140009644826,
+      "sigma": 0.003179025060048481,
+      "snapshot_id": "50757b7c9c3875881a1e077d534a526bec2d17d1103ee50fa93a230fc35379de",
+      "snapshot_verified": true,
+      "suppressed_effects": 2,
+      "upper_90": 0.005725242019561223
+    },
+    {
+      "actual_change_pct": 0.18918619690890814,
+      "actual_direction": "increase",
+      "actual_log_ratio": 0.0018900746521170087,
+      "baseline_fork_id": "fork-0013-7e2cb7d3925a",
+      "baseline_primary_metric": 14.909654286316677,
+      "baseline_replay_counts": {
+        "runtime.calibration": 1
+      },
+      "candidate_fork_id": "fork-0014-bd223bab6cc8",
+      "candidate_primary_metric": 14.937861294233226,
+      "candidate_replay_counts": {
+        "runtime.calibration": 1
+      },
+      "comparison_id": "heldout-scheduler-07",
+      "confidence": 0.6177615937945445,
+      "direction_correct": true,
+      "interval_covered": true,
+      "kind": "scheduler",
+      "lower_90": -0.004013874348848087,
+      "predicted_change_pct": 0.08943515354453702,
+      "predicted_direction": "increase",
+      "predicted_log_ratio": 0.0008939518414044483,
+      "primary_metric_name": "p50_scheduling_latency_ms",
+      "probability_decrease": 0.38223840620545546,
+      "sigma": 0.0029837464621995393,
+      "snapshot_id": "acc260352c6065bd2b1e01dbed5a4b5cee3804c64f9b46065b5c314626c8fed4",
+      "snapshot_verified": true,
+      "suppressed_effects": 2,
+      "upper_90": 0.005801778031656984
+    },
+    {
+      "actual_change_pct": -12.62824741075751,
+      "actual_direction": "decrease",
+      "actual_log_ratio": -0.1349981524854043,
+      "baseline_fork_id": "fork-0015-7b0c774b9785",
+      "baseline_primary_metric": 38.83327232416398,
+      "baseline_replay_counts": {
+        "runtime.calibration": 1
+      },
+      "candidate_fork_id": "fork-0016-cb15a6903d2e",
+      "candidate_primary_metric": 33.92931061737533,
+      "candidate_replay_counts": {
+        "runtime.calibration": 1
+      },
+      "comparison_id": "heldout-model-01",
+      "confidence": 0.99583115855062,
+      "direction_correct": true,
+      "interval_covered": true,
+      "kind": "model",
+      "lower_90": -0.2528872637647018,
+      "predicted_change_pct": -14.424087016440978,
+      "predicted_direction": "decrease",
+      "predicted_log_ratio": -0.1557663328170795,
+      "primary_metric_name": "p50_request_latency_ms",
+      "probability_decrease": 0.99583115855062,
+      "sigma": 0.059045333491238146,
+      "snapshot_id": "ee0e60f0ab3eca0d2061334284656b2b3a46f2f5496ac7f1afce242bd941fa3c",
+      "snapshot_verified": true,
+      "suppressed_effects": 2,
+      "upper_90": -0.0586454018694572
+    },
+    {
+      "actual_change_pct": 13.595837401776256,
+      "actual_direction": "increase",
+      "actual_log_ratio": 0.12747667703760576,
+      "baseline_fork_id": "fork-0017-de41904490ce",
+      "baseline_primary_metric": 31.73953884613345,
+      "baseline_replay_counts": {
+        "runtime.calibration": 1
+      },
+      "candidate_fork_id": "fork-0018-f5af01048006",
+      "candidate_primary_metric": 36.054794939727365,
+      "candidate_replay_counts": {
+        "runtime.calibration": 1
+      },
+      "comparison_id": "heldout-model-02",
+      "confidence": 0.9749880583778427,
+      "direction_correct": true,
+      "interval_covered": true,
+      "kind": "model",
+      "lower_90": 0.017615460582742784,
+      "predicted_change_pct": 11.586128516452954,
+      "predicted_direction": "increase",
+      "predicted_log_ratio": 0.10962655978612137,
+      "primary_metric_name": "p50_request_latency_ms",
+      "probability_decrease": 0.025011941622157252,
+      "sigma": 0.05593877637240555,
+      "snapshot_id": "2e59cc428f02ef5f278827808d93c8d65f28532337374297f8908b6fe594f921",
+      "snapshot_verified": true,
+      "suppressed_effects": 2,
+      "upper_90": 0.20163765898949998
+    },
+    {
+      "actual_change_pct": -20.634793394491023,
+      "actual_direction": "decrease",
+      "actual_log_ratio": -0.23111011773525872,
+      "baseline_fork_id": "fork-0019-74d32a94ec39",
+      "baseline_primary_metric": 40.54847248059981,
+      "baseline_replay_counts": {
+        "runtime.calibration": 1
+      },
+      "candidate_fork_id": "fork-0020-e2957a4653c5",
+      "candidate_primary_metric": 32.18137895960599,
+      "candidate_replay_counts": {
+        "runtime.calibration": 1
+      },
+      "comparison_id": "heldout-model-03",
+      "confidence": 0.9995995257270406,
+      "direction_correct": true,
+      "interval_covered": true,
+      "kind": "model",
+      "lower_90": -0.27633643707011546,
+      "predicted_change_pct": -16.92123847836966,
+      "predicted_direction": "decrease",
+      "predicted_log_ratio": -0.185381094149183,
+      "primary_metric_name": "p50_request_latency_ms",
+      "probability_decrease": 0.9995995257270406,
+      "sigma": 0.05529692212765865,
+      "snapshot_id": "de27f61e2e7d36586c9457bca419067523acc756f968463d041b3eb1acedc71a",
+      "snapshot_verified": true,
+      "suppressed_effects": 2,
+      "upper_90": -0.09442575122825055
+    },
+    {
+      "actual_change_pct": -13.98489160234413,
+      "actual_direction": "decrease",
+      "actual_log_ratio": -0.1506472261218294,
+      "baseline_fork_id": "fork-0021-26f5da44f8dc",
+      "baseline_primary_metric": 66.93259173102504,
+      "baseline_replay_counts": {
+        "runtime.calibration": 1
+      },
+      "candidate_fork_id": "fork-0022-c52691fb67b3",
+      "candidate_primary_metric": 57.57214133080164,
+      "candidate_replay_counts": {
+        "runtime.calibration": 1
+      },
+      "comparison_id": "heldout-model-04",
+      "confidence": 0.9959686836044807,
+      "direction_correct": true,
+      "interval_covered": true,
+      "kind": "model",
+      "lower_90": -0.2311287457994639,
+      "predicted_change_pct": -13.289816806837996,
+      "predicted_direction": "decrease",
+      "predicted_log_ratio": -0.1425988558903556,
+      "primary_metric_name": "p50_request_latency_ms",
+      "probability_decrease": 0.9959686836044807,
+      "sigma": 0.05382235139863918,
+      "snapshot_id": "292798b6febea537091db89c9a777aa4a2c46db2f600f68e1af2d6fba4925601",
+      "snapshot_verified": true,
+      "suppressed_effects": 2,
+      "upper_90": -0.05406896598124729
+    },
+    {
+      "actual_change_pct": -12.319156731376369,
+      "actual_direction": "decrease",
+      "actual_log_ratio": -0.1314667452636533,
+      "baseline_fork_id": "fork-0023-bf735cd92730",
+      "baseline_primary_metric": 35.00208322188569,
+      "baseline_replay_counts": {
+        "runtime.calibration": 1
+      },
+      "candidate_fork_id": "fork-0024-b5e984fcd4ee",
+      "candidate_primary_metric": 30.690121730534802,
+      "candidate_replay_counts": {
+        "runtime.calibration": 1
+      },
+      "comparison_id": "heldout-model-05",
+      "confidence": 0.9949499042843895,
+      "direction_correct": true,
+      "interval_covered": true,
+      "kind": "model",
+      "lower_90": -0.24744172128383843,
+      "predicted_change_pct": -14.009355351360053,
+      "predicted_direction": "decrease",
+      "predicted_log_ratio": -0.15093167880724973,
+      "primary_metric_name": "p50_request_latency_ms",
+      "probability_decrease": 0.9949499042843895,
+      "sigma": 0.05867393967173714,
+      "snapshot_id": "51ca6ca0a94e02aea9ccf2f2a896db4fb65dedd42eaf6cfb9a5b6b68952552d6",
+      "snapshot_verified": true,
+      "suppressed_effects": 2,
+      "upper_90": -0.05442163633066102
+    },
+    {
+      "actual_change_pct": -16.792294097508986,
+      "actual_direction": "decrease",
+      "actual_log_ratio": -0.1838302234294804,
+      "baseline_fork_id": "fork-0025-217c64dbb115",
+      "baseline_primary_metric": 27.154932993789625,
+      "baseline_replay_counts": {
+        "runtime.calibration": 1
+      },
+      "candidate_fork_id": "fork-0026-6f41fd238f1d",
+      "candidate_primary_metric": 22.59499678349097,
+      "candidate_replay_counts": {
+        "runtime.calibration": 1
+      },
+      "comparison_id": "heldout-model-06",
+      "confidence": 0.9998266713829169,
+      "direction_correct": true,
+      "interval_covered": true,
+      "kind": "model",
+      "lower_90": -0.2888464943611821,
+      "predicted_change_pct": -17.95262591360184,
+      "predicted_direction": "decrease",
+      "predicted_log_ratio": -0.19787337278620684,
+      "primary_metric_name": "p50_request_latency_ms",
+      "probability_decrease": 0.9998266713829169,
+      "sigma": 0.05530773078184618,
+      "snapshot_id": "99fbd8c083702b93ce08d918502177b5c517c4735957cb49f06a0a17f84240b9",
+      "snapshot_verified": true,
+      "suppressed_effects": 2,
+      "upper_90": -0.10690025121123158
+    },
+    {
+      "actual_change_pct": 15.491703979076243,
+      "actual_direction": "increase",
+      "actual_log_ratio": 0.14402851437308795,
+      "baseline_fork_id": "fork-0027-576b315653b4",
+      "baseline_primary_metric": 49.53518881867489,
+      "baseline_replay_counts": {
+        "runtime.calibration": 1
+      },
+      "candidate_fork_id": "fork-0028-9d0166bc0b71",
+      "candidate_primary_metric": 57.20903363594048,
+      "candidate_replay_counts": {
+        "runtime.calibration": 1
+      },
+      "comparison_id": "heldout-model-07",
+      "confidence": 0.9785828581955647,
+      "direction_correct": true,
+      "interval_covered": true,
+      "kind": "model",
+      "lower_90": 0.02393353292610681,
+      "predicted_change_pct": 13.58754924227037,
+      "predicted_direction": "increase",
+      "predicted_log_ratio": 0.12740371255167218,
+      "primary_metric_name": "p50_request_latency_ms",
+      "probability_decrease": 0.021417141804435325,
+      "sigma": 0.06290540260250041,
+      "snapshot_id": "d42506ff99f44e3005cc35c25efeac6e4ce01ba4f7d09d97715f459e7ca058a7",
+      "snapshot_verified": true,
+      "suppressed_effects": 2,
+      "upper_90": 0.23087389217723756
+    },
+    {
+      "actual_change_pct": 7.432881052569207,
+      "actual_direction": "increase",
+      "actual_log_ratio": 0.07169610428263307,
+      "baseline_fork_id": "fork-0029-3787dbfba792",
+      "baseline_primary_metric": 9.603698666769334,
+      "baseline_replay_counts": {
+        "runtime.calibration": 1
+      },
+      "candidate_fork_id": "fork-0030-78cd8115111a",
+      "candidate_primary_metric": 10.317530165317473,
+      "candidate_replay_counts": {
+        "runtime.calibration": 1
+      },
+      "comparison_id": "heldout-desktop-01",
+      "confidence": 0.9588263178134364,
+      "direction_correct": true,
+      "interval_covered": true,
+      "kind": "desktop",
+      "lower_90": 0.0034773539348164073,
+      "predicted_change_pct": 6.758393344215485,
+      "predicted_direction": "increase",
+      "predicted_log_ratio": 0.06539808920508758,
+      "primary_metric_name": "p95_frame_latency_ms",
+      "probability_decrease": 0.04117368218656353,
+      "sigma": 0.03764513404456141,
+      "snapshot_id": "df5f773710ae38b2e621a13482206791fa6e39c9d7b8245f734400677b399181",
+      "snapshot_verified": true,
+      "suppressed_effects": 2,
+      "upper_90": 0.12731882447535875
+    },
+    {
+      "actual_change_pct": -47.33205101196347,
+      "actual_direction": "decrease",
+      "actual_log_ratio": -0.6411630940515276,
+      "baseline_fork_id": "fork-0031-9f7528addc29",
+      "baseline_primary_metric": 21.30271140692655,
+      "baseline_replay_counts": {
+        "runtime.calibration": 1
+      },
+      "candidate_fork_id": "fork-0032-63b7f0c6bbd1",
+      "candidate_primary_metric": 11.219701176868716,
+      "candidate_replay_counts": {
+        "runtime.calibration": 1
+      },
+      "comparison_id": "heldout-desktop-02",
+      "confidence": 0.9999999996337697,
+      "direction_correct": true,
+      "interval_covered": true,
+      "kind": "desktop",
+      "lower_90": -0.9364211910751876,
+      "predicted_change_pct": -52.24303389187109,
+      "predicted_direction": "decrease",
+      "predicted_log_ratio": -0.7390452426206039,
+      "primary_metric_name": "p95_frame_latency_ms",
+      "probability_decrease": 0.9999999996337697,
+      "sigma": 0.11999605631802933,
+      "snapshot_id": "1d0700191cef96cc046b66111c8369ce6eb648114a54e1223f9d7a330e824abb",
+      "snapshot_verified": true,
+      "suppressed_effects": 2,
+      "upper_90": -0.5416692941660202
+    },
+    {
+      "actual_change_pct": -26.470252551563924,
+      "actual_direction": "decrease",
+      "actual_log_ratio": -0.30748013445965094,
+      "baseline_fork_id": "fork-0033-dc47d9698cda",
+      "baseline_primary_metric": 14.692591356559355,
+      "baseline_replay_counts": {
+        "runtime.calibration": 1
+      },
+      "candidate_fork_id": "fork-0034-198ae7798cf1",
+      "candidate_primary_metric": 10.803425318108841,
+      "candidate_replay_counts": {
+        "runtime.calibration": 1
+      },
+      "comparison_id": "heldout-desktop-03",
+      "confidence": 0.9999999999928402,
+      "direction_correct": true,
+      "interval_covered": false,
+      "kind": "desktop",
+      "lower_90": -0.525466355880846,
+      "predicted_change_pct": -34.46366027700299,
+      "predicted_direction": "decrease",
+      "predicted_log_ratio": -0.422565392262988,
+      "primary_metric_name": "p95_frame_latency_ms",
+      "probability_decrease": 0.9999999999928402,
+      "sigma": 0.06255934384178115,
+      "snapshot_id": "c00151254bd6fceffbacd56cf98cbf9c987a23789c51b94237f1687f54328c8c",
+      "snapshot_verified": true,
+      "suppressed_effects": 2,
+      "upper_90": -0.31966442864513
+    },
+    {
+      "actual_change_pct": -20.49141883178204,
+      "actual_direction": "decrease",
+      "actual_log_ratio": -0.22930523092995647,
+      "baseline_fork_id": "fork-0035-39b42ac3f305",
+      "baseline_primary_metric": 7.313003022331508,
+      "baseline_replay_counts": {
+        "runtime.calibration": 1
+      },
+      "candidate_fork_id": "fork-0036-5b8361228866",
+      "candidate_primary_metric": 5.81446494384468,
+      "candidate_replay_counts": {
+        "runtime.calibration": 1
+      },
+      "comparison_id": "heldout-desktop-04",
+      "confidence": 0.9997721930461894,
+      "direction_correct": true,
+      "interval_covered": true,
+      "kind": "desktop",
+      "lower_90": -0.249003098001585,
+      "predicted_change_pct": -15.589714583534542,
+      "predicted_direction": "decrease",
+      "predicted_log_ratio": -0.16948092668713266,
+      "primary_metric_name": "p95_frame_latency_ms",
+      "probability_decrease": 0.9997721930461894,
+      "sigma": 0.0483460473390794,
+      "snapshot_id": "744711ffedf1a131c08573b6930c08af8da1ed23ccc7978b06d8a8e963dc5410",
+      "snapshot_verified": true,
+      "suppressed_effects": 2,
+      "upper_90": -0.08995875537268033
+    },
+    {
+      "actual_change_pct": -10.748852199424874,
+      "actual_direction": "decrease",
+      "actual_log_ratio": -0.1137159049003929,
+      "baseline_fork_id": "fork-0037-f166b46aaa0d",
+      "baseline_primary_metric": 8.08829008226087,
+      "baseline_replay_counts": {
+        "runtime.calibration": 1
+      },
+      "candidate_fork_id": "fork-0038-97f93c3abec9",
+      "candidate_primary_metric": 7.218891735857909,
+      "candidate_replay_counts": {
+        "runtime.calibration": 1
+      },
+      "comparison_id": "heldout-desktop-05",
+      "confidence": 0.9802524246001142,
+      "direction_correct": true,
+      "interval_covered": true,
+      "kind": "desktop",
+      "lower_90": -0.1422846644432557,
+      "predicted_change_pct": -7.604965618210702,
+      "predicted_direction": "decrease",
+      "predicted_log_ratio": -0.07909694924134872,
+      "primary_metric_name": "p95_frame_latency_ms",
+      "probability_decrease": 0.9802524246001142,
+      "sigma": 0.03841540314989449,
+      "snapshot_id": "8a9bb7dce4dd491616c4cbf7ecfb707045ac1b7ac888bd8901bac3fc58dbc76c",
+      "snapshot_verified": true,
+      "suppressed_effects": 2,
+      "upper_90": -0.01590923403944175
+    },
+    {
+      "actual_change_pct": 24.495016697803294,
+      "actual_direction": "increase",
+      "actual_log_ratio": 0.21909550259191996,
+      "baseline_fork_id": "fork-0039-079f6e44ba7c",
+      "baseline_primary_metric": 9.455810870861416,
+      "baseline_replay_counts": {
+        "runtime.calibration": 1
+      },
+      "candidate_fork_id": "fork-0040-fb4de16b6bdd",
+      "candidate_primary_metric": 11.77201332259162,
+      "candidate_replay_counts": {
+        "runtime.calibration": 1
+      },
+      "comparison_id": "heldout-desktop-06",
+      "confidence": 0.9988395836527216,
+      "direction_correct": true,
+      "interval_covered": true,
+      "kind": "desktop",
+      "lower_90": 0.07721461387915446,
+      "predicted_change_pct": 18.278780749028,
+      "predicted_direction": "increase",
+      "predicted_log_ratio": 0.16787420076777654,
+      "primary_metric_name": "p95_frame_latency_ms",
+      "probability_decrease": 0.0011604163472783702,
+      "sigma": 0.055117115227236446,
+      "snapshot_id": "89f4dc352349bf2eb801f2ff31753e313819b608867741d3db9db619dfbfeb01",
+      "snapshot_verified": true,
+      "suppressed_effects": 2,
+      "upper_90": 0.2585337876563986
+    }
+  ],
+  "correct": 18,
+  "direction_accuracy": 0.9,
+  "errors": [
+    {
+      "actual_change_pct": -0.17667359554948137,
+      "actual_direction": "decrease",
+      "actual_log_ratio": -0.0017682984741061172,
+      "comparison_id": "heldout-scheduler-02",
+      "confidence": 0.7484302916326211,
+      "interval_covered": true,
+      "kind": "scheduler",
+      "lower_90": -0.005143820254474178,
+      "predicted_change_pct": 0.3537570154085623,
+      "predicted_direction": "increase",
+      "predicted_log_ratio": 0.003531327670605095,
+      "sigma": 0.005274115448897152,
+      "upper_90": 0.012206475595684368
+    },
+    {
+      "actual_change_pct": 0.32317564668562504,
+      "actual_direction": "increase",
+      "actual_log_ratio": 0.003226545565816121,
+      "comparison_id": "heldout-scheduler-05",
+      "confidence": 0.5499211372796261,
+      "interval_covered": true,
+      "kind": "scheduler",
+      "lower_90": -0.005838496160147547,
+      "predicted_change_pct": -0.04136880601850468,
+      "predicted_direction": "decrease",
+      "predicted_log_ratio": -0.0004137736526971499,
+      "sigma": 0.0032979971096300117,
+      "upper_90": 0.005010948854753247
+    }
+  ],
+  "harness": {
+    "distinct_fork_ids": true,
+    "expected_blocked_effects_per_comparison": 2,
+    "immutable_snapshots_verified": true,
+    "replayed_external_operations": [
+      "runtime.calibration"
+    ],
+    "snapshot_count": 20,
+    "total_blocked_effects": 40
+  },
+  "heldout": 20,
+  "prediction_scope": "simulated_benchmark",
+  "protocol": "fork-drill-v1",
+  "scope_note": "prediction_scope=simulated_benchmark: deterministic simulated scheduler, model, and desktop micro-benchmarks on synthetic workloads and withheld simulated hardware profiles; not real production performance.",
+  "split": {
+    "comparison_overlap": 0,
+    "hardware_overlap": 0,
+    "heldout_comparisons": 20,
+    "heldout_hardware_profiles": 12,
+    "revision_overlap": 0,
+    "snapshot_overlap": 0,
+    "train_comparisons": 72,
+    "train_hardware_profiles": 22
+  },
+  "status": "pass_simulated",
+  "threshold_correct": 16,
+  "training": {
+    "bootstrap_samples": 200,
+    "by_kind": {
+      "desktop": 24,
+      "model": 24,
+      "scheduler": 24
+    },
+    "comparisons": 72,
+    "fit_inputs": "specification features and training outcomes only",
+    "ridge_lambda": 1.0
+  },
+  "uncertainty": {
+    "coverage_count": 19,
+    "coverage_fraction": 0.95,
+    "interval_level": 0.9,
+    "interval_misses": [
+      "heldout-desktop-03"
+    ],
+    "max_sigma_log_ratio": 0.11999605631802933,
+    "mean_sigma_log_ratio": 0.03951323884185851,
+    "method": "ridge regression + 200-resample bootstrap parameter sigma combined with training residual sigma; 90% normal interval"
+  }
+}

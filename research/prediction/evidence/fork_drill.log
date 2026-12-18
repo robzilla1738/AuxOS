@@ -1,0 +1,4 @@
+FORK_DRILL status=pass_simulated prediction_scope=simulated_benchmark heldout=20 correct=18/20 threshold=16 errors=2 interval_coverage=19/20 interval_level=0.90
+FORK_ERROR comparison_id=heldout-scheduler-02 kind=scheduler predicted=increase actual=decrease predicted_change_pct=0.354 actual_change_pct=-0.177 sigma=0.0053 interval90=[-0.0051,0.0122]
+FORK_ERROR comparison_id=heldout-scheduler-05 kind=scheduler predicted=decrease actual=increase predicted_change_pct=-0.041 actual_change_pct=0.323 sigma=0.0033 interval90=[-0.0058,0.0050]
+FORK_INTERVAL_MISSES heldout-desktop-03

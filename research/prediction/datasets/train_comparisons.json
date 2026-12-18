@@ -1,0 +1,3919 @@
+{
+  "comparisons": [
+    {
+      "baseline_revision": {
+        "balance_interval_ms": 5.2,
+        "cache_affinity": 0.569,
+        "kind": "scheduler",
+        "preempt_cost_us": 62.3,
+        "quantum_ms": 12.4,
+        "revision": "base-train-scheduler-01"
+      },
+      "candidate_revision": {
+        "balance_interval_ms": 5.2,
+        "cache_affinity": 0.569,
+        "kind": "scheduler",
+        "preempt_cost_us": 88.8,
+        "quantum_ms": 13.2,
+        "revision": "cand-train-scheduler-01"
+      },
+      "comparison_id": "train-scheduler-01",
+      "kind": "scheduler",
+      "observed": {
+        "baseline_primary_metric": 13.178852542914944,
+        "blocked_effects": 2,
+        "candidate_primary_metric": 13.189449328867703,
+        "direction": "increase",
+        "log_ratio": 0.0008037519120314891,
+        "lower_is_better": true,
+        "primary_metric_name": "p50_scheduling_latency_ms"
+      },
+      "snapshot": {
+        "hardware": {
+          "cache_mb": 12,
+          "clock_ghz": 2.77,
+          "cpu_cores": 12,
+          "hardware_id": "hw-train-scheduler-06",
+          "kind": "scheduler",
+          "thermal_headroom": 0.86
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 1.00254
+          }
+        },
+        "workload": {
+          "burstiness": 0.596,
+          "io_fraction": 0.069,
+          "kind": "scheduler",
+          "locality": 0.538,
+          "mean_runtime_ms": 10.3,
+          "seed": 20261219,
+          "tasks": 212
+        }
+      },
+      "snapshot_id": "d0b3dee1f5dc0dbd30a931bc12be76a46ce8cab3116a74baed2174e095ac0fb6"
+    },
+    {
+      "baseline_revision": {
+        "balance_interval_ms": 5.0,
+        "cache_affinity": 0.433,
+        "kind": "scheduler",
+        "preempt_cost_us": 89.5,
+        "quantum_ms": 3.8,
+        "revision": "base-train-scheduler-02"
+      },
+      "candidate_revision": {
+        "balance_interval_ms": 7.9,
+        "cache_affinity": 0.433,
+        "kind": "scheduler",
+        "preempt_cost_us": 89.5,
+        "quantum_ms": 5.2,
+        "revision": "cand-train-scheduler-02"
+      },
+      "comparison_id": "train-scheduler-02",
+      "kind": "scheduler",
+      "observed": {
+        "baseline_primary_metric": 21.52881420610111,
+        "blocked_effects": 2,
+        "candidate_primary_metric": 21.429828166694648,
+        "direction": "decrease",
+        "log_ratio": -0.004608442405328132,
+        "lower_is_better": true,
+        "primary_metric_name": "p50_scheduling_latency_ms"
+      },
+      "snapshot": {
+        "hardware": {
+          "cache_mb": 12,
+          "clock_ghz": 2.77,
+          "cpu_cores": 12,
+          "hardware_id": "hw-train-scheduler-06",
+          "kind": "scheduler",
+          "thermal_headroom": 0.86
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 1.0032
+          }
+        },
+        "workload": {
+          "burstiness": 0.39,
+          "io_fraction": 0.062,
+          "kind": "scheduler",
+          "locality": 0.565,
+          "mean_runtime_ms": 17.13,
+          "seed": 20261220,
+          "tasks": 193
+        }
+      },
+      "snapshot_id": "6fc3ae84b1b037ffc4930c39d74f4318922941d42e3df6b600cddd87fc1bf190"
+    },
+    {
+      "baseline_revision": {
+        "balance_interval_ms": 33.9,
+        "cache_affinity": 0.478,
+        "kind": "scheduler",
+        "preempt_cost_us": 47.8,
+        "quantum_ms": 3.1,
+        "revision": "base-train-scheduler-03"
+      },
+      "candidate_revision": {
+        "balance_interval_ms": 33.9,
+        "cache_affinity": 0.478,
+        "kind": "scheduler",
+        "preempt_cost_us": 47.8,
+        "quantum_ms": 3.2,
+        "revision": "cand-train-scheduler-03"
+      },
+      "comparison_id": "train-scheduler-03",
+      "kind": "scheduler",
+      "observed": {
+        "baseline_primary_metric": 12.494191159383188,
+        "blocked_effects": 2,
+        "candidate_primary_metric": 12.48921603540411,
+        "direction": "decrease",
+        "log_ratio": -0.00039827426307805175,
+        "lower_is_better": true,
+        "primary_metric_name": "p50_scheduling_latency_ms"
+      },
+      "snapshot": {
+        "hardware": {
+          "cache_mb": 24,
+          "clock_ghz": 3.87,
+          "cpu_cores": 6,
+          "hardware_id": "hw-train-scheduler-07",
+          "kind": "scheduler",
+          "thermal_headroom": 0.88
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 1.00298
+          }
+        },
+        "workload": {
+          "burstiness": 0.519,
+          "io_fraction": 0.298,
+          "kind": "scheduler",
+          "locality": 0.453,
+          "mean_runtime_ms": 12.22,
+          "seed": 20261221,
+          "tasks": 206
+        }
+      },
+      "snapshot_id": "88775c5f7fb455f143311897ff8b5e4b8469b751001a2504444aea0cc74449fc"
+    },
+    {
+      "baseline_revision": {
+        "balance_interval_ms": 5.4,
+        "cache_affinity": 0.717,
+        "kind": "scheduler",
+        "preempt_cost_us": 76.9,
+        "quantum_ms": 13.9,
+        "revision": "base-train-scheduler-04"
+      },
+      "candidate_revision": {
+        "balance_interval_ms": 6.3,
+        "cache_affinity": 0.717,
+        "kind": "scheduler",
+        "preempt_cost_us": 76.9,
+        "quantum_ms": 13.9,
+        "revision": "cand-train-scheduler-04"
+      },
+      "comparison_id": "train-scheduler-04",
+      "kind": "scheduler",
+      "observed": {
+        "baseline_primary_metric": 13.599444357608434,
+        "blocked_effects": 2,
+        "candidate_primary_metric": 13.638586878986633,
+        "direction": "increase",
+        "log_ratio": 0.0028741099518504645,
+        "lower_is_better": true,
+        "primary_metric_name": "p50_scheduling_latency_ms"
+      },
+      "snapshot": {
+        "hardware": {
+          "cache_mb": 24,
+          "clock_ghz": 3.87,
+          "cpu_cores": 6,
+          "hardware_id": "hw-train-scheduler-07",
+          "kind": "scheduler",
+          "thermal_headroom": 0.88
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 1.0022
+          }
+        },
+        "workload": {
+          "burstiness": 0.393,
+          "io_fraction": 0.071,
+          "kind": "scheduler",
+          "locality": 0.475,
+          "mean_runtime_ms": 15.83,
+          "seed": 20261222,
+          "tasks": 230
+        }
+      },
+      "snapshot_id": "39c362a396fb01162a73a5b8d0d03ed70707439bfed7bc23fff16bb532279f97"
+    },
+    {
+      "baseline_revision": {
+        "balance_interval_ms": 15.3,
+        "cache_affinity": 0.708,
+        "kind": "scheduler",
+        "preempt_cost_us": 75.7,
+        "quantum_ms": 5.0,
+        "revision": "base-train-scheduler-05"
+      },
+      "candidate_revision": {
+        "balance_interval_ms": 15.3,
+        "cache_affinity": 0.588,
+        "kind": "scheduler",
+        "preempt_cost_us": 75.7,
+        "quantum_ms": 4.0,
+        "revision": "cand-train-scheduler-05"
+      },
+      "comparison_id": "train-scheduler-05",
+      "kind": "scheduler",
+      "observed": {
+        "baseline_primary_metric": 13.830031684748937,
+        "blocked_effects": 2,
+        "candidate_primary_metric": 13.93810739571185,
+        "direction": "increase",
+        "log_ratio": 0.007784191542273806,
+        "lower_is_better": true,
+        "primary_metric_name": "p50_scheduling_latency_ms"
+      },
+      "snapshot": {
+        "hardware": {
+          "cache_mb": 24,
+          "clock_ghz": 3.62,
+          "cpu_cores": 4,
+          "hardware_id": "hw-train-scheduler-01",
+          "kind": "scheduler",
+          "thermal_headroom": 0.9
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 1.00337
+          }
+        },
+        "workload": {
+          "burstiness": 0.435,
+          "io_fraction": 0.252,
+          "kind": "scheduler",
+          "locality": 0.826,
+          "mean_runtime_ms": 14.62,
+          "seed": 20261223,
+          "tasks": 152
+        }
+      },
+      "snapshot_id": "9f1323af315b00f46f10209478a7413a2c18d5c992ecf28dc5c9284f7d2a6ae1"
+    },
+    {
+      "baseline_revision": {
+        "balance_interval_ms": 13.4,
+        "cache_affinity": 0.263,
+        "kind": "scheduler",
+        "preempt_cost_us": 41.0,
+        "quantum_ms": 8.5,
+        "revision": "base-train-scheduler-06"
+      },
+      "candidate_revision": {
+        "balance_interval_ms": 13.4,
+        "cache_affinity": 0.263,
+        "kind": "scheduler",
+        "preempt_cost_us": 41.0,
+        "quantum_ms": 8.9,
+        "revision": "cand-train-scheduler-06"
+      },
+      "comparison_id": "train-scheduler-06",
+      "kind": "scheduler",
+      "observed": {
+        "baseline_primary_metric": 12.598533760137105,
+        "blocked_effects": 2,
+        "candidate_primary_metric": 12.660583201424618,
+        "direction": "increase",
+        "log_ratio": 0.004913043175207198,
+        "lower_is_better": true,
+        "primary_metric_name": "p50_scheduling_latency_ms"
+      },
+      "snapshot": {
+        "hardware": {
+          "cache_mb": 24,
+          "clock_ghz": 3.62,
+          "cpu_cores": 4,
+          "hardware_id": "hw-train-scheduler-01",
+          "kind": "scheduler",
+          "thermal_headroom": 0.9
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 1.00103
+          }
+        },
+        "workload": {
+          "burstiness": 0.311,
+          "io_fraction": 0.173,
+          "kind": "scheduler",
+          "locality": 0.494,
+          "mean_runtime_ms": 13.18,
+          "seed": 20261224,
+          "tasks": 182
+        }
+      },
+      "snapshot_id": "6dfe9e1abdda783c225c903ed5c592db2ae7268101e07d74286d80faef581818"
+    },
+    {
+      "baseline_revision": {
+        "balance_interval_ms": 39.3,
+        "cache_affinity": 0.638,
+        "kind": "scheduler",
+        "preempt_cost_us": 81.0,
+        "quantum_ms": 9.6,
+        "revision": "base-train-scheduler-07"
+      },
+      "candidate_revision": {
+        "balance_interval_ms": 39.3,
+        "cache_affinity": 0.638,
+        "kind": "scheduler",
+        "preempt_cost_us": 81.0,
+        "quantum_ms": 11.3,
+        "revision": "cand-train-scheduler-07"
+      },
+      "comparison_id": "train-scheduler-07",
+      "kind": "scheduler",
+      "observed": {
+        "baseline_primary_metric": 22.720187196112647,
+        "blocked_effects": 2,
+        "candidate_primary_metric": 22.794016903366646,
+        "direction": "increase",
+        "log_ratio": 0.0032442519196194774,
+        "lower_is_better": true,
+        "primary_metric_name": "p50_scheduling_latency_ms"
+      },
+      "snapshot": {
+        "hardware": {
+          "cache_mb": 24,
+          "clock_ghz": 2.47,
+          "cpu_cores": 16,
+          "hardware_id": "hw-train-scheduler-02",
+          "kind": "scheduler",
+          "thermal_headroom": 0.85
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 0.99982
+          }
+        },
+        "workload": {
+          "burstiness": 0.466,
+          "io_fraction": 0.149,
+          "kind": "scheduler",
+          "locality": 0.872,
+          "mean_runtime_ms": 16.49,
+          "seed": 20261225,
+          "tasks": 210
+        }
+      },
+      "snapshot_id": "ab498b30c2c1ea6b38c1f134bfea04854628a3dc30908115adad6894c82ee9c2"
+    },
+    {
+      "baseline_revision": {
+        "balance_interval_ms": 21.7,
+        "cache_affinity": 0.515,
+        "kind": "scheduler",
+        "preempt_cost_us": 34.1,
+        "quantum_ms": 8.1,
+        "revision": "base-train-scheduler-08"
+      },
+      "candidate_revision": {
+        "balance_interval_ms": 21.7,
+        "cache_affinity": 0.515,
+        "kind": "scheduler",
+        "preempt_cost_us": 34.1,
+        "quantum_ms": 10.0,
+        "revision": "cand-train-scheduler-08"
+      },
+      "comparison_id": "train-scheduler-08",
+      "kind": "scheduler",
+      "observed": {
+        "baseline_primary_metric": 10.400148810375677,
+        "blocked_effects": 2,
+        "candidate_primary_metric": 10.439292804464214,
+        "direction": "increase",
+        "log_ratio": 0.0037567263891781924,
+        "lower_is_better": true,
+        "primary_metric_name": "p50_scheduling_latency_ms"
+      },
+      "snapshot": {
+        "hardware": {
+          "cache_mb": 24,
+          "clock_ghz": 2.47,
+          "cpu_cores": 16,
+          "hardware_id": "hw-train-scheduler-02",
+          "kind": "scheduler",
+          "thermal_headroom": 0.85
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 1.00346
+          }
+        },
+        "workload": {
+          "burstiness": 0.356,
+          "io_fraction": 0.119,
+          "kind": "scheduler",
+          "locality": 0.65,
+          "mean_runtime_ms": 7.51,
+          "seed": 20261226,
+          "tasks": 175
+        }
+      },
+      "snapshot_id": "7d6c14efef3d6555b63656d5c4341b1954eaaf13278b5088d23b063fb6e97686"
+    },
+    {
+      "baseline_revision": {
+        "balance_interval_ms": 32.6,
+        "cache_affinity": 0.156,
+        "kind": "scheduler",
+        "preempt_cost_us": 23.2,
+        "quantum_ms": 13.7,
+        "revision": "base-train-scheduler-09"
+      },
+      "candidate_revision": {
+        "balance_interval_ms": 32.6,
+        "cache_affinity": 0.329,
+        "kind": "scheduler",
+        "preempt_cost_us": 23.2,
+        "quantum_ms": 13.7,
+        "revision": "cand-train-scheduler-09"
+      },
+      "comparison_id": "train-scheduler-09",
+      "kind": "scheduler",
+      "observed": {
+        "baseline_primary_metric": 17.35571822508671,
+        "blocked_effects": 2,
+        "candidate_primary_metric": 17.17096199377272,
+        "direction": "decrease",
+        "log_ratio": -0.010702331856771018,
+        "lower_is_better": true,
+        "primary_metric_name": "p50_scheduling_latency_ms"
+      },
+      "snapshot": {
+        "hardware": {
+          "cache_mb": 24,
+          "clock_ghz": 2.47,
+          "cpu_cores": 16,
+          "hardware_id": "hw-train-scheduler-02",
+          "kind": "scheduler",
+          "thermal_headroom": 0.85
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 1.00388
+          }
+        },
+        "workload": {
+          "burstiness": 0.375,
+          "io_fraction": 0.145,
+          "kind": "scheduler",
+          "locality": 0.466,
+          "mean_runtime_ms": 12.06,
+          "seed": 20261227,
+          "tasks": 227
+        }
+      },
+      "snapshot_id": "695c8d1390b8cb40772fae6d7d9a6a27511d984f7523b2423825c84a4aced5a6"
+    },
+    {
+      "baseline_revision": {
+        "balance_interval_ms": 4.1,
+        "cache_affinity": 0.15,
+        "kind": "scheduler",
+        "preempt_cost_us": 49.1,
+        "quantum_ms": 9.6,
+        "revision": "base-train-scheduler-10"
+      },
+      "candidate_revision": {
+        "balance_interval_ms": 6.1,
+        "cache_affinity": 0.15,
+        "kind": "scheduler",
+        "preempt_cost_us": 49.1,
+        "quantum_ms": 9.6,
+        "revision": "cand-train-scheduler-10"
+      },
+      "comparison_id": "train-scheduler-10",
+      "kind": "scheduler",
+      "observed": {
+        "baseline_primary_metric": 5.314770716871647,
+        "blocked_effects": 2,
+        "candidate_primary_metric": 5.360855379561392,
+        "direction": "increase",
+        "log_ratio": 0.008633676102377733,
+        "lower_is_better": true,
+        "primary_metric_name": "p50_scheduling_latency_ms"
+      },
+      "snapshot": {
+        "hardware": {
+          "cache_mb": 24,
+          "clock_ghz": 3.87,
+          "cpu_cores": 6,
+          "hardware_id": "hw-train-scheduler-07",
+          "kind": "scheduler",
+          "thermal_headroom": 0.88
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 1.00017
+          }
+        },
+        "workload": {
+          "burstiness": 0.609,
+          "io_fraction": 0.118,
+          "kind": "scheduler",
+          "locality": 0.816,
+          "mean_runtime_ms": 5.96,
+          "seed": 20261228,
+          "tasks": 124
+        }
+      },
+      "snapshot_id": "227628f23c228676c6329c1a943fa72980dc5bc14e503dbacfb16c56322a9339"
+    },
+    {
+      "baseline_revision": {
+        "balance_interval_ms": 33.9,
+        "cache_affinity": 0.844,
+        "kind": "scheduler",
+        "preempt_cost_us": 36.8,
+        "quantum_ms": 9.9,
+        "revision": "base-train-scheduler-11"
+      },
+      "candidate_revision": {
+        "balance_interval_ms": 20.4,
+        "cache_affinity": 0.844,
+        "kind": "scheduler",
+        "preempt_cost_us": 36.8,
+        "quantum_ms": 9.9,
+        "revision": "cand-train-scheduler-11"
+      },
+      "comparison_id": "train-scheduler-11",
+      "kind": "scheduler",
+      "observed": {
+        "baseline_primary_metric": 18.2072458759647,
+        "blocked_effects": 2,
+        "candidate_primary_metric": 18.107724985770105,
+        "direction": "decrease",
+        "log_ratio": -0.005480997890288331,
+        "lower_is_better": true,
+        "primary_metric_name": "p50_scheduling_latency_ms"
+      },
+      "snapshot": {
+        "hardware": {
+          "cache_mb": 12,
+          "clock_ghz": 2.71,
+          "cpu_cores": 6,
+          "hardware_id": "hw-train-scheduler-04",
+          "kind": "scheduler",
+          "thermal_headroom": 0.99
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 1.0025
+          }
+        },
+        "workload": {
+          "burstiness": 0.478,
+          "io_fraction": 0.303,
+          "kind": "scheduler",
+          "locality": 0.569,
+          "mean_runtime_ms": 13.53,
+          "seed": 20261229,
+          "tasks": 216
+        }
+      },
+      "snapshot_id": "c29617a4e155f92697db8e57f8bab7acdce1bb299caad9cdae166b8c2d049b5e"
+    },
+    {
+      "baseline_revision": {
+        "balance_interval_ms": 34.9,
+        "cache_affinity": 0.282,
+        "kind": "scheduler",
+        "preempt_cost_us": 65.6,
+        "quantum_ms": 13.9,
+        "revision": "base-train-scheduler-12"
+      },
+      "candidate_revision": {
+        "balance_interval_ms": 34.9,
+        "cache_affinity": 0.493,
+        "kind": "scheduler",
+        "preempt_cost_us": 65.6,
+        "quantum_ms": 13.9,
+        "revision": "cand-train-scheduler-12"
+      },
+      "comparison_id": "train-scheduler-12",
+      "kind": "scheduler",
+      "observed": {
+        "baseline_primary_metric": 16.224355325017502,
+        "blocked_effects": 2,
+        "candidate_primary_metric": 16.012040399566814,
+        "direction": "decrease",
+        "log_ratio": -0.013172564158023446,
+        "lower_is_better": true,
+        "primary_metric_name": "p50_scheduling_latency_ms"
+      },
+      "snapshot": {
+        "hardware": {
+          "cache_mb": 24,
+          "clock_ghz": 2.93,
+          "cpu_cores": 8,
+          "hardware_id": "hw-train-scheduler-05",
+          "kind": "scheduler",
+          "thermal_headroom": 0.93
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 0.99788
+          }
+        },
+        "workload": {
+          "burstiness": 0.484,
+          "io_fraction": 0.081,
+          "kind": "scheduler",
+          "locality": 0.845,
+          "mean_runtime_ms": 13.52,
+          "seed": 20261230,
+          "tasks": 152
+        }
+      },
+      "snapshot_id": "1edcf7d02c40177bafe579aa844e12a20e28e0c7f28425d8cd1a401f32a4e77a"
+    },
+    {
+      "baseline_revision": {
+        "balance_interval_ms": 19.6,
+        "cache_affinity": 0.641,
+        "kind": "scheduler",
+        "preempt_cost_us": 50.7,
+        "quantum_ms": 12.7,
+        "revision": "base-train-scheduler-13"
+      },
+      "candidate_revision": {
+        "balance_interval_ms": 29.1,
+        "cache_affinity": 0.641,
+        "kind": "scheduler",
+        "preempt_cost_us": 50.7,
+        "quantum_ms": 12.7,
+        "revision": "cand-train-scheduler-13"
+      },
+      "comparison_id": "train-scheduler-13",
+      "kind": "scheduler",
+      "observed": {
+        "baseline_primary_metric": 9.427433468422887,
+        "blocked_effects": 2,
+        "candidate_primary_metric": 9.588920368155653,
+        "direction": "increase",
+        "log_ratio": 0.01698441069357344,
+        "lower_is_better": true,
+        "primary_metric_name": "p50_scheduling_latency_ms"
+      },
+      "snapshot": {
+        "hardware": {
+          "cache_mb": 12,
+          "clock_ghz": 2.71,
+          "cpu_cores": 6,
+          "hardware_id": "hw-train-scheduler-04",
+          "kind": "scheduler",
+          "thermal_headroom": 0.99
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 0.99946
+          }
+        },
+        "workload": {
+          "burstiness": 0.806,
+          "io_fraction": 0.323,
+          "kind": "scheduler",
+          "locality": 0.6,
+          "mean_runtime_ms": 6.49,
+          "seed": 20261231,
+          "tasks": 233
+        }
+      },
+      "snapshot_id": "739a5ddf5fb539625b05c46a9d3ed559de515ffa564e8d1592f040b9d4600663"
+    },
+    {
+      "baseline_revision": {
+        "balance_interval_ms": 19.4,
+        "cache_affinity": 0.656,
+        "kind": "scheduler",
+        "preempt_cost_us": 63.8,
+        "quantum_ms": 6.8,
+        "revision": "base-train-scheduler-14"
+      },
+      "candidate_revision": {
+        "balance_interval_ms": 19.4,
+        "cache_affinity": 0.656,
+        "kind": "scheduler",
+        "preempt_cost_us": 62.7,
+        "quantum_ms": 6.8,
+        "revision": "cand-train-scheduler-14"
+      },
+      "comparison_id": "train-scheduler-14",
+      "kind": "scheduler",
+      "observed": {
+        "baseline_primary_metric": 11.306582342523946,
+        "blocked_effects": 2,
+        "candidate_primary_metric": 11.282521981011481,
+        "direction": "decrease",
+        "log_ratio": -0.0021302633576548323,
+        "lower_is_better": true,
+        "primary_metric_name": "p50_scheduling_latency_ms"
+      },
+      "snapshot": {
+        "hardware": {
+          "cache_mb": 24,
+          "clock_ghz": 2.93,
+          "cpu_cores": 8,
+          "hardware_id": "hw-train-scheduler-05",
+          "kind": "scheduler",
+          "thermal_headroom": 0.93
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 0.99829
+          }
+        },
+        "workload": {
+          "burstiness": 0.249,
+          "io_fraction": 0.247,
+          "kind": "scheduler",
+          "locality": 0.899,
+          "mean_runtime_ms": 9.98,
+          "seed": 20261232,
+          "tasks": 219
+        }
+      },
+      "snapshot_id": "44752ee594689b60230151e3cb3974ee290a2693c95e9defb57e0adf8adb2d65"
+    },
+    {
+      "baseline_revision": {
+        "balance_interval_ms": 8.6,
+        "cache_affinity": 0.389,
+        "kind": "scheduler",
+        "preempt_cost_us": 77.9,
+        "quantum_ms": 5.2,
+        "revision": "base-train-scheduler-15"
+      },
+      "candidate_revision": {
+        "balance_interval_ms": 13.7,
+        "cache_affinity": 0.389,
+        "kind": "scheduler",
+        "preempt_cost_us": 77.9,
+        "quantum_ms": 5.2,
+        "revision": "cand-train-scheduler-15"
+      },
+      "comparison_id": "train-scheduler-15",
+      "kind": "scheduler",
+      "observed": {
+        "baseline_primary_metric": 6.859890991735652,
+        "blocked_effects": 2,
+        "candidate_primary_metric": 6.9217679033394415,
+        "direction": "increase",
+        "log_ratio": 0.008979663167988847,
+        "lower_is_better": true,
+        "primary_metric_name": "p50_scheduling_latency_ms"
+      },
+      "snapshot": {
+        "hardware": {
+          "cache_mb": 24,
+          "clock_ghz": 3.62,
+          "cpu_cores": 4,
+          "hardware_id": "hw-train-scheduler-01",
+          "kind": "scheduler",
+          "thermal_headroom": 0.9
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 1.00291
+          }
+        },
+        "workload": {
+          "burstiness": 0.396,
+          "io_fraction": 0.347,
+          "kind": "scheduler",
+          "locality": 0.314,
+          "mean_runtime_ms": 6.46,
+          "seed": 20261233,
+          "tasks": 214
+        }
+      },
+      "snapshot_id": "543193f1a11b56594f2f23b3893da4d9f756aa864a7a52c35ee4a3c9466b4a31"
+    },
+    {
+      "baseline_revision": {
+        "balance_interval_ms": 27.1,
+        "cache_affinity": 0.392,
+        "kind": "scheduler",
+        "preempt_cost_us": 49.7,
+        "quantum_ms": 10.7,
+        "revision": "base-train-scheduler-16"
+      },
+      "candidate_revision": {
+        "balance_interval_ms": 19.6,
+        "cache_affinity": 0.512,
+        "kind": "scheduler",
+        "preempt_cost_us": 49.7,
+        "quantum_ms": 10.7,
+        "revision": "cand-train-scheduler-16"
+      },
+      "comparison_id": "train-scheduler-16",
+      "kind": "scheduler",
+      "observed": {
+        "baseline_primary_metric": 11.40706487520496,
+        "blocked_effects": 2,
+        "candidate_primary_metric": 11.272368314948348,
+        "direction": "decrease",
+        "log_ratio": -0.011878440073938732,
+        "lower_is_better": true,
+        "primary_metric_name": "p50_scheduling_latency_ms"
+      },
+      "snapshot": {
+        "hardware": {
+          "cache_mb": 32,
+          "clock_ghz": 2.23,
+          "cpu_cores": 10,
+          "hardware_id": "hw-train-scheduler-00",
+          "kind": "scheduler",
+          "thermal_headroom": 0.78
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 1.00078
+          }
+        },
+        "workload": {
+          "burstiness": 0.601,
+          "io_fraction": 0.266,
+          "kind": "scheduler",
+          "locality": 0.45,
+          "mean_runtime_ms": 7.14,
+          "seed": 20261234,
+          "tasks": 186
+        }
+      },
+      "snapshot_id": "76a997e46d41034a22fb220ee8df6a0d4d83b8a6300a55059daf73d0b8fa62be"
+    },
+    {
+      "baseline_revision": {
+        "balance_interval_ms": 4.1,
+        "cache_affinity": 0.76,
+        "kind": "scheduler",
+        "preempt_cost_us": 59.8,
+        "quantum_ms": 6.5,
+        "revision": "base-train-scheduler-17"
+      },
+      "candidate_revision": {
+        "balance_interval_ms": 6.1,
+        "cache_affinity": 0.76,
+        "kind": "scheduler",
+        "preempt_cost_us": 59.8,
+        "quantum_ms": 6.5,
+        "revision": "cand-train-scheduler-17"
+      },
+      "comparison_id": "train-scheduler-17",
+      "kind": "scheduler",
+      "observed": {
+        "baseline_primary_metric": 5.284954600078417,
+        "blocked_effects": 2,
+        "candidate_primary_metric": 5.346685622793788,
+        "direction": "increase",
+        "log_ratio": 0.011612830224189076,
+        "lower_is_better": true,
+        "primary_metric_name": "p50_scheduling_latency_ms"
+      },
+      "snapshot": {
+        "hardware": {
+          "cache_mb": 24,
+          "clock_ghz": 3.87,
+          "cpu_cores": 6,
+          "hardware_id": "hw-train-scheduler-07",
+          "kind": "scheduler",
+          "thermal_headroom": 0.88
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 1.00324
+          }
+        },
+        "workload": {
+          "burstiness": 0.675,
+          "io_fraction": 0.089,
+          "kind": "scheduler",
+          "locality": 0.793,
+          "mean_runtime_ms": 5.86,
+          "seed": 20261235,
+          "tasks": 141
+        }
+      },
+      "snapshot_id": "113d644680c3745ae3fb8063cc98fe6ddcc0989569c6dbbba7bcf90c42828c7f"
+    },
+    {
+      "baseline_revision": {
+        "balance_interval_ms": 39.5,
+        "cache_affinity": 0.196,
+        "kind": "scheduler",
+        "preempt_cost_us": 24.3,
+        "quantum_ms": 12.7,
+        "revision": "base-train-scheduler-18"
+      },
+      "candidate_revision": {
+        "balance_interval_ms": 39.7,
+        "cache_affinity": 0.196,
+        "kind": "scheduler",
+        "preempt_cost_us": 31.3,
+        "quantum_ms": 12.7,
+        "revision": "cand-train-scheduler-18"
+      },
+      "comparison_id": "train-scheduler-18",
+      "kind": "scheduler",
+      "observed": {
+        "baseline_primary_metric": 8.187372747444872,
+        "blocked_effects": 2,
+        "candidate_primary_metric": 8.162250789337685,
+        "direction": "decrease",
+        "log_ratio": -0.0030730955757448134,
+        "lower_is_better": true,
+        "primary_metric_name": "p50_scheduling_latency_ms"
+      },
+      "snapshot": {
+        "hardware": {
+          "cache_mb": 24,
+          "clock_ghz": 3.87,
+          "cpu_cores": 6,
+          "hardware_id": "hw-train-scheduler-07",
+          "kind": "scheduler",
+          "thermal_headroom": 0.88
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 1.00303
+          }
+        },
+        "workload": {
+          "burstiness": 0.814,
+          "io_fraction": 0.115,
+          "kind": "scheduler",
+          "locality": 0.659,
+          "mean_runtime_ms": 7.9,
+          "seed": 20261236,
+          "tasks": 128
+        }
+      },
+      "snapshot_id": "7db6965f4ec7833d4c414101e531d1bd39c5081b942f93be06b9be0e52b10055"
+    },
+    {
+      "baseline_revision": {
+        "balance_interval_ms": 14.6,
+        "cache_affinity": 0.734,
+        "kind": "scheduler",
+        "preempt_cost_us": 48.9,
+        "quantum_ms": 9.6,
+        "revision": "base-train-scheduler-19"
+      },
+      "candidate_revision": {
+        "balance_interval_ms": 14.6,
+        "cache_affinity": 0.614,
+        "kind": "scheduler",
+        "preempt_cost_us": 48.9,
+        "quantum_ms": 9.6,
+        "revision": "cand-train-scheduler-19"
+      },
+      "comparison_id": "train-scheduler-19",
+      "kind": "scheduler",
+      "observed": {
+        "baseline_primary_metric": 13.231077178598994,
+        "blocked_effects": 2,
+        "candidate_primary_metric": 13.32769471357647,
+        "direction": "increase",
+        "log_ratio": 0.00727578531040339,
+        "lower_is_better": true,
+        "primary_metric_name": "p50_scheduling_latency_ms"
+      },
+      "snapshot": {
+        "hardware": {
+          "cache_mb": 24,
+          "clock_ghz": 2.47,
+          "cpu_cores": 16,
+          "hardware_id": "hw-train-scheduler-02",
+          "kind": "scheduler",
+          "thermal_headroom": 0.85
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 0.99883
+          }
+        },
+        "workload": {
+          "burstiness": 0.202,
+          "io_fraction": 0.232,
+          "kind": "scheduler",
+          "locality": 0.63,
+          "mean_runtime_ms": 9.88,
+          "seed": 20261237,
+          "tasks": 211
+        }
+      },
+      "snapshot_id": "ef4146fede94fa401956fb36e0984056197da06158c1097f68cfb3f430857c0c"
+    },
+    {
+      "baseline_revision": {
+        "balance_interval_ms": 22.2,
+        "cache_affinity": 0.611,
+        "kind": "scheduler",
+        "preempt_cost_us": 37.3,
+        "quantum_ms": 9.2,
+        "revision": "base-train-scheduler-20"
+      },
+      "candidate_revision": {
+        "balance_interval_ms": 30.3,
+        "cache_affinity": 0.692,
+        "kind": "scheduler",
+        "preempt_cost_us": 37.3,
+        "quantum_ms": 9.2,
+        "revision": "cand-train-scheduler-20"
+      },
+      "comparison_id": "train-scheduler-20",
+      "kind": "scheduler",
+      "observed": {
+        "baseline_primary_metric": 24.821493739969352,
+        "blocked_effects": 2,
+        "candidate_primary_metric": 24.991148737477715,
+        "direction": "increase",
+        "log_ratio": 0.006811750795323469,
+        "lower_is_better": true,
+        "primary_metric_name": "p50_scheduling_latency_ms"
+      },
+      "snapshot": {
+        "hardware": {
+          "cache_mb": 12,
+          "clock_ghz": 2.71,
+          "cpu_cores": 6,
+          "hardware_id": "hw-train-scheduler-04",
+          "kind": "scheduler",
+          "thermal_headroom": 0.99
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 0.99828
+          }
+        },
+        "workload": {
+          "burstiness": 0.596,
+          "io_fraction": 0.279,
+          "kind": "scheduler",
+          "locality": 0.354,
+          "mean_runtime_ms": 17.7,
+          "seed": 20261238,
+          "tasks": 130
+        }
+      },
+      "snapshot_id": "5a3cb840d97ab3eae79c61949cbc7579052190d5d982052852cdbdad36fa7deb"
+    },
+    {
+      "baseline_revision": {
+        "balance_interval_ms": 30.5,
+        "cache_affinity": 0.44,
+        "kind": "scheduler",
+        "preempt_cost_us": 79.0,
+        "quantum_ms": 8.6,
+        "revision": "base-train-scheduler-21"
+      },
+      "candidate_revision": {
+        "balance_interval_ms": 29.1,
+        "cache_affinity": 0.44,
+        "kind": "scheduler",
+        "preempt_cost_us": 79.0,
+        "quantum_ms": 8.6,
+        "revision": "cand-train-scheduler-21"
+      },
+      "comparison_id": "train-scheduler-21",
+      "kind": "scheduler",
+      "observed": {
+        "baseline_primary_metric": 14.03859823998266,
+        "blocked_effects": 2,
+        "candidate_primary_metric": 14.054025567947548,
+        "direction": "increase",
+        "log_ratio": 0.0010983188769553226,
+        "lower_is_better": true,
+        "primary_metric_name": "p50_scheduling_latency_ms"
+      },
+      "snapshot": {
+        "hardware": {
+          "cache_mb": 12,
+          "clock_ghz": 2.77,
+          "cpu_cores": 12,
+          "hardware_id": "hw-train-scheduler-06",
+          "kind": "scheduler",
+          "thermal_headroom": 0.86
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 1.00226
+          }
+        },
+        "workload": {
+          "burstiness": 0.303,
+          "io_fraction": 0.115,
+          "kind": "scheduler",
+          "locality": 0.372,
+          "mean_runtime_ms": 11.96,
+          "seed": 20261239,
+          "tasks": 231
+        }
+      },
+      "snapshot_id": "7226c26bafa3b7c154d26db1c2d745e6cb8f8ce61f85617f149cb55c90f98920"
+    },
+    {
+      "baseline_revision": {
+        "balance_interval_ms": 7.8,
+        "cache_affinity": 0.514,
+        "kind": "scheduler",
+        "preempt_cost_us": 68.8,
+        "quantum_ms": 4.0,
+        "revision": "base-train-scheduler-22"
+      },
+      "candidate_revision": {
+        "balance_interval_ms": 7.8,
+        "cache_affinity": 0.272,
+        "kind": "scheduler",
+        "preempt_cost_us": 68.8,
+        "quantum_ms": 4.0,
+        "revision": "cand-train-scheduler-22"
+      },
+      "comparison_id": "train-scheduler-22",
+      "kind": "scheduler",
+      "observed": {
+        "baseline_primary_metric": 19.872275647069863,
+        "blocked_effects": 2,
+        "candidate_primary_metric": 20.006067874089442,
+        "direction": "increase",
+        "log_ratio": 0.006710044460317945,
+        "lower_is_better": true,
+        "primary_metric_name": "p50_scheduling_latency_ms"
+      },
+      "snapshot": {
+        "hardware": {
+          "cache_mb": 12,
+          "clock_ghz": 2.77,
+          "cpu_cores": 12,
+          "hardware_id": "hw-train-scheduler-06",
+          "kind": "scheduler",
+          "thermal_headroom": 0.86
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 1.00268
+          }
+        },
+        "workload": {
+          "burstiness": 0.577,
+          "io_fraction": 0.331,
+          "kind": "scheduler",
+          "locality": 0.459,
+          "mean_runtime_ms": 14.45,
+          "seed": 20261240,
+          "tasks": 192
+        }
+      },
+      "snapshot_id": "b210c7e67df29e6bbc6c787c3e1526c45dc7e993245f6eff0b0820d118ac108e"
+    },
+    {
+      "baseline_revision": {
+        "balance_interval_ms": 38.8,
+        "cache_affinity": 0.503,
+        "kind": "scheduler",
+        "preempt_cost_us": 78.1,
+        "quantum_ms": 9.4,
+        "revision": "base-train-scheduler-23"
+      },
+      "candidate_revision": {
+        "balance_interval_ms": 38.8,
+        "cache_affinity": 0.219,
+        "kind": "scheduler",
+        "preempt_cost_us": 78.1,
+        "quantum_ms": 9.4,
+        "revision": "cand-train-scheduler-23"
+      },
+      "comparison_id": "train-scheduler-23",
+      "kind": "scheduler",
+      "observed": {
+        "baseline_primary_metric": 13.2410020847875,
+        "blocked_effects": 2,
+        "candidate_primary_metric": 13.402208372359537,
+        "direction": "increase",
+        "log_ratio": 0.012101263478614802,
+        "lower_is_better": true,
+        "primary_metric_name": "p50_scheduling_latency_ms"
+      },
+      "snapshot": {
+        "hardware": {
+          "cache_mb": 24,
+          "clock_ghz": 3.62,
+          "cpu_cores": 4,
+          "hardware_id": "hw-train-scheduler-01",
+          "kind": "scheduler",
+          "thermal_headroom": 0.9
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 0.99884
+          }
+        },
+        "workload": {
+          "burstiness": 0.555,
+          "io_fraction": 0.303,
+          "kind": "scheduler",
+          "locality": 0.433,
+          "mean_runtime_ms": 11.84,
+          "seed": 20261241,
+          "tasks": 214
+        }
+      },
+      "snapshot_id": "09235dceefdf6305e0e8b37d03304f3af0daf50dc153aef50b25572d236a153b"
+    },
+    {
+      "baseline_revision": {
+        "balance_interval_ms": 24.3,
+        "cache_affinity": 0.62,
+        "kind": "scheduler",
+        "preempt_cost_us": 76.8,
+        "quantum_ms": 4.6,
+        "revision": "base-train-scheduler-24"
+      },
+      "candidate_revision": {
+        "balance_interval_ms": 30.1,
+        "cache_affinity": 0.62,
+        "kind": "scheduler",
+        "preempt_cost_us": 76.8,
+        "quantum_ms": 4.6,
+        "revision": "cand-train-scheduler-24"
+      },
+      "comparison_id": "train-scheduler-24",
+      "kind": "scheduler",
+      "observed": {
+        "baseline_primary_metric": 7.578664085059904,
+        "blocked_effects": 2,
+        "candidate_primary_metric": 7.569941437283141,
+        "direction": "decrease",
+        "log_ratio": -0.0011516107839630377,
+        "lower_is_better": true,
+        "primary_metric_name": "p50_scheduling_latency_ms"
+      },
+      "snapshot": {
+        "hardware": {
+          "cache_mb": 64,
+          "clock_ghz": 3.57,
+          "cpu_cores": 10,
+          "hardware_id": "hw-train-scheduler-03",
+          "kind": "scheduler",
+          "thermal_headroom": 0.86
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 1.00217
+          }
+        },
+        "workload": {
+          "burstiness": 0.24,
+          "io_fraction": 0.216,
+          "kind": "scheduler",
+          "locality": 0.591,
+          "mean_runtime_ms": 7.91,
+          "seed": 20261242,
+          "tasks": 207
+        }
+      },
+      "snapshot_id": "6551ee047a5c49c0b19834c203e977cb4b8c8ff97e6a59389ecaf2d1b20764d9"
+    },
+    {
+      "baseline_revision": {
+        "fused_kernels": 1,
+        "kind": "model",
+        "kv_cache_retention": 0.475,
+        "revision": "base-train-model-01",
+        "speculative_tokens": 0,
+        "weight_bits": 8
+      },
+      "candidate_revision": {
+        "fused_kernels": 0,
+        "kind": "model",
+        "kv_cache_retention": 0.475,
+        "revision": "cand-train-model-01",
+        "speculative_tokens": 0,
+        "weight_bits": 8
+      },
+      "comparison_id": "train-model-01",
+      "kind": "model",
+      "observed": {
+        "baseline_primary_metric": 35.90651785006514,
+        "blocked_effects": 2,
+        "candidate_primary_metric": 40.85159339509372,
+        "direction": "increase",
+        "log_ratio": 0.1290269918180336,
+        "lower_is_better": true,
+        "primary_metric_name": "p50_request_latency_ms"
+      },
+      "snapshot": {
+        "hardware": {
+          "hardware_id": "hw-train-model-02",
+          "kind": "model",
+          "mem_bandwidth_gbps": 106.2,
+          "npu_tops": 26.3,
+          "power_limit_w": 57.7,
+          "sram_mb": 8
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 0.99969
+          }
+        },
+        "workload": {
+          "batch_size": 1,
+          "cache_reuse": 0.197,
+          "context_len": 3457,
+          "kind": "model",
+          "output_tokens": 50,
+          "prompt_tokens": 330,
+          "requests": 31,
+          "seed": 20261243
+        }
+      },
+      "snapshot_id": "bcfb83f89816a923e9fb2f0fda644afc60d73c86e7c2eee87806319afac8e5dd"
+    },
+    {
+      "baseline_revision": {
+        "fused_kernels": 1,
+        "kind": "model",
+        "kv_cache_retention": 0.693,
+        "revision": "base-train-model-02",
+        "speculative_tokens": 1,
+        "weight_bits": 16
+      },
+      "candidate_revision": {
+        "fused_kernels": 0,
+        "kind": "model",
+        "kv_cache_retention": 0.693,
+        "revision": "cand-train-model-02",
+        "speculative_tokens": 1,
+        "weight_bits": 6
+      },
+      "comparison_id": "train-model-02",
+      "kind": "model",
+      "observed": {
+        "baseline_primary_metric": 31.395715555387333,
+        "blocked_effects": 2,
+        "candidate_primary_metric": 18.106706456116477,
+        "direction": "decrease",
+        "log_ratio": -0.550389044241105,
+        "lower_is_better": true,
+        "primary_metric_name": "p50_request_latency_ms"
+      },
+      "snapshot": {
+        "hardware": {
+          "hardware_id": "hw-train-model-01",
+          "kind": "model",
+          "mem_bandwidth_gbps": 57.7,
+          "npu_tops": 59.0,
+          "power_limit_w": 43.2,
+          "sram_mb": 64
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 0.99989
+          }
+        },
+        "workload": {
+          "batch_size": 4,
+          "cache_reuse": 0.509,
+          "context_len": 3297,
+          "kind": "model",
+          "output_tokens": 99,
+          "prompt_tokens": 165,
+          "requests": 48,
+          "seed": 20261244
+        }
+      },
+      "snapshot_id": "58709aaf9b1de655cc62cf6259c877929e4d5a225284537134162a0378a24051"
+    },
+    {
+      "baseline_revision": {
+        "fused_kernels": 0,
+        "kind": "model",
+        "kv_cache_retention": 0.9,
+        "revision": "base-train-model-03",
+        "speculative_tokens": 0,
+        "weight_bits": 16
+      },
+      "candidate_revision": {
+        "fused_kernels": 0,
+        "kind": "model",
+        "kv_cache_retention": 0.965,
+        "revision": "cand-train-model-03",
+        "speculative_tokens": 0,
+        "weight_bits": 16
+      },
+      "comparison_id": "train-model-03",
+      "kind": "model",
+      "observed": {
+        "baseline_primary_metric": 82.38343257504252,
+        "blocked_effects": 2,
+        "candidate_primary_metric": 81.47525250635748,
+        "direction": "decrease",
+        "log_ratio": -0.011085031810454228,
+        "lower_is_better": true,
+        "primary_metric_name": "p50_request_latency_ms"
+      },
+      "snapshot": {
+        "hardware": {
+          "hardware_id": "hw-train-model-05",
+          "kind": "model",
+          "mem_bandwidth_gbps": 106.1,
+          "npu_tops": 13.4,
+          "power_limit_w": 62.2,
+          "sram_mb": 12
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 0.99659
+          }
+        },
+        "workload": {
+          "batch_size": 5,
+          "cache_reuse": 0.154,
+          "context_len": 4062,
+          "kind": "model",
+          "output_tokens": 108,
+          "prompt_tokens": 424,
+          "requests": 24,
+          "seed": 20261245
+        }
+      },
+      "snapshot_id": "d766a949de8d46625c82b63b2e1b6735d835895c27261476fdeaad83dc74bad1"
+    },
+    {
+      "baseline_revision": {
+        "fused_kernels": 1,
+        "kind": "model",
+        "kv_cache_retention": 0.943,
+        "revision": "base-train-model-04",
+        "speculative_tokens": 1,
+        "weight_bits": 16
+      },
+      "candidate_revision": {
+        "fused_kernels": 1,
+        "kind": "model",
+        "kv_cache_retention": 0.943,
+        "revision": "cand-train-model-04",
+        "speculative_tokens": 3,
+        "weight_bits": 16
+      },
+      "comparison_id": "train-model-04",
+      "kind": "model",
+      "observed": {
+        "baseline_primary_metric": 60.71772368682549,
+        "blocked_effects": 2,
+        "candidate_primary_metric": 46.04811501464012,
+        "direction": "decrease",
+        "log_ratio": -0.2765488152822178,
+        "lower_is_better": true,
+        "primary_metric_name": "p50_request_latency_ms"
+      },
+      "snapshot": {
+        "hardware": {
+          "hardware_id": "hw-train-model-06",
+          "kind": "model",
+          "mem_bandwidth_gbps": 62.9,
+          "npu_tops": 38.7,
+          "power_limit_w": 50.8,
+          "sram_mb": 48
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 1.00293
+          }
+        },
+        "workload": {
+          "batch_size": 2,
+          "cache_reuse": 0.158,
+          "context_len": 2620,
+          "kind": "model",
+          "output_tokens": 158,
+          "prompt_tokens": 393,
+          "requests": 59,
+          "seed": 20261246
+        }
+      },
+      "snapshot_id": "67605aff6c13e52aed158845347d012676c5479de456dc2efa3595f31b358739"
+    },
+    {
+      "baseline_revision": {
+        "fused_kernels": 1,
+        "kind": "model",
+        "kv_cache_retention": 0.912,
+        "revision": "base-train-model-05",
+        "speculative_tokens": 2,
+        "weight_bits": 16
+      },
+      "candidate_revision": {
+        "fused_kernels": 1,
+        "kind": "model",
+        "kv_cache_retention": 0.688,
+        "revision": "cand-train-model-05",
+        "speculative_tokens": 0,
+        "weight_bits": 16
+      },
+      "comparison_id": "train-model-05",
+      "kind": "model",
+      "observed": {
+        "baseline_primary_metric": 32.69051336711489,
+        "blocked_effects": 2,
+        "candidate_primary_metric": 46.12717631625935,
+        "direction": "increase",
+        "log_ratio": 0.3443173595405025,
+        "lower_is_better": true,
+        "primary_metric_name": "p50_request_latency_ms"
+      },
+      "snapshot": {
+        "hardware": {
+          "hardware_id": "hw-train-model-02",
+          "kind": "model",
+          "mem_bandwidth_gbps": 106.2,
+          "npu_tops": 26.3,
+          "power_limit_w": 57.7,
+          "sram_mb": 8
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 0.99715
+          }
+        },
+        "workload": {
+          "batch_size": 3,
+          "cache_reuse": 0.401,
+          "context_len": 2692,
+          "kind": "model",
+          "output_tokens": 130,
+          "prompt_tokens": 242,
+          "requests": 54,
+          "seed": 20261247
+        }
+      },
+      "snapshot_id": "5792aef079b82769a9483db7ef5d9502ad8e0afc83aab0abd929bfd7b4f2f68a"
+    },
+    {
+      "baseline_revision": {
+        "fused_kernels": 1,
+        "kind": "model",
+        "kv_cache_retention": 0.739,
+        "revision": "base-train-model-06",
+        "speculative_tokens": 2,
+        "weight_bits": 8
+      },
+      "candidate_revision": {
+        "fused_kernels": 0,
+        "kind": "model",
+        "kv_cache_retention": 0.739,
+        "revision": "cand-train-model-06",
+        "speculative_tokens": 2,
+        "weight_bits": 16
+      },
+      "comparison_id": "train-model-06",
+      "kind": "model",
+      "observed": {
+        "baseline_primary_metric": 45.473070782318835,
+        "blocked_effects": 2,
+        "candidate_primary_metric": 60.45698869672476,
+        "direction": "increase",
+        "log_ratio": 0.28481188176717354,
+        "lower_is_better": true,
+        "primary_metric_name": "p50_request_latency_ms"
+      },
+      "snapshot": {
+        "hardware": {
+          "hardware_id": "hw-train-model-05",
+          "kind": "model",
+          "mem_bandwidth_gbps": 106.1,
+          "npu_tops": 13.4,
+          "power_limit_w": 62.2,
+          "sram_mb": 12
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 1.00022
+          }
+        },
+        "workload": {
+          "batch_size": 3,
+          "cache_reuse": 0.658,
+          "context_len": 742,
+          "kind": "model",
+          "output_tokens": 71,
+          "prompt_tokens": 486,
+          "requests": 33,
+          "seed": 20261248
+        }
+      },
+      "snapshot_id": "0fca0b3bdc58f9e4e9ebef7adc0da7bcb12a62664d1903aade62ed9f8b407f86"
+    },
+    {
+      "baseline_revision": {
+        "fused_kernels": 0,
+        "kind": "model",
+        "kv_cache_retention": 0.727,
+        "revision": "base-train-model-07",
+        "speculative_tokens": 2,
+        "weight_bits": 8
+      },
+      "candidate_revision": {
+        "fused_kernels": 0,
+        "kind": "model",
+        "kv_cache_retention": 0.727,
+        "revision": "cand-train-model-07",
+        "speculative_tokens": 1,
+        "weight_bits": 8
+      },
+      "comparison_id": "train-model-07",
+      "kind": "model",
+      "observed": {
+        "baseline_primary_metric": 76.58691433034379,
+        "blocked_effects": 2,
+        "candidate_primary_metric": 89.02215555290422,
+        "direction": "increase",
+        "log_ratio": 0.15045904659201714,
+        "lower_is_better": true,
+        "primary_metric_name": "p50_request_latency_ms"
+      },
+      "snapshot": {
+        "hardware": {
+          "hardware_id": "hw-train-model-04",
+          "kind": "model",
+          "mem_bandwidth_gbps": 64.7,
+          "npu_tops": 9.0,
+          "power_limit_w": 61.2,
+          "sram_mb": 32
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 0.99959
+          }
+        },
+        "workload": {
+          "batch_size": 3,
+          "cache_reuse": 0.345,
+          "context_len": 3615,
+          "kind": "model",
+          "output_tokens": 155,
+          "prompt_tokens": 316,
+          "requests": 52,
+          "seed": 20261249
+        }
+      },
+      "snapshot_id": "4de0e2330a39d89f30ffd7cc1a70a3f664aeb3f1c133eb2f57ba3dc25ade7ac1"
+    },
+    {
+      "baseline_revision": {
+        "fused_kernels": 1,
+        "kind": "model",
+        "kv_cache_retention": 0.526,
+        "revision": "base-train-model-08",
+        "speculative_tokens": 0,
+        "weight_bits": 16
+      },
+      "candidate_revision": {
+        "fused_kernels": 1,
+        "kind": "model",
+        "kv_cache_retention": 0.526,
+        "revision": "cand-train-model-08",
+        "speculative_tokens": 0,
+        "weight_bits": 8
+      },
+      "comparison_id": "train-model-08",
+      "kind": "model",
+      "observed": {
+        "baseline_primary_metric": 23.90952409587719,
+        "blocked_effects": 2,
+        "candidate_primary_metric": 17.916644051499674,
+        "direction": "decrease",
+        "log_ratio": -0.2885467611967902,
+        "lower_is_better": true,
+        "primary_metric_name": "p50_request_latency_ms"
+      },
+      "snapshot": {
+        "hardware": {
+          "hardware_id": "hw-train-model-01",
+          "kind": "model",
+          "mem_bandwidth_gbps": 57.7,
+          "npu_tops": 59.0,
+          "power_limit_w": 43.2,
+          "sram_mb": 64
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 0.99835
+          }
+        },
+        "workload": {
+          "batch_size": 1,
+          "cache_reuse": 0.453,
+          "context_len": 1726,
+          "kind": "model",
+          "output_tokens": 32,
+          "prompt_tokens": 285,
+          "requests": 28,
+          "seed": 20261250
+        }
+      },
+      "snapshot_id": "cc94c16a659b38bd427db25ba2af97f7d46d7dcf1f370aabe4e4cff77eeb6548"
+    },
+    {
+      "baseline_revision": {
+        "fused_kernels": 0,
+        "kind": "model",
+        "kv_cache_retention": 0.662,
+        "revision": "base-train-model-09",
+        "speculative_tokens": 2,
+        "weight_bits": 16
+      },
+      "candidate_revision": {
+        "fused_kernels": 1,
+        "kind": "model",
+        "kv_cache_retention": 0.662,
+        "revision": "cand-train-model-09",
+        "speculative_tokens": 2,
+        "weight_bits": 16
+      },
+      "comparison_id": "train-model-09",
+      "kind": "model",
+      "observed": {
+        "baseline_primary_metric": 32.82770447450202,
+        "blocked_effects": 2,
+        "candidate_primary_metric": 29.05400975993647,
+        "direction": "decrease",
+        "log_ratio": -0.12211630411340885,
+        "lower_is_better": true,
+        "primary_metric_name": "p50_request_latency_ms"
+      },
+      "snapshot": {
+        "hardware": {
+          "hardware_id": "hw-train-model-01",
+          "kind": "model",
+          "mem_bandwidth_gbps": 57.7,
+          "npu_tops": 59.0,
+          "power_limit_w": 43.2,
+          "sram_mb": 64
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 1.00265
+          }
+        },
+        "workload": {
+          "batch_size": 6,
+          "cache_reuse": 0.113,
+          "context_len": 1001,
+          "kind": "model",
+          "output_tokens": 112,
+          "prompt_tokens": 410,
+          "requests": 41,
+          "seed": 20261251
+        }
+      },
+      "snapshot_id": "2f7567bc67d12fd20bdd665c6f91b379394d96cee384c3a4c27deac8ee172b80"
+    },
+    {
+      "baseline_revision": {
+        "fused_kernels": 0,
+        "kind": "model",
+        "kv_cache_retention": 0.492,
+        "revision": "base-train-model-10",
+        "speculative_tokens": 0,
+        "weight_bits": 16
+      },
+      "candidate_revision": {
+        "fused_kernels": 1,
+        "kind": "model",
+        "kv_cache_retention": 0.492,
+        "revision": "cand-train-model-10",
+        "speculative_tokens": 0,
+        "weight_bits": 4
+      },
+      "comparison_id": "train-model-10",
+      "kind": "model",
+      "observed": {
+        "baseline_primary_metric": 54.95389243590716,
+        "blocked_effects": 2,
+        "candidate_primary_metric": 22.359868144623693,
+        "direction": "decrease",
+        "log_ratio": -0.8992267629606068,
+        "lower_is_better": true,
+        "primary_metric_name": "p50_request_latency_ms"
+      },
+      "snapshot": {
+        "hardware": {
+          "hardware_id": "hw-train-model-01",
+          "kind": "model",
+          "mem_bandwidth_gbps": 57.7,
+          "npu_tops": 59.0,
+          "power_limit_w": 43.2,
+          "sram_mb": 64
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 0.99953
+          }
+        },
+        "workload": {
+          "batch_size": 3,
+          "cache_reuse": 0.34,
+          "context_len": 1423,
+          "kind": "model",
+          "output_tokens": 113,
+          "prompt_tokens": 453,
+          "requests": 38,
+          "seed": 20261252
+        }
+      },
+      "snapshot_id": "013531b2f082c17e73f11d676e34f911566c9486b8e5102bcb25af8019432e89"
+    },
+    {
+      "baseline_revision": {
+        "fused_kernels": 0,
+        "kind": "model",
+        "kv_cache_retention": 0.706,
+        "revision": "base-train-model-11",
+        "speculative_tokens": 0,
+        "weight_bits": 16
+      },
+      "candidate_revision": {
+        "fused_kernels": 0,
+        "kind": "model",
+        "kv_cache_retention": 0.706,
+        "revision": "cand-train-model-11",
+        "speculative_tokens": 0,
+        "weight_bits": 4
+      },
+      "comparison_id": "train-model-11",
+      "kind": "model",
+      "observed": {
+        "baseline_primary_metric": 84.70929068171507,
+        "blocked_effects": 2,
+        "candidate_primary_metric": 51.765264326287,
+        "direction": "decrease",
+        "log_ratio": -0.4925059334397289,
+        "lower_is_better": true,
+        "primary_metric_name": "p50_request_latency_ms"
+      },
+      "snapshot": {
+        "hardware": {
+          "hardware_id": "hw-train-model-02",
+          "kind": "model",
+          "mem_bandwidth_gbps": 106.2,
+          "npu_tops": 26.3,
+          "power_limit_w": 57.7,
+          "sram_mb": 8
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 0.99746
+          }
+        },
+        "workload": {
+          "batch_size": 1,
+          "cache_reuse": 0.468,
+          "context_len": 1077,
+          "kind": "model",
+          "output_tokens": 148,
+          "prompt_tokens": 505,
+          "requests": 43,
+          "seed": 20261253
+        }
+      },
+      "snapshot_id": "b645256e4f997abe425ef4a4c5a0492e0ed6863e1dabe8e741754b4ce9a422a6"
+    },
+    {
+      "baseline_revision": {
+        "fused_kernels": 0,
+        "kind": "model",
+        "kv_cache_retention": 0.527,
+        "revision": "base-train-model-12",
+        "speculative_tokens": 2,
+        "weight_bits": 16
+      },
+      "candidate_revision": {
+        "fused_kernels": 1,
+        "kind": "model",
+        "kv_cache_retention": 0.527,
+        "revision": "cand-train-model-12",
+        "speculative_tokens": 2,
+        "weight_bits": 16
+      },
+      "comparison_id": "train-model-12",
+      "kind": "model",
+      "observed": {
+        "baseline_primary_metric": 27.723276707560046,
+        "blocked_effects": 2,
+        "candidate_primary_metric": 24.517394452812436,
+        "direction": "decrease",
+        "log_ratio": -0.12288953137762008,
+        "lower_is_better": true,
+        "primary_metric_name": "p50_request_latency_ms"
+      },
+      "snapshot": {
+        "hardware": {
+          "hardware_id": "hw-train-model-00",
+          "kind": "model",
+          "mem_bandwidth_gbps": 104.6,
+          "npu_tops": 57.0,
+          "power_limit_w": 69.0,
+          "sram_mb": 16
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 0.99952
+          }
+        },
+        "workload": {
+          "batch_size": 4,
+          "cache_reuse": 0.348,
+          "context_len": 2543,
+          "kind": "model",
+          "output_tokens": 160,
+          "prompt_tokens": 213,
+          "requests": 58,
+          "seed": 20261254
+        }
+      },
+      "snapshot_id": "24219574401cb96d2dba02689e0b753c9ea0fd5d9d09d1d69ffe54ce0929c1f2"
+    },
+    {
+      "baseline_revision": {
+        "fused_kernels": 1,
+        "kind": "model",
+        "kv_cache_retention": 0.681,
+        "revision": "base-train-model-13",
+        "speculative_tokens": 1,
+        "weight_bits": 8
+      },
+      "candidate_revision": {
+        "fused_kernels": 1,
+        "kind": "model",
+        "kv_cache_retention": 0.681,
+        "revision": "cand-train-model-13",
+        "speculative_tokens": 2,
+        "weight_bits": 8
+      },
+      "comparison_id": "train-model-13",
+      "kind": "model",
+      "observed": {
+        "baseline_primary_metric": 27.876015503007988,
+        "blocked_effects": 2,
+        "candidate_primary_metric": 23.963491273869494,
+        "direction": "decrease",
+        "log_ratio": -0.15123518448679527,
+        "lower_is_better": true,
+        "primary_metric_name": "p50_request_latency_ms"
+      },
+      "snapshot": {
+        "hardware": {
+          "hardware_id": "hw-train-model-00",
+          "kind": "model",
+          "mem_bandwidth_gbps": 104.6,
+          "npu_tops": 57.0,
+          "power_limit_w": 69.0,
+          "sram_mb": 16
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 1.00209
+          }
+        },
+        "workload": {
+          "batch_size": 1,
+          "cache_reuse": 0.412,
+          "context_len": 3846,
+          "kind": "model",
+          "output_tokens": 134,
+          "prompt_tokens": 461,
+          "requests": 43,
+          "seed": 20261255
+        }
+      },
+      "snapshot_id": "ea231558e32adf8ed9dac7eeacf4ed985fb597c36d7cf86f405a5f50954b4cab"
+    },
+    {
+      "baseline_revision": {
+        "fused_kernels": 1,
+        "kind": "model",
+        "kv_cache_retention": 0.717,
+        "revision": "base-train-model-14",
+        "speculative_tokens": 1,
+        "weight_bits": 16
+      },
+      "candidate_revision": {
+        "fused_kernels": 1,
+        "kind": "model",
+        "kv_cache_retention": 0.717,
+        "revision": "cand-train-model-14",
+        "speculative_tokens": 1,
+        "weight_bits": 4
+      },
+      "comparison_id": "train-model-14",
+      "kind": "model",
+      "observed": {
+        "baseline_primary_metric": 28.055026908321167,
+        "blocked_effects": 2,
+        "candidate_primary_metric": 15.451114559094902,
+        "direction": "decrease",
+        "log_ratio": -0.5964866878408943,
+        "lower_is_better": true,
+        "primary_metric_name": "p50_request_latency_ms"
+      },
+      "snapshot": {
+        "hardware": {
+          "hardware_id": "hw-train-model-03",
+          "kind": "model",
+          "mem_bandwidth_gbps": 118.5,
+          "npu_tops": 43.8,
+          "power_limit_w": 67.5,
+          "sram_mb": 48
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 1.00264
+          }
+        },
+        "workload": {
+          "batch_size": 2,
+          "cache_reuse": 0.261,
+          "context_len": 3278,
+          "kind": "model",
+          "output_tokens": 102,
+          "prompt_tokens": 290,
+          "requests": 27,
+          "seed": 20261256
+        }
+      },
+      "snapshot_id": "7dd7f26945c22656dd1d5ba1d5089c596432a2d27b3722a22a00237a2bad7024"
+    },
+    {
+      "baseline_revision": {
+        "fused_kernels": 0,
+        "kind": "model",
+        "kv_cache_retention": 0.648,
+        "revision": "base-train-model-15",
+        "speculative_tokens": 1,
+        "weight_bits": 16
+      },
+      "candidate_revision": {
+        "fused_kernels": 0,
+        "kind": "model",
+        "kv_cache_retention": 0.823,
+        "revision": "cand-train-model-15",
+        "speculative_tokens": 1,
+        "weight_bits": 16
+      },
+      "comparison_id": "train-model-15",
+      "kind": "model",
+      "observed": {
+        "baseline_primary_metric": 60.109307941048,
+        "blocked_effects": 2,
+        "candidate_primary_metric": 59.42368851981799,
+        "direction": "decrease",
+        "log_ratio": -0.01147176027618436,
+        "lower_is_better": true,
+        "primary_metric_name": "p50_request_latency_ms"
+      },
+      "snapshot": {
+        "hardware": {
+          "hardware_id": "hw-train-model-06",
+          "kind": "model",
+          "mem_bandwidth_gbps": 62.9,
+          "npu_tops": 38.7,
+          "power_limit_w": 50.8,
+          "sram_mb": 48
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 0.99663
+          }
+        },
+        "workload": {
+          "batch_size": 3,
+          "cache_reuse": 0.243,
+          "context_len": 939,
+          "kind": "model",
+          "output_tokens": 144,
+          "prompt_tokens": 500,
+          "requests": 49,
+          "seed": 20261257
+        }
+      },
+      "snapshot_id": "6cfc50dc10bd79592c2d9d1d7cb6aa7c6165645ac9269344bb5d8da0884cfd67"
+    },
+    {
+      "baseline_revision": {
+        "fused_kernels": 1,
+        "kind": "model",
+        "kv_cache_retention": 0.681,
+        "revision": "base-train-model-16",
+        "speculative_tokens": 2,
+        "weight_bits": 8
+      },
+      "candidate_revision": {
+        "fused_kernels": 0,
+        "kind": "model",
+        "kv_cache_retention": 0.681,
+        "revision": "cand-train-model-16",
+        "speculative_tokens": 2,
+        "weight_bits": 8
+      },
+      "comparison_id": "train-model-16",
+      "kind": "model",
+      "observed": {
+        "baseline_primary_metric": 21.129639173697186,
+        "blocked_effects": 2,
+        "candidate_primary_metric": 24.12766029084049,
+        "direction": "increase",
+        "log_ratio": 0.13268215727966856,
+        "lower_is_better": true,
+        "primary_metric_name": "p50_request_latency_ms"
+      },
+      "snapshot": {
+        "hardware": {
+          "hardware_id": "hw-train-model-01",
+          "kind": "model",
+          "mem_bandwidth_gbps": 57.7,
+          "npu_tops": 59.0,
+          "power_limit_w": 43.2,
+          "sram_mb": 64
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 0.9968
+          }
+        },
+        "workload": {
+          "batch_size": 2,
+          "cache_reuse": 0.429,
+          "context_len": 1930,
+          "kind": "model",
+          "output_tokens": 96,
+          "prompt_tokens": 366,
+          "requests": 52,
+          "seed": 20261258
+        }
+      },
+      "snapshot_id": "98a93dfa23abf362a537306a7cd2b88bcd00dd8848b0eac8b877e03f21264953"
+    },
+    {
+      "baseline_revision": {
+        "fused_kernels": 0,
+        "kind": "model",
+        "kv_cache_retention": 0.876,
+        "revision": "base-train-model-17",
+        "speculative_tokens": 2,
+        "weight_bits": 16
+      },
+      "candidate_revision": {
+        "fused_kernels": 0,
+        "kind": "model",
+        "kv_cache_retention": 0.876,
+        "revision": "cand-train-model-17",
+        "speculative_tokens": 4,
+        "weight_bits": 16
+      },
+      "comparison_id": "train-model-17",
+      "kind": "model",
+      "observed": {
+        "baseline_primary_metric": 27.280821726126003,
+        "blocked_effects": 2,
+        "candidate_primary_metric": 22.484131671275396,
+        "direction": "decrease",
+        "log_ratio": -0.19337415310325615,
+        "lower_is_better": true,
+        "primary_metric_name": "p50_request_latency_ms"
+      },
+      "snapshot": {
+        "hardware": {
+          "hardware_id": "hw-train-model-02",
+          "kind": "model",
+          "mem_bandwidth_gbps": 106.2,
+          "npu_tops": 26.3,
+          "power_limit_w": 57.7,
+          "sram_mb": 8
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 0.99732
+          }
+        },
+        "workload": {
+          "batch_size": 5,
+          "cache_reuse": 0.444,
+          "context_len": 554,
+          "kind": "model",
+          "output_tokens": 68,
+          "prompt_tokens": 350,
+          "requests": 48,
+          "seed": 20261259
+        }
+      },
+      "snapshot_id": "130afa6d5567eb8b0c0f405240d074c73dc7e7d08539385921b447ecc881d275"
+    },
+    {
+      "baseline_revision": {
+        "fused_kernels": 0,
+        "kind": "model",
+        "kv_cache_retention": 0.92,
+        "revision": "base-train-model-18",
+        "speculative_tokens": 0,
+        "weight_bits": 16
+      },
+      "candidate_revision": {
+        "fused_kernels": 0,
+        "kind": "model",
+        "kv_cache_retention": 1.0,
+        "revision": "cand-train-model-18",
+        "speculative_tokens": 0,
+        "weight_bits": 6
+      },
+      "comparison_id": "train-model-18",
+      "kind": "model",
+      "observed": {
+        "baseline_primary_metric": 94.15867786044385,
+        "blocked_effects": 2,
+        "candidate_primary_metric": 66.2677119798365,
+        "direction": "decrease",
+        "log_ratio": -0.35127864166573236,
+        "lower_is_better": true,
+        "primary_metric_name": "p50_request_latency_ms"
+      },
+      "snapshot": {
+        "hardware": {
+          "hardware_id": "hw-train-model-04",
+          "kind": "model",
+          "mem_bandwidth_gbps": 64.7,
+          "npu_tops": 9.0,
+          "power_limit_w": 61.2,
+          "sram_mb": 32
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 0.99664
+          }
+        },
+        "workload": {
+          "batch_size": 5,
+          "cache_reuse": 0.153,
+          "context_len": 2793,
+          "kind": "model",
+          "output_tokens": 82,
+          "prompt_tokens": 293,
+          "requests": 47,
+          "seed": 20261260
+        }
+      },
+      "snapshot_id": "45433c6b8accc6d5ba19851eef87faba6a52ef28f7ff4347e3e7e57cfaf66527"
+    },
+    {
+      "baseline_revision": {
+        "fused_kernels": 0,
+        "kind": "model",
+        "kv_cache_retention": 0.543,
+        "revision": "base-train-model-19",
+        "speculative_tokens": 2,
+        "weight_bits": 16
+      },
+      "candidate_revision": {
+        "fused_kernels": 0,
+        "kind": "model",
+        "kv_cache_retention": 0.543,
+        "revision": "cand-train-model-19",
+        "speculative_tokens": 1,
+        "weight_bits": 16
+      },
+      "comparison_id": "train-model-19",
+      "kind": "model",
+      "observed": {
+        "baseline_primary_metric": 68.1198926679255,
+        "blocked_effects": 2,
+        "candidate_primary_metric": 75.16271565376682,
+        "direction": "increase",
+        "log_ratio": 0.09838602536768658,
+        "lower_is_better": true,
+        "primary_metric_name": "p50_request_latency_ms"
+      },
+      "snapshot": {
+        "hardware": {
+          "hardware_id": "hw-train-model-04",
+          "kind": "model",
+          "mem_bandwidth_gbps": 64.7,
+          "npu_tops": 9.0,
+          "power_limit_w": 61.2,
+          "sram_mb": 32
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 1.00189
+          }
+        },
+        "workload": {
+          "batch_size": 2,
+          "cache_reuse": 0.369,
+          "context_len": 1324,
+          "kind": "model",
+          "output_tokens": 53,
+          "prompt_tokens": 256,
+          "requests": 26,
+          "seed": 20261261
+        }
+      },
+      "snapshot_id": "04925548f6fbb1eba77e669e77d693ae80caf31e91e4232ae8ea3213c0649517"
+    },
+    {
+      "baseline_revision": {
+        "fused_kernels": 1,
+        "kind": "model",
+        "kv_cache_retention": 0.718,
+        "revision": "base-train-model-20",
+        "speculative_tokens": 0,
+        "weight_bits": 8
+      },
+      "candidate_revision": {
+        "fused_kernels": 1,
+        "kind": "model",
+        "kv_cache_retention": 0.718,
+        "revision": "cand-train-model-20",
+        "speculative_tokens": 0,
+        "weight_bits": 6
+      },
+      "comparison_id": "train-model-20",
+      "kind": "model",
+      "observed": {
+        "baseline_primary_metric": 24.983233134844014,
+        "blocked_effects": 2,
+        "candidate_primary_metric": 21.258871650250377,
+        "direction": "decrease",
+        "log_ratio": -0.16143062758962773,
+        "lower_is_better": true,
+        "primary_metric_name": "p50_request_latency_ms"
+      },
+      "snapshot": {
+        "hardware": {
+          "hardware_id": "hw-train-model-00",
+          "kind": "model",
+          "mem_bandwidth_gbps": 104.6,
+          "npu_tops": 57.0,
+          "power_limit_w": 69.0,
+          "sram_mb": 16
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 1.00067
+          }
+        },
+        "workload": {
+          "batch_size": 2,
+          "cache_reuse": 0.696,
+          "context_len": 3484,
+          "kind": "model",
+          "output_tokens": 136,
+          "prompt_tokens": 286,
+          "requests": 26,
+          "seed": 20261262
+        }
+      },
+      "snapshot_id": "0d663cebbb8f92521ea5320a1b610b0f514e7d986e1db50f557b184e76a2ba05"
+    },
+    {
+      "baseline_revision": {
+        "fused_kernels": 1,
+        "kind": "model",
+        "kv_cache_retention": 0.841,
+        "revision": "base-train-model-21",
+        "speculative_tokens": 2,
+        "weight_bits": 16
+      },
+      "candidate_revision": {
+        "fused_kernels": 1,
+        "kind": "model",
+        "kv_cache_retention": 0.841,
+        "revision": "cand-train-model-21",
+        "speculative_tokens": 2,
+        "weight_bits": 4
+      },
+      "comparison_id": "train-model-21",
+      "kind": "model",
+      "observed": {
+        "baseline_primary_metric": 24.99968724909056,
+        "blocked_effects": 2,
+        "candidate_primary_metric": 17.102481723000416,
+        "direction": "decrease",
+        "log_ratio": -0.37963973177527305,
+        "lower_is_better": true,
+        "primary_metric_name": "p50_request_latency_ms"
+      },
+      "snapshot": {
+        "hardware": {
+          "hardware_id": "hw-train-model-05",
+          "kind": "model",
+          "mem_bandwidth_gbps": 106.1,
+          "npu_tops": 13.4,
+          "power_limit_w": 62.2,
+          "sram_mb": 12
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 0.9985
+          }
+        },
+        "workload": {
+          "batch_size": 6,
+          "cache_reuse": 0.387,
+          "context_len": 1624,
+          "kind": "model",
+          "output_tokens": 52,
+          "prompt_tokens": 187,
+          "requests": 51,
+          "seed": 20261263
+        }
+      },
+      "snapshot_id": "099fbbb8302650e2fef5827f0796a170b4ce5cf28bd86312e62251c187e60cc0"
+    },
+    {
+      "baseline_revision": {
+        "fused_kernels": 1,
+        "kind": "model",
+        "kv_cache_retention": 0.788,
+        "revision": "base-train-model-22",
+        "speculative_tokens": 1,
+        "weight_bits": 16
+      },
+      "candidate_revision": {
+        "fused_kernels": 1,
+        "kind": "model",
+        "kv_cache_retention": 0.788,
+        "revision": "cand-train-model-22",
+        "speculative_tokens": 1,
+        "weight_bits": 4
+      },
+      "comparison_id": "train-model-22",
+      "kind": "model",
+      "observed": {
+        "baseline_primary_metric": 71.15414393447688,
+        "blocked_effects": 2,
+        "candidate_primary_metric": 38.790322746546046,
+        "direction": "decrease",
+        "log_ratio": -0.606677763295579,
+        "lower_is_better": true,
+        "primary_metric_name": "p50_request_latency_ms"
+      },
+      "snapshot": {
+        "hardware": {
+          "hardware_id": "hw-train-model-04",
+          "kind": "model",
+          "mem_bandwidth_gbps": 64.7,
+          "npu_tops": 9.0,
+          "power_limit_w": 61.2,
+          "sram_mb": 32
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 1.00208
+          }
+        },
+        "workload": {
+          "batch_size": 6,
+          "cache_reuse": 0.57,
+          "context_len": 1581,
+          "kind": "model",
+          "output_tokens": 130,
+          "prompt_tokens": 233,
+          "requests": 30,
+          "seed": 20261264
+        }
+      },
+      "snapshot_id": "da6212694e35f36bdcb0a375900feb5af33a2875eb9afacd95dd2a4c4ecafc34"
+    },
+    {
+      "baseline_revision": {
+        "fused_kernels": 0,
+        "kind": "model",
+        "kv_cache_retention": 0.649,
+        "revision": "base-train-model-23",
+        "speculative_tokens": 0,
+        "weight_bits": 16
+      },
+      "candidate_revision": {
+        "fused_kernels": 0,
+        "kind": "model",
+        "kv_cache_retention": 0.649,
+        "revision": "cand-train-model-23",
+        "speculative_tokens": 3,
+        "weight_bits": 16
+      },
+      "comparison_id": "train-model-23",
+      "kind": "model",
+      "observed": {
+        "baseline_primary_metric": 48.496938990922914,
+        "blocked_effects": 2,
+        "candidate_primary_metric": 33.12016134777328,
+        "direction": "decrease",
+        "log_ratio": -0.38135848124576804,
+        "lower_is_better": true,
+        "primary_metric_name": "p50_request_latency_ms"
+      },
+      "snapshot": {
+        "hardware": {
+          "hardware_id": "hw-train-model-05",
+          "kind": "model",
+          "mem_bandwidth_gbps": 106.1,
+          "npu_tops": 13.4,
+          "power_limit_w": 62.2,
+          "sram_mb": 12
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 0.9975
+          }
+        },
+        "workload": {
+          "batch_size": 4,
+          "cache_reuse": 0.152,
+          "context_len": 2747,
+          "kind": "model",
+          "output_tokens": 74,
+          "prompt_tokens": 163,
+          "requests": 39,
+          "seed": 20261265
+        }
+      },
+      "snapshot_id": "21584e0d1c773b5af96e91c39badb342fc6a54ce2ddf71e08ce8a53d3494e04b"
+    },
+    {
+      "baseline_revision": {
+        "fused_kernels": 1,
+        "kind": "model",
+        "kv_cache_retention": 0.949,
+        "revision": "base-train-model-24",
+        "speculative_tokens": 0,
+        "weight_bits": 16
+      },
+      "candidate_revision": {
+        "fused_kernels": 1,
+        "kind": "model",
+        "kv_cache_retention": 0.949,
+        "revision": "cand-train-model-24",
+        "speculative_tokens": 0,
+        "weight_bits": 6
+      },
+      "comparison_id": "train-model-24",
+      "kind": "model",
+      "observed": {
+        "baseline_primary_metric": 47.63882082771322,
+        "blocked_effects": 2,
+        "candidate_primary_metric": 26.99328629066681,
+        "direction": "decrease",
+        "log_ratio": -0.5680598132704124,
+        "lower_is_better": true,
+        "primary_metric_name": "p50_request_latency_ms"
+      },
+      "snapshot": {
+        "hardware": {
+          "hardware_id": "hw-train-model-06",
+          "kind": "model",
+          "mem_bandwidth_gbps": 62.9,
+          "npu_tops": 38.7,
+          "power_limit_w": 50.8,
+          "sram_mb": 48
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 1.0037
+          }
+        },
+        "workload": {
+          "batch_size": 6,
+          "cache_reuse": 0.419,
+          "context_len": 1287,
+          "kind": "model",
+          "output_tokens": 125,
+          "prompt_tokens": 413,
+          "requests": 31,
+          "seed": 20261266
+        }
+      },
+      "snapshot_id": "137a6ce2553275d9e5054ed01e402c2d7d25a592ec396df410a5343565d65b3e"
+    },
+    {
+      "baseline_revision": {
+        "animation_scale": 0.9,
+        "damage_tracking": 1,
+        "direct_scanout": 0,
+        "kind": "desktop",
+        "present_lag_ms": 4.64,
+        "revision": "base-train-desktop-01"
+      },
+      "candidate_revision": {
+        "animation_scale": 1.0,
+        "damage_tracking": 1,
+        "direct_scanout": 0,
+        "kind": "desktop",
+        "present_lag_ms": 4.64,
+        "revision": "cand-train-desktop-01"
+      },
+      "comparison_id": "train-desktop-01",
+      "kind": "desktop",
+      "observed": {
+        "baseline_primary_metric": 8.926225494088008,
+        "blocked_effects": 2,
+        "candidate_primary_metric": 9.107855851544038,
+        "direction": "increase",
+        "log_ratio": 0.0201436929985856,
+        "lower_is_better": true,
+        "primary_metric_name": "p95_frame_latency_ms"
+      },
+      "snapshot": {
+        "hardware": {
+          "compositor_cache_mb": 16,
+          "cpu_ghz": 3.13,
+          "gpu_fill_units": 50.5,
+          "hardware_id": "hw-train-desktop-04",
+          "kind": "desktop",
+          "refresh_hz": 90
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 1.00066
+          }
+        },
+        "workload": {
+          "anim_complexity": 0.632,
+          "damage_ratio": 0.409,
+          "frames": 172,
+          "kind": "desktop",
+          "layers": 22,
+          "seed": 20261267,
+          "windows": 2
+        }
+      },
+      "snapshot_id": "f7cefe3e2007b7d1401670520200148e2b494e38693590b21016e9d73f6cfd97"
+    },
+    {
+      "baseline_revision": {
+        "animation_scale": 0.83,
+        "damage_tracking": 1,
+        "direct_scanout": 1,
+        "kind": "desktop",
+        "present_lag_ms": 5.77,
+        "revision": "base-train-desktop-02"
+      },
+      "candidate_revision": {
+        "animation_scale": 0.641,
+        "damage_tracking": 0,
+        "direct_scanout": 1,
+        "kind": "desktop",
+        "present_lag_ms": 5.77,
+        "revision": "cand-train-desktop-02"
+      },
+      "comparison_id": "train-desktop-02",
+      "kind": "desktop",
+      "observed": {
+        "baseline_primary_metric": 8.495516693050812,
+        "blocked_effects": 2,
+        "candidate_primary_metric": 9.4458507981187,
+        "direction": "increase",
+        "log_ratio": 0.10603699963416076,
+        "lower_is_better": true,
+        "primary_metric_name": "p95_frame_latency_ms"
+      },
+      "snapshot": {
+        "hardware": {
+          "compositor_cache_mb": 16,
+          "cpu_ghz": 3.33,
+          "gpu_fill_units": 40.6,
+          "hardware_id": "hw-train-desktop-02",
+          "kind": "desktop",
+          "refresh_hz": 90
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 0.99882
+          }
+        },
+        "workload": {
+          "anim_complexity": 0.33,
+          "damage_ratio": 0.488,
+          "frames": 155,
+          "kind": "desktop",
+          "layers": 14,
+          "seed": 20261268,
+          "windows": 5
+        }
+      },
+      "snapshot_id": "f774fa5ff9577f7a8aaaad9ab405659b235415e178d856b64b12e77320c18b6b"
+    },
+    {
+      "baseline_revision": {
+        "animation_scale": 0.6,
+        "damage_tracking": 1,
+        "direct_scanout": 1,
+        "kind": "desktop",
+        "present_lag_ms": 2.17,
+        "revision": "base-train-desktop-03"
+      },
+      "candidate_revision": {
+        "animation_scale": 0.6,
+        "damage_tracking": 0,
+        "direct_scanout": 0,
+        "kind": "desktop",
+        "present_lag_ms": 2.17,
+        "revision": "cand-train-desktop-03"
+      },
+      "comparison_id": "train-desktop-03",
+      "kind": "desktop",
+      "observed": {
+        "baseline_primary_metric": 4.923917453114912,
+        "blocked_effects": 2,
+        "candidate_primary_metric": 6.28175513242741,
+        "direction": "increase",
+        "log_ratio": 0.24354497712988915,
+        "lower_is_better": true,
+        "primary_metric_name": "p95_frame_latency_ms"
+      },
+      "snapshot": {
+        "hardware": {
+          "compositor_cache_mb": 64,
+          "cpu_ghz": 2.99,
+          "gpu_fill_units": 56.3,
+          "hardware_id": "hw-train-desktop-03",
+          "kind": "desktop",
+          "refresh_hz": 120
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 0.99638
+          }
+        },
+        "workload": {
+          "anim_complexity": 0.485,
+          "damage_ratio": 0.591,
+          "frames": 218,
+          "kind": "desktop",
+          "layers": 19,
+          "seed": 20261269,
+          "windows": 2
+        }
+      },
+      "snapshot_id": "29687535b827b0822e2b9cdc892813ee6f9bc61398aa16ad257545b12b8319fb"
+    },
+    {
+      "baseline_revision": {
+        "animation_scale": 0.75,
+        "damage_tracking": 0,
+        "direct_scanout": 1,
+        "kind": "desktop",
+        "present_lag_ms": 5.37,
+        "revision": "base-train-desktop-04"
+      },
+      "candidate_revision": {
+        "animation_scale": 0.75,
+        "damage_tracking": 1,
+        "direct_scanout": 1,
+        "kind": "desktop",
+        "present_lag_ms": 5.37,
+        "revision": "cand-train-desktop-04"
+      },
+      "comparison_id": "train-desktop-04",
+      "kind": "desktop",
+      "observed": {
+        "baseline_primary_metric": 9.168361958309557,
+        "blocked_effects": 2,
+        "candidate_primary_metric": 8.43446435018051,
+        "direction": "decrease",
+        "log_ratio": -0.08343242906876129,
+        "lower_is_better": true,
+        "primary_metric_name": "p95_frame_latency_ms"
+      },
+      "snapshot": {
+        "hardware": {
+          "compositor_cache_mb": 48,
+          "cpu_ghz": 3.62,
+          "gpu_fill_units": 56.7,
+          "hardware_id": "hw-train-desktop-00",
+          "kind": "desktop",
+          "refresh_hz": 60
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 0.99761
+          }
+        },
+        "workload": {
+          "anim_complexity": 0.239,
+          "damage_ratio": 0.56,
+          "frames": 178,
+          "kind": "desktop",
+          "layers": 14,
+          "seed": 20261270,
+          "windows": 7
+        }
+      },
+      "snapshot_id": "e9b87848a51a3808f3f1ab7b4cc35fcbe595ce69e0b7f9cbdceba6520cfe06d4"
+    },
+    {
+      "baseline_revision": {
+        "animation_scale": 0.7,
+        "damage_tracking": 0,
+        "direct_scanout": 1,
+        "kind": "desktop",
+        "present_lag_ms": 4.62,
+        "revision": "base-train-desktop-05"
+      },
+      "candidate_revision": {
+        "animation_scale": 0.7,
+        "damage_tracking": 0,
+        "direct_scanout": 1,
+        "kind": "desktop",
+        "present_lag_ms": 5.017,
+        "revision": "cand-train-desktop-05"
+      },
+      "comparison_id": "train-desktop-05",
+      "kind": "desktop",
+      "observed": {
+        "baseline_primary_metric": 7.202040520733774,
+        "blocked_effects": 2,
+        "candidate_primary_metric": 7.491436433697942,
+        "direction": "increase",
+        "log_ratio": 0.03939616781396776,
+        "lower_is_better": true,
+        "primary_metric_name": "p95_frame_latency_ms"
+      },
+      "snapshot": {
+        "hardware": {
+          "compositor_cache_mb": 64,
+          "cpu_ghz": 2.99,
+          "gpu_fill_units": 56.3,
+          "hardware_id": "hw-train-desktop-03",
+          "kind": "desktop",
+          "refresh_hz": 120
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 0.99938
+          }
+        },
+        "workload": {
+          "anim_complexity": 0.692,
+          "damage_ratio": 0.174,
+          "frames": 208,
+          "kind": "desktop",
+          "layers": 10,
+          "seed": 20261271,
+          "windows": 4
+        }
+      },
+      "snapshot_id": "289c642b1c3a38f2c4e81ed097910e26a588ff40fce6566443e86f130a99b8ae"
+    },
+    {
+      "baseline_revision": {
+        "animation_scale": 0.41,
+        "damage_tracking": 0,
+        "direct_scanout": 0,
+        "kind": "desktop",
+        "present_lag_ms": 1.45,
+        "revision": "base-train-desktop-06"
+      },
+      "candidate_revision": {
+        "animation_scale": 0.41,
+        "damage_tracking": 0,
+        "direct_scanout": 1,
+        "kind": "desktop",
+        "present_lag_ms": 1.45,
+        "revision": "cand-train-desktop-06"
+      },
+      "comparison_id": "train-desktop-06",
+      "kind": "desktop",
+      "observed": {
+        "baseline_primary_metric": 5.594466932192249,
+        "blocked_effects": 2,
+        "candidate_primary_metric": 5.156980888659111,
+        "direction": "decrease",
+        "log_ratio": -0.08142675231815294,
+        "lower_is_better": true,
+        "primary_metric_name": "p95_frame_latency_ms"
+      },
+      "snapshot": {
+        "hardware": {
+          "compositor_cache_mb": 64,
+          "cpu_ghz": 2.99,
+          "gpu_fill_units": 56.3,
+          "hardware_id": "hw-train-desktop-03",
+          "kind": "desktop",
+          "refresh_hz": 120
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 1.0034
+          }
+        },
+        "workload": {
+          "anim_complexity": 0.543,
+          "damage_ratio": 0.371,
+          "frames": 164,
+          "kind": "desktop",
+          "layers": 17,
+          "seed": 20261272,
+          "windows": 4
+        }
+      },
+      "snapshot_id": "96c251874d8a24dfdcad0079660957c08e4eb1fa8ae6b5ebbd7382698da4a335"
+    },
+    {
+      "baseline_revision": {
+        "animation_scale": 0.84,
+        "damage_tracking": 0,
+        "direct_scanout": 0,
+        "kind": "desktop",
+        "present_lag_ms": 5.9,
+        "revision": "base-train-desktop-07"
+      },
+      "candidate_revision": {
+        "animation_scale": 0.84,
+        "damage_tracking": 1,
+        "direct_scanout": 0,
+        "kind": "desktop",
+        "present_lag_ms": 5.9,
+        "revision": "cand-train-desktop-07"
+      },
+      "comparison_id": "train-desktop-07",
+      "kind": "desktop",
+      "observed": {
+        "baseline_primary_metric": 11.181118544944438,
+        "blocked_effects": 2,
+        "candidate_primary_metric": 10.256800212174209,
+        "direction": "decrease",
+        "log_ratio": -0.08628559052265253,
+        "lower_is_better": true,
+        "primary_metric_name": "p95_frame_latency_ms"
+      },
+      "snapshot": {
+        "hardware": {
+          "compositor_cache_mb": 48,
+          "cpu_ghz": 3.37,
+          "gpu_fill_units": 76.9,
+          "hardware_id": "hw-train-desktop-01",
+          "kind": "desktop",
+          "refresh_hz": 120
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 0.99858
+          }
+        },
+        "workload": {
+          "anim_complexity": 0.58,
+          "damage_ratio": 0.522,
+          "frames": 126,
+          "kind": "desktop",
+          "layers": 18,
+          "seed": 20261273,
+          "windows": 8
+        }
+      },
+      "snapshot_id": "a751567706d7de8c73c3d772da3047614d22cd635cc5258d5148dd6536d7c5c7"
+    },
+    {
+      "baseline_revision": {
+        "animation_scale": 0.78,
+        "damage_tracking": 1,
+        "direct_scanout": 1,
+        "kind": "desktop",
+        "present_lag_ms": 2.75,
+        "revision": "base-train-desktop-08"
+      },
+      "candidate_revision": {
+        "animation_scale": 0.78,
+        "damage_tracking": 0,
+        "direct_scanout": 0,
+        "kind": "desktop",
+        "present_lag_ms": 2.75,
+        "revision": "cand-train-desktop-08"
+      },
+      "comparison_id": "train-desktop-08",
+      "kind": "desktop",
+      "observed": {
+        "baseline_primary_metric": 8.487643436022529,
+        "blocked_effects": 2,
+        "candidate_primary_metric": 12.559710645306602,
+        "direction": "increase",
+        "log_ratio": 0.3918827305599532,
+        "lower_is_better": true,
+        "primary_metric_name": "p95_frame_latency_ms"
+      },
+      "snapshot": {
+        "hardware": {
+          "compositor_cache_mb": 16,
+          "cpu_ghz": 3.66,
+          "gpu_fill_units": 22.8,
+          "hardware_id": "hw-train-desktop-06",
+          "kind": "desktop",
+          "refresh_hz": 120
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 1.00306
+          }
+        },
+        "workload": {
+          "anim_complexity": 0.326,
+          "damage_ratio": 0.419,
+          "frames": 143,
+          "kind": "desktop",
+          "layers": 22,
+          "seed": 20261274,
+          "windows": 5
+        }
+      },
+      "snapshot_id": "ce4f691748fa35686fe88156b355f9914d0bc870c2b6e9c22f9f0045703a783a"
+    },
+    {
+      "baseline_revision": {
+        "animation_scale": 0.74,
+        "damage_tracking": 1,
+        "direct_scanout": 1,
+        "kind": "desktop",
+        "present_lag_ms": 2.89,
+        "revision": "base-train-desktop-09"
+      },
+      "candidate_revision": {
+        "animation_scale": 0.74,
+        "damage_tracking": 1,
+        "direct_scanout": 1,
+        "kind": "desktop",
+        "present_lag_ms": 2.344,
+        "revision": "cand-train-desktop-09"
+      },
+      "comparison_id": "train-desktop-09",
+      "kind": "desktop",
+      "observed": {
+        "baseline_primary_metric": 6.741954160119592,
+        "blocked_effects": 2,
+        "candidate_primary_metric": 6.26392338254001,
+        "direction": "decrease",
+        "log_ratio": -0.07354309041868225,
+        "lower_is_better": true,
+        "primary_metric_name": "p95_frame_latency_ms"
+      },
+      "snapshot": {
+        "hardware": {
+          "compositor_cache_mb": 64,
+          "cpu_ghz": 2.99,
+          "gpu_fill_units": 56.3,
+          "hardware_id": "hw-train-desktop-03",
+          "kind": "desktop",
+          "refresh_hz": 120
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 0.99959
+          }
+        },
+        "workload": {
+          "anim_complexity": 0.722,
+          "damage_ratio": 0.334,
+          "frames": 193,
+          "kind": "desktop",
+          "layers": 24,
+          "seed": 20261275,
+          "windows": 6
+        }
+      },
+      "snapshot_id": "9d0f978f5e19dd6c707a96596d1b70a02c01b762296bd5f3f63b4367c6e21382"
+    },
+    {
+      "baseline_revision": {
+        "animation_scale": 0.87,
+        "damage_tracking": 1,
+        "direct_scanout": 0,
+        "kind": "desktop",
+        "present_lag_ms": 5.38,
+        "revision": "base-train-desktop-10"
+      },
+      "candidate_revision": {
+        "animation_scale": 1.0,
+        "damage_tracking": 0,
+        "direct_scanout": 0,
+        "kind": "desktop",
+        "present_lag_ms": 5.38,
+        "revision": "cand-train-desktop-10"
+      },
+      "comparison_id": "train-desktop-10",
+      "kind": "desktop",
+      "observed": {
+        "baseline_primary_metric": 10.53093385058638,
+        "blocked_effects": 2,
+        "candidate_primary_metric": 14.696047488910061,
+        "direction": "increase",
+        "log_ratio": 0.33326157234533943,
+        "lower_is_better": true,
+        "primary_metric_name": "p95_frame_latency_ms"
+      },
+      "snapshot": {
+        "hardware": {
+          "compositor_cache_mb": 16,
+          "cpu_ghz": 3.66,
+          "gpu_fill_units": 22.8,
+          "hardware_id": "hw-train-desktop-06",
+          "kind": "desktop",
+          "refresh_hz": 120
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 1.00193
+          }
+        },
+        "workload": {
+          "anim_complexity": 0.521,
+          "damage_ratio": 0.294,
+          "frames": 202,
+          "kind": "desktop",
+          "layers": 15,
+          "seed": 20261276,
+          "windows": 5
+        }
+      },
+      "snapshot_id": "7cde7a2940bd5a50b24a83ba3f8514ebe6c641e94f821d48066d3db841e660e9"
+    },
+    {
+      "baseline_revision": {
+        "animation_scale": 0.77,
+        "damage_tracking": 0,
+        "direct_scanout": 0,
+        "kind": "desktop",
+        "present_lag_ms": 1.4,
+        "revision": "base-train-desktop-11"
+      },
+      "candidate_revision": {
+        "animation_scale": 0.77,
+        "damage_tracking": 0,
+        "direct_scanout": 1,
+        "kind": "desktop",
+        "present_lag_ms": 1.4,
+        "revision": "cand-train-desktop-11"
+      },
+      "comparison_id": "train-desktop-11",
+      "kind": "desktop",
+      "observed": {
+        "baseline_primary_metric": 6.629740965018571,
+        "blocked_effects": 2,
+        "candidate_primary_metric": 6.1417953726031325,
+        "direction": "decrease",
+        "log_ratio": -0.07644862792338604,
+        "lower_is_better": true,
+        "primary_metric_name": "p95_frame_latency_ms"
+      },
+      "snapshot": {
+        "hardware": {
+          "compositor_cache_mb": 16,
+          "cpu_ghz": 3.33,
+          "gpu_fill_units": 40.6,
+          "hardware_id": "hw-train-desktop-02",
+          "kind": "desktop",
+          "refresh_hz": 90
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 1.00125
+          }
+        },
+        "workload": {
+          "anim_complexity": 0.534,
+          "damage_ratio": 0.585,
+          "frames": 210,
+          "kind": "desktop",
+          "layers": 11,
+          "seed": 20261277,
+          "windows": 6
+        }
+      },
+      "snapshot_id": "3b06d964aec849f7be897572d0bb5cc0ac245f5480ffa4b21ff1de563418f880"
+    },
+    {
+      "baseline_revision": {
+        "animation_scale": 0.79,
+        "damage_tracking": 1,
+        "direct_scanout": 1,
+        "kind": "desktop",
+        "present_lag_ms": 3.29,
+        "revision": "base-train-desktop-12"
+      },
+      "candidate_revision": {
+        "animation_scale": 0.79,
+        "damage_tracking": 1,
+        "direct_scanout": 0,
+        "kind": "desktop",
+        "present_lag_ms": 3.29,
+        "revision": "cand-train-desktop-12"
+      },
+      "comparison_id": "train-desktop-12",
+      "kind": "desktop",
+      "observed": {
+        "baseline_primary_metric": 4.951116281748304,
+        "blocked_effects": 2,
+        "candidate_primary_metric": 5.777524197924027,
+        "direction": "increase",
+        "log_ratio": 0.15436218884020947,
+        "lower_is_better": true,
+        "primary_metric_name": "p95_frame_latency_ms"
+      },
+      "snapshot": {
+        "hardware": {
+          "compositor_cache_mb": 48,
+          "cpu_ghz": 3.37,
+          "gpu_fill_units": 76.9,
+          "hardware_id": "hw-train-desktop-01",
+          "kind": "desktop",
+          "refresh_hz": 120
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 0.99874
+          }
+        },
+        "workload": {
+          "anim_complexity": 0.329,
+          "damage_ratio": 0.151,
+          "frames": 167,
+          "kind": "desktop",
+          "layers": 10,
+          "seed": 20261278,
+          "windows": 6
+        }
+      },
+      "snapshot_id": "32e80c412398c019ae26d25041348e32f4cb524f0dd47b67753473c0d7d86b6a"
+    },
+    {
+      "baseline_revision": {
+        "animation_scale": 0.96,
+        "damage_tracking": 0,
+        "direct_scanout": 0,
+        "kind": "desktop",
+        "present_lag_ms": 1.99,
+        "revision": "base-train-desktop-13"
+      },
+      "candidate_revision": {
+        "animation_scale": 0.84,
+        "damage_tracking": 0,
+        "direct_scanout": 0,
+        "kind": "desktop",
+        "present_lag_ms": 1.99,
+        "revision": "cand-train-desktop-13"
+      },
+      "comparison_id": "train-desktop-13",
+      "kind": "desktop",
+      "observed": {
+        "baseline_primary_metric": 6.30117306524797,
+        "blocked_effects": 2,
+        "candidate_primary_metric": 6.218974069973126,
+        "direction": "decrease",
+        "log_ratio": -0.013130864269159914,
+        "lower_is_better": true,
+        "primary_metric_name": "p95_frame_latency_ms"
+      },
+      "snapshot": {
+        "hardware": {
+          "compositor_cache_mb": 48,
+          "cpu_ghz": 3.62,
+          "gpu_fill_units": 56.7,
+          "hardware_id": "hw-train-desktop-00",
+          "kind": "desktop",
+          "refresh_hz": 60
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 1.00172
+          }
+        },
+        "workload": {
+          "anim_complexity": 0.754,
+          "damage_ratio": 0.535,
+          "frames": 204,
+          "kind": "desktop",
+          "layers": 6,
+          "seed": 20261279,
+          "windows": 6
+        }
+      },
+      "snapshot_id": "e3ca623ad7ce82f5001547d66249a377076a52185bb5f7728771a768b79436a4"
+    },
+    {
+      "baseline_revision": {
+        "animation_scale": 0.86,
+        "damage_tracking": 1,
+        "direct_scanout": 0,
+        "kind": "desktop",
+        "present_lag_ms": 2.85,
+        "revision": "base-train-desktop-14"
+      },
+      "candidate_revision": {
+        "animation_scale": 0.86,
+        "damage_tracking": 0,
+        "direct_scanout": 0,
+        "kind": "desktop",
+        "present_lag_ms": 2.85,
+        "revision": "cand-train-desktop-14"
+      },
+      "comparison_id": "train-desktop-14",
+      "kind": "desktop",
+      "observed": {
+        "baseline_primary_metric": 6.8901022388484785,
+        "blocked_effects": 2,
+        "candidate_primary_metric": 7.515621273936046,
+        "direction": "increase",
+        "log_ratio": 0.08689776732500805,
+        "lower_is_better": true,
+        "primary_metric_name": "p95_frame_latency_ms"
+      },
+      "snapshot": {
+        "hardware": {
+          "compositor_cache_mb": 64,
+          "cpu_ghz": 3.74,
+          "gpu_fill_units": 44.1,
+          "hardware_id": "hw-train-desktop-05",
+          "kind": "desktop",
+          "refresh_hz": 60
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 0.99959
+          }
+        },
+        "workload": {
+          "anim_complexity": 0.316,
+          "damage_ratio": 0.589,
+          "frames": 182,
+          "kind": "desktop",
+          "layers": 9,
+          "seed": 20261280,
+          "windows": 6
+        }
+      },
+      "snapshot_id": "2fffeea608051cd4f917f4b0741fdc4fc0dbd733a1cd03bb3786accd3448a019"
+    },
+    {
+      "baseline_revision": {
+        "animation_scale": 0.96,
+        "damage_tracking": 0,
+        "direct_scanout": 0,
+        "kind": "desktop",
+        "present_lag_ms": 6.97,
+        "revision": "base-train-desktop-15"
+      },
+      "candidate_revision": {
+        "animation_scale": 0.96,
+        "damage_tracking": 1,
+        "direct_scanout": 0,
+        "kind": "desktop",
+        "present_lag_ms": 6.97,
+        "revision": "cand-train-desktop-15"
+      },
+      "comparison_id": "train-desktop-15",
+      "kind": "desktop",
+      "observed": {
+        "baseline_primary_metric": 14.888967702545491,
+        "blocked_effects": 2,
+        "candidate_primary_metric": 11.411921473089945,
+        "direction": "decrease",
+        "log_ratio": -0.26596196380984977,
+        "lower_is_better": true,
+        "primary_metric_name": "p95_frame_latency_ms"
+      },
+      "snapshot": {
+        "hardware": {
+          "compositor_cache_mb": 16,
+          "cpu_ghz": 3.33,
+          "gpu_fill_units": 40.6,
+          "hardware_id": "hw-train-desktop-02",
+          "kind": "desktop",
+          "refresh_hz": 90
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 1.00017
+          }
+        },
+        "workload": {
+          "anim_complexity": 0.776,
+          "damage_ratio": 0.261,
+          "frames": 189,
+          "kind": "desktop",
+          "layers": 19,
+          "seed": 20261281,
+          "windows": 3
+        }
+      },
+      "snapshot_id": "fdda21a085e8b41b7c5790a5fa85138ae80de0986145abb0a55448be69c31094"
+    },
+    {
+      "baseline_revision": {
+        "animation_scale": 0.5,
+        "damage_tracking": 0,
+        "direct_scanout": 1,
+        "kind": "desktop",
+        "present_lag_ms": 1.63,
+        "revision": "base-train-desktop-16"
+      },
+      "candidate_revision": {
+        "animation_scale": 0.5,
+        "damage_tracking": 0,
+        "direct_scanout": 0,
+        "kind": "desktop",
+        "present_lag_ms": 1.63,
+        "revision": "cand-train-desktop-16"
+      },
+      "comparison_id": "train-desktop-16",
+      "kind": "desktop",
+      "observed": {
+        "baseline_primary_metric": 6.454046189687583,
+        "blocked_effects": 2,
+        "candidate_primary_metric": 6.84768103977411,
+        "direction": "increase",
+        "log_ratio": 0.05920281026116536,
+        "lower_is_better": true,
+        "primary_metric_name": "p95_frame_latency_ms"
+      },
+      "snapshot": {
+        "hardware": {
+          "compositor_cache_mb": 64,
+          "cpu_ghz": 2.99,
+          "gpu_fill_units": 56.3,
+          "hardware_id": "hw-train-desktop-03",
+          "kind": "desktop",
+          "refresh_hz": 120
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 0.99931
+          }
+        },
+        "workload": {
+          "anim_complexity": 0.583,
+          "damage_ratio": 0.278,
+          "frames": 152,
+          "kind": "desktop",
+          "layers": 26,
+          "seed": 20261282,
+          "windows": 3
+        }
+      },
+      "snapshot_id": "5df23eea4d42eaec0477b0d5b27fb54312d82d679a72b1340fe52bfb9d81da41"
+    },
+    {
+      "baseline_revision": {
+        "animation_scale": 0.8,
+        "damage_tracking": 1,
+        "direct_scanout": 1,
+        "kind": "desktop",
+        "present_lag_ms": 1.06,
+        "revision": "base-train-desktop-17"
+      },
+      "candidate_revision": {
+        "animation_scale": 0.8,
+        "damage_tracking": 1,
+        "direct_scanout": 0,
+        "kind": "desktop",
+        "present_lag_ms": 1.06,
+        "revision": "cand-train-desktop-17"
+      },
+      "comparison_id": "train-desktop-17",
+      "kind": "desktop",
+      "observed": {
+        "baseline_primary_metric": 4.309855758054367,
+        "blocked_effects": 2,
+        "candidate_primary_metric": 4.601971238276142,
+        "direction": "increase",
+        "log_ratio": 0.06558030501539833,
+        "lower_is_better": true,
+        "primary_metric_name": "p95_frame_latency_ms"
+      },
+      "snapshot": {
+        "hardware": {
+          "compositor_cache_mb": 64,
+          "cpu_ghz": 3.74,
+          "gpu_fill_units": 44.1,
+          "hardware_id": "hw-train-desktop-05",
+          "kind": "desktop",
+          "refresh_hz": 60
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 0.9991
+          }
+        },
+        "workload": {
+          "anim_complexity": 0.285,
+          "damage_ratio": 0.552,
+          "frames": 123,
+          "kind": "desktop",
+          "layers": 13,
+          "seed": 20261283,
+          "windows": 3
+        }
+      },
+      "snapshot_id": "57ec78ba5174d51f796ed0cc4f1b3298afe7ebbd3080dc93c3afa1980d4e1c6f"
+    },
+    {
+      "baseline_revision": {
+        "animation_scale": 0.69,
+        "damage_tracking": 1,
+        "direct_scanout": 0,
+        "kind": "desktop",
+        "present_lag_ms": 4.71,
+        "revision": "base-train-desktop-18"
+      },
+      "candidate_revision": {
+        "animation_scale": 0.69,
+        "damage_tracking": 1,
+        "direct_scanout": 0,
+        "kind": "desktop",
+        "present_lag_ms": 6.113,
+        "revision": "cand-train-desktop-18"
+      },
+      "comparison_id": "train-desktop-18",
+      "kind": "desktop",
+      "observed": {
+        "baseline_primary_metric": 10.791746921730475,
+        "blocked_effects": 2,
+        "candidate_primary_metric": 12.246473795429006,
+        "direction": "increase",
+        "log_ratio": 0.126456374032008,
+        "lower_is_better": true,
+        "primary_metric_name": "p95_frame_latency_ms"
+      },
+      "snapshot": {
+        "hardware": {
+          "compositor_cache_mb": 16,
+          "cpu_ghz": 3.13,
+          "gpu_fill_units": 50.5,
+          "hardware_id": "hw-train-desktop-04",
+          "kind": "desktop",
+          "refresh_hz": 90
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 1.00091
+          }
+        },
+        "workload": {
+          "anim_complexity": 0.237,
+          "damage_ratio": 0.658,
+          "frames": 175,
+          "kind": "desktop",
+          "layers": 36,
+          "seed": 20261284,
+          "windows": 4
+        }
+      },
+      "snapshot_id": "1827ffdcf90e55859abcd5f9905945e7ede6d3a72a20266fc8824411b42e3b0e"
+    },
+    {
+      "baseline_revision": {
+        "animation_scale": 0.45,
+        "damage_tracking": 1,
+        "direct_scanout": 0,
+        "kind": "desktop",
+        "present_lag_ms": 6.2,
+        "revision": "base-train-desktop-19"
+      },
+      "candidate_revision": {
+        "animation_scale": 0.45,
+        "damage_tracking": 0,
+        "direct_scanout": 0,
+        "kind": "desktop",
+        "present_lag_ms": 6.79,
+        "revision": "cand-train-desktop-19"
+      },
+      "comparison_id": "train-desktop-19",
+      "kind": "desktop",
+      "observed": {
+        "baseline_primary_metric": 10.48756437925199,
+        "blocked_effects": 2,
+        "candidate_primary_metric": 12.069564330672423,
+        "direction": "increase",
+        "log_ratio": 0.14049672879640426,
+        "lower_is_better": true,
+        "primary_metric_name": "p95_frame_latency_ms"
+      },
+      "snapshot": {
+        "hardware": {
+          "compositor_cache_mb": 48,
+          "cpu_ghz": 3.62,
+          "gpu_fill_units": 56.7,
+          "hardware_id": "hw-train-desktop-00",
+          "kind": "desktop",
+          "refresh_hz": 60
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 1.0011
+          }
+        },
+        "workload": {
+          "anim_complexity": 0.712,
+          "damage_ratio": 0.384,
+          "frames": 231,
+          "kind": "desktop",
+          "layers": 13,
+          "seed": 20261285,
+          "windows": 8
+        }
+      },
+      "snapshot_id": "74c4c21698c2ffbcea9a8ea77785690585dae71cd6db9acbff275eaedee826b3"
+    },
+    {
+      "baseline_revision": {
+        "animation_scale": 0.69,
+        "damage_tracking": 0,
+        "direct_scanout": 1,
+        "kind": "desktop",
+        "present_lag_ms": 5.21,
+        "revision": "base-train-desktop-20"
+      },
+      "candidate_revision": {
+        "animation_scale": 0.613,
+        "damage_tracking": 0,
+        "direct_scanout": 1,
+        "kind": "desktop",
+        "present_lag_ms": 6.441,
+        "revision": "cand-train-desktop-20"
+      },
+      "comparison_id": "train-desktop-20",
+      "kind": "desktop",
+      "observed": {
+        "baseline_primary_metric": 10.684834951563667,
+        "blocked_effects": 2,
+        "candidate_primary_metric": 11.492713352520243,
+        "direction": "increase",
+        "log_ratio": 0.07288777111628503,
+        "lower_is_better": true,
+        "primary_metric_name": "p95_frame_latency_ms"
+      },
+      "snapshot": {
+        "hardware": {
+          "compositor_cache_mb": 64,
+          "cpu_ghz": 3.74,
+          "gpu_fill_units": 44.1,
+          "hardware_id": "hw-train-desktop-05",
+          "kind": "desktop",
+          "refresh_hz": 60
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 0.99855
+          }
+        },
+        "workload": {
+          "anim_complexity": 0.681,
+          "damage_ratio": 0.336,
+          "frames": 200,
+          "kind": "desktop",
+          "layers": 21,
+          "seed": 20261286,
+          "windows": 3
+        }
+      },
+      "snapshot_id": "7b3eb09025f545bc4529cf3af8e5ff87c5deefd58f754b58ad7f05e3033e8117"
+    },
+    {
+      "baseline_revision": {
+        "animation_scale": 0.95,
+        "damage_tracking": 0,
+        "direct_scanout": 1,
+        "kind": "desktop",
+        "present_lag_ms": 2.16,
+        "revision": "base-train-desktop-21"
+      },
+      "candidate_revision": {
+        "animation_scale": 0.95,
+        "damage_tracking": 1,
+        "direct_scanout": 1,
+        "kind": "desktop",
+        "present_lag_ms": 3.146,
+        "revision": "cand-train-desktop-21"
+      },
+      "comparison_id": "train-desktop-21",
+      "kind": "desktop",
+      "observed": {
+        "baseline_primary_metric": 6.760859065051128,
+        "blocked_effects": 2,
+        "candidate_primary_metric": 6.252566619234861,
+        "direction": "decrease",
+        "log_ratio": -0.07815792408115241,
+        "lower_is_better": true,
+        "primary_metric_name": "p95_frame_latency_ms"
+      },
+      "snapshot": {
+        "hardware": {
+          "compositor_cache_mb": 48,
+          "cpu_ghz": 3.62,
+          "gpu_fill_units": 56.7,
+          "hardware_id": "hw-train-desktop-00",
+          "kind": "desktop",
+          "refresh_hz": 60
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 1.00319
+          }
+        },
+        "workload": {
+          "anim_complexity": 0.559,
+          "damage_ratio": 0.27,
+          "frames": 129,
+          "kind": "desktop",
+          "layers": 12,
+          "seed": 20261287,
+          "windows": 7
+        }
+      },
+      "snapshot_id": "42bc3b31e8da497af2a414ebd12de2612f2cfa477a6f8ede584e115349ba663d"
+    },
+    {
+      "baseline_revision": {
+        "animation_scale": 0.66,
+        "damage_tracking": 1,
+        "direct_scanout": 0,
+        "kind": "desktop",
+        "present_lag_ms": 1.69,
+        "revision": "base-train-desktop-22"
+      },
+      "candidate_revision": {
+        "animation_scale": 0.66,
+        "damage_tracking": 0,
+        "direct_scanout": 0,
+        "kind": "desktop",
+        "present_lag_ms": 1.457,
+        "revision": "cand-train-desktop-22"
+      },
+      "comparison_id": "train-desktop-22",
+      "kind": "desktop",
+      "observed": {
+        "baseline_primary_metric": 5.584556289546542,
+        "blocked_effects": 2,
+        "candidate_primary_metric": 6.842408652248546,
+        "direction": "increase",
+        "log_ratio": 0.20313482923697923,
+        "lower_is_better": true,
+        "primary_metric_name": "p95_frame_latency_ms"
+      },
+      "snapshot": {
+        "hardware": {
+          "compositor_cache_mb": 64,
+          "cpu_ghz": 2.99,
+          "gpu_fill_units": 56.3,
+          "hardware_id": "hw-train-desktop-03",
+          "kind": "desktop",
+          "refresh_hz": 120
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 0.99983
+          }
+        },
+        "workload": {
+          "anim_complexity": 0.464,
+          "damage_ratio": 0.429,
+          "frames": 184,
+          "kind": "desktop",
+          "layers": 23,
+          "seed": 20261288,
+          "windows": 4
+        }
+      },
+      "snapshot_id": "182e1d5c1d3bdca9a71b3d8b277e56fc16ea521f9a57fa5a25416c79bdc26d77"
+    },
+    {
+      "baseline_revision": {
+        "animation_scale": 0.97,
+        "damage_tracking": 1,
+        "direct_scanout": 1,
+        "kind": "desktop",
+        "present_lag_ms": 5.5,
+        "revision": "base-train-desktop-23"
+      },
+      "candidate_revision": {
+        "animation_scale": 0.69,
+        "damage_tracking": 1,
+        "direct_scanout": 1,
+        "kind": "desktop",
+        "present_lag_ms": 7.141,
+        "revision": "cand-train-desktop-23"
+      },
+      "comparison_id": "train-desktop-23",
+      "kind": "desktop",
+      "observed": {
+        "baseline_primary_metric": 8.665807321902044,
+        "blocked_effects": 2,
+        "candidate_primary_metric": 9.77159897726254,
+        "direction": "increase",
+        "log_ratio": 0.12009502534264009,
+        "lower_is_better": true,
+        "primary_metric_name": "p95_frame_latency_ms"
+      },
+      "snapshot": {
+        "hardware": {
+          "compositor_cache_mb": 16,
+          "cpu_ghz": 3.13,
+          "gpu_fill_units": 50.5,
+          "hardware_id": "hw-train-desktop-04",
+          "kind": "desktop",
+          "refresh_hz": 90
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 0.99646
+          }
+        },
+        "workload": {
+          "anim_complexity": 0.352,
+          "damage_ratio": 0.32,
+          "frames": 177,
+          "kind": "desktop",
+          "layers": 23,
+          "seed": 20261289,
+          "windows": 6
+        }
+      },
+      "snapshot_id": "5725bcae0cc5bc60e778660b03e5623a21ba2bae2f1ad87d6858d99c483e3d45"
+    },
+    {
+      "baseline_revision": {
+        "animation_scale": 0.73,
+        "damage_tracking": 1,
+        "direct_scanout": 1,
+        "kind": "desktop",
+        "present_lag_ms": 4.49,
+        "revision": "base-train-desktop-24"
+      },
+      "candidate_revision": {
+        "animation_scale": 0.516,
+        "damage_tracking": 1,
+        "direct_scanout": 1,
+        "kind": "desktop",
+        "present_lag_ms": 4.49,
+        "revision": "cand-train-desktop-24"
+      },
+      "comparison_id": "train-desktop-24",
+      "kind": "desktop",
+      "observed": {
+        "baseline_primary_metric": 6.552540461224622,
+        "blocked_effects": 2,
+        "candidate_primary_metric": 6.393962054512981,
+        "direction": "decrease",
+        "log_ratio": -0.024498715051661433,
+        "lower_is_better": true,
+        "primary_metric_name": "p95_frame_latency_ms"
+      },
+      "snapshot": {
+        "hardware": {
+          "compositor_cache_mb": 48,
+          "cpu_ghz": 3.37,
+          "gpu_fill_units": 76.9,
+          "hardware_id": "hw-train-desktop-01",
+          "kind": "desktop",
+          "refresh_hz": 120
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 0.99844
+          }
+        },
+        "workload": {
+          "anim_complexity": 0.414,
+          "damage_ratio": 0.361,
+          "frames": 153,
+          "kind": "desktop",
+          "layers": 24,
+          "seed": 20261290,
+          "windows": 4
+        }
+      },
+      "snapshot_id": "f88abdb9547a0712b87cea2ef541c6ab9faa5da4111c21a964d34cad177152ac"
+    }
+  ],
+  "prediction_scope": "simulated_benchmark",
+  "protocol": "fork-drill-v1",
+  "split": "train"
+}

@@ -1,0 +1,914 @@
+{
+  "comparisons": [
+    {
+      "baseline_revision": {
+        "balance_interval_ms": 19.5,
+        "cache_affinity": 0.158,
+        "kind": "scheduler",
+        "preempt_cost_us": 72.7,
+        "quantum_ms": 7.5,
+        "revision": "base-heldout-scheduler-01"
+      },
+      "candidate_revision": {
+        "balance_interval_ms": 19.5,
+        "cache_affinity": 0.158,
+        "kind": "scheduler",
+        "preempt_cost_us": 72.7,
+        "quantum_ms": 6.0,
+        "revision": "cand-heldout-scheduler-01"
+      },
+      "comparison_id": "heldout-scheduler-01",
+      "kind": "scheduler",
+      "snapshot": {
+        "hardware": {
+          "cache_mb": 32,
+          "clock_ghz": 3.86,
+          "cpu_cores": 8,
+          "hardware_id": "hw-heldout-scheduler-00",
+          "kind": "scheduler",
+          "thermal_headroom": 0.96
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 1.00096
+          }
+        },
+        "workload": {
+          "burstiness": 0.543,
+          "io_fraction": 0.292,
+          "kind": "scheduler",
+          "locality": 0.664,
+          "mean_runtime_ms": 5.9,
+          "seed": 20261291,
+          "tasks": 176
+        }
+      },
+      "snapshot_id": "5f2e310457fdbdf5095783d532a00d8eecdf847a182cb07cf6cab01f6ee9a859"
+    },
+    {
+      "baseline_revision": {
+        "balance_interval_ms": 27.6,
+        "cache_affinity": 0.304,
+        "kind": "scheduler",
+        "preempt_cost_us": 71.1,
+        "quantum_ms": 8.7,
+        "revision": "base-heldout-scheduler-02"
+      },
+      "candidate_revision": {
+        "balance_interval_ms": 29.9,
+        "cache_affinity": 0.304,
+        "kind": "scheduler",
+        "preempt_cost_us": 71.1,
+        "quantum_ms": 11.1,
+        "revision": "cand-heldout-scheduler-02"
+      },
+      "comparison_id": "heldout-scheduler-02",
+      "kind": "scheduler",
+      "snapshot": {
+        "hardware": {
+          "cache_mb": 12,
+          "clock_ghz": 2.33,
+          "cpu_cores": 10,
+          "hardware_id": "hw-heldout-scheduler-02",
+          "kind": "scheduler",
+          "thermal_headroom": 0.91
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 1.00364
+          }
+        },
+        "workload": {
+          "burstiness": 0.41,
+          "io_fraction": 0.07,
+          "kind": "scheduler",
+          "locality": 0.321,
+          "mean_runtime_ms": 8.32,
+          "seed": 20261292,
+          "tasks": 232
+        }
+      },
+      "snapshot_id": "c9bec2059adf137509dd977cbb5d2a56efde2fa3006fce0290a158f600e1b98d"
+    },
+    {
+      "baseline_revision": {
+        "balance_interval_ms": 36.7,
+        "cache_affinity": 0.223,
+        "kind": "scheduler",
+        "preempt_cost_us": 51.3,
+        "quantum_ms": 13.7,
+        "revision": "base-heldout-scheduler-03"
+      },
+      "candidate_revision": {
+        "balance_interval_ms": 48.0,
+        "cache_affinity": 0.343,
+        "kind": "scheduler",
+        "preempt_cost_us": 51.3,
+        "quantum_ms": 13.7,
+        "revision": "cand-heldout-scheduler-03"
+      },
+      "comparison_id": "heldout-scheduler-03",
+      "kind": "scheduler",
+      "snapshot": {
+        "hardware": {
+          "cache_mb": 12,
+          "clock_ghz": 3.64,
+          "cpu_cores": 4,
+          "hardware_id": "hw-heldout-scheduler-01",
+          "kind": "scheduler",
+          "thermal_headroom": 0.92
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 1.00325
+          }
+        },
+        "workload": {
+          "burstiness": 0.214,
+          "io_fraction": 0.121,
+          "kind": "scheduler",
+          "locality": 0.722,
+          "mean_runtime_ms": 12.06,
+          "seed": 20261293,
+          "tasks": 162
+        }
+      },
+      "snapshot_id": "871a0d5c3737988b3ae40bc6a2ce78c6571f11c4bca55889549ca4aaef36eca5"
+    },
+    {
+      "baseline_revision": {
+        "balance_interval_ms": 5.1,
+        "cache_affinity": 0.836,
+        "kind": "scheduler",
+        "preempt_cost_us": 49.4,
+        "quantum_ms": 9.8,
+        "revision": "base-heldout-scheduler-04"
+      },
+      "candidate_revision": {
+        "balance_interval_ms": 5.1,
+        "cache_affinity": 0.708,
+        "kind": "scheduler",
+        "preempt_cost_us": 35.2,
+        "quantum_ms": 9.8,
+        "revision": "cand-heldout-scheduler-04"
+      },
+      "comparison_id": "heldout-scheduler-04",
+      "kind": "scheduler",
+      "snapshot": {
+        "hardware": {
+          "cache_mb": 16,
+          "clock_ghz": 3.72,
+          "cpu_cores": 10,
+          "hardware_id": "hw-heldout-scheduler-03",
+          "kind": "scheduler",
+          "thermal_headroom": 0.84
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 0.99657
+          }
+        },
+        "workload": {
+          "burstiness": 0.789,
+          "io_fraction": 0.277,
+          "kind": "scheduler",
+          "locality": 0.444,
+          "mean_runtime_ms": 16.9,
+          "seed": 20261294,
+          "tasks": 139
+        }
+      },
+      "snapshot_id": "74f62c1fc19ca6c9724eac532a02ad92ca80c7d8d1960650b53527ee045a91b0"
+    },
+    {
+      "baseline_revision": {
+        "balance_interval_ms": 26.2,
+        "cache_affinity": 0.204,
+        "kind": "scheduler",
+        "preempt_cost_us": 39.2,
+        "quantum_ms": 5.3,
+        "revision": "base-heldout-scheduler-05"
+      },
+      "candidate_revision": {
+        "balance_interval_ms": 26.2,
+        "cache_affinity": 0.204,
+        "kind": "scheduler",
+        "preempt_cost_us": 34.3,
+        "quantum_ms": 5.3,
+        "revision": "cand-heldout-scheduler-05"
+      },
+      "comparison_id": "heldout-scheduler-05",
+      "kind": "scheduler",
+      "snapshot": {
+        "hardware": {
+          "cache_mb": 12,
+          "clock_ghz": 2.33,
+          "cpu_cores": 10,
+          "hardware_id": "hw-heldout-scheduler-02",
+          "kind": "scheduler",
+          "thermal_headroom": 0.91
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 1.00114
+          }
+        },
+        "workload": {
+          "burstiness": 0.641,
+          "io_fraction": 0.096,
+          "kind": "scheduler",
+          "locality": 0.337,
+          "mean_runtime_ms": 10.07,
+          "seed": 20261295,
+          "tasks": 124
+        }
+      },
+      "snapshot_id": "362322cac3ed7fb434fb99b026f924e798c97d09bf7b5befa5fc37b25cbbd16b"
+    },
+    {
+      "baseline_revision": {
+        "balance_interval_ms": 12.1,
+        "cache_affinity": 0.41,
+        "kind": "scheduler",
+        "preempt_cost_us": 51.3,
+        "quantum_ms": 5.2,
+        "revision": "base-heldout-scheduler-06"
+      },
+      "candidate_revision": {
+        "balance_interval_ms": 10.1,
+        "cache_affinity": 0.41,
+        "kind": "scheduler",
+        "preempt_cost_us": 51.3,
+        "quantum_ms": 5.2,
+        "revision": "cand-heldout-scheduler-06"
+      },
+      "comparison_id": "heldout-scheduler-06",
+      "kind": "scheduler",
+      "snapshot": {
+        "hardware": {
+          "cache_mb": 16,
+          "clock_ghz": 3.72,
+          "cpu_cores": 10,
+          "hardware_id": "hw-heldout-scheduler-03",
+          "kind": "scheduler",
+          "thermal_headroom": 0.84
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 1.00218
+          }
+        },
+        "workload": {
+          "burstiness": 0.297,
+          "io_fraction": 0.247,
+          "kind": "scheduler",
+          "locality": 0.393,
+          "mean_runtime_ms": 14.01,
+          "seed": 20261296,
+          "tasks": 161
+        }
+      },
+      "snapshot_id": "50757b7c9c3875881a1e077d534a526bec2d17d1103ee50fa93a230fc35379de"
+    },
+    {
+      "baseline_revision": {
+        "balance_interval_ms": 30.6,
+        "cache_affinity": 0.382,
+        "kind": "scheduler",
+        "preempt_cost_us": 89.0,
+        "quantum_ms": 3.7,
+        "revision": "base-heldout-scheduler-07"
+      },
+      "candidate_revision": {
+        "balance_interval_ms": 31.1,
+        "cache_affinity": 0.382,
+        "kind": "scheduler",
+        "preempt_cost_us": 89.0,
+        "quantum_ms": 3.7,
+        "revision": "cand-heldout-scheduler-07"
+      },
+      "comparison_id": "heldout-scheduler-07",
+      "kind": "scheduler",
+      "snapshot": {
+        "hardware": {
+          "cache_mb": 12,
+          "clock_ghz": 3.64,
+          "cpu_cores": 4,
+          "hardware_id": "hw-heldout-scheduler-01",
+          "kind": "scheduler",
+          "thermal_headroom": 0.92
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 0.99835
+          }
+        },
+        "workload": {
+          "burstiness": 0.721,
+          "io_fraction": 0.326,
+          "kind": "scheduler",
+          "locality": 0.402,
+          "mean_runtime_ms": 13.37,
+          "seed": 20261297,
+          "tasks": 217
+        }
+      },
+      "snapshot_id": "acc260352c6065bd2b1e01dbed5a4b5cee3804c64f9b46065b5c314626c8fed4"
+    },
+    {
+      "baseline_revision": {
+        "fused_kernels": 0,
+        "kind": "model",
+        "kv_cache_retention": 0.67,
+        "revision": "base-heldout-model-01",
+        "speculative_tokens": 0,
+        "weight_bits": 16
+      },
+      "candidate_revision": {
+        "fused_kernels": 1,
+        "kind": "model",
+        "kv_cache_retention": 0.67,
+        "revision": "cand-heldout-model-01",
+        "speculative_tokens": 0,
+        "weight_bits": 16
+      },
+      "comparison_id": "heldout-model-01",
+      "kind": "model",
+      "snapshot": {
+        "hardware": {
+          "hardware_id": "hw-heldout-model-03",
+          "kind": "model",
+          "mem_bandwidth_gbps": 80.6,
+          "npu_tops": 46.4,
+          "power_limit_w": 23.9,
+          "sram_mb": 12
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 1.00192
+          }
+        },
+        "workload": {
+          "batch_size": 6,
+          "cache_reuse": 0.226,
+          "context_len": 1358,
+          "kind": "model",
+          "output_tokens": 119,
+          "prompt_tokens": 337,
+          "requests": 58,
+          "seed": 20261298
+        }
+      },
+      "snapshot_id": "ee0e60f0ab3eca0d2061334284656b2b3a46f2f5496ac7f1afce242bd941fa3c"
+    },
+    {
+      "baseline_revision": {
+        "fused_kernels": 1,
+        "kind": "model",
+        "kv_cache_retention": 0.574,
+        "revision": "base-heldout-model-02",
+        "speculative_tokens": 2,
+        "weight_bits": 8
+      },
+      "candidate_revision": {
+        "fused_kernels": 1,
+        "kind": "model",
+        "kv_cache_retention": 0.574,
+        "revision": "cand-heldout-model-02",
+        "speculative_tokens": 1,
+        "weight_bits": 8
+      },
+      "comparison_id": "heldout-model-02",
+      "kind": "model",
+      "snapshot": {
+        "hardware": {
+          "hardware_id": "hw-heldout-model-02",
+          "kind": "model",
+          "mem_bandwidth_gbps": 66.0,
+          "npu_tops": 14.4,
+          "power_limit_w": 83.8,
+          "sram_mb": 64
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 1.00225
+          }
+        },
+        "workload": {
+          "batch_size": 4,
+          "cache_reuse": 0.261,
+          "context_len": 738,
+          "kind": "model",
+          "output_tokens": 72,
+          "prompt_tokens": 269,
+          "requests": 24,
+          "seed": 20261299
+        }
+      },
+      "snapshot_id": "2e59cc428f02ef5f278827808d93c8d65f28532337374297f8908b6fe594f921"
+    },
+    {
+      "baseline_revision": {
+        "fused_kernels": 0,
+        "kind": "model",
+        "kv_cache_retention": 0.663,
+        "revision": "base-heldout-model-03",
+        "speculative_tokens": 2,
+        "weight_bits": 8
+      },
+      "candidate_revision": {
+        "fused_kernels": 0,
+        "kind": "model",
+        "kv_cache_retention": 0.663,
+        "revision": "cand-heldout-model-03",
+        "speculative_tokens": 4,
+        "weight_bits": 8
+      },
+      "comparison_id": "heldout-model-03",
+      "kind": "model",
+      "snapshot": {
+        "hardware": {
+          "hardware_id": "hw-heldout-model-00",
+          "kind": "model",
+          "mem_bandwidth_gbps": 47.0,
+          "npu_tops": 21.3,
+          "power_limit_w": 45.7,
+          "sram_mb": 24
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 0.99755
+          }
+        },
+        "workload": {
+          "batch_size": 6,
+          "cache_reuse": 0.471,
+          "context_len": 3877,
+          "kind": "model",
+          "output_tokens": 142,
+          "prompt_tokens": 286,
+          "requests": 38,
+          "seed": 20261300
+        }
+      },
+      "snapshot_id": "de27f61e2e7d36586c9457bca419067523acc756f968463d041b3eb1acedc71a"
+    },
+    {
+      "baseline_revision": {
+        "fused_kernels": 1,
+        "kind": "model",
+        "kv_cache_retention": 0.666,
+        "revision": "base-heldout-model-04",
+        "speculative_tokens": 1,
+        "weight_bits": 16
+      },
+      "candidate_revision": {
+        "fused_kernels": 1,
+        "kind": "model",
+        "kv_cache_retention": 0.666,
+        "revision": "cand-heldout-model-04",
+        "speculative_tokens": 2,
+        "weight_bits": 16
+      },
+      "comparison_id": "heldout-model-04",
+      "kind": "model",
+      "snapshot": {
+        "hardware": {
+          "hardware_id": "hw-heldout-model-00",
+          "kind": "model",
+          "mem_bandwidth_gbps": 47.0,
+          "npu_tops": 21.3,
+          "power_limit_w": 45.7,
+          "sram_mb": 24
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 1.00004
+          }
+        },
+        "workload": {
+          "batch_size": 3,
+          "cache_reuse": 0.525,
+          "context_len": 2550,
+          "kind": "model",
+          "output_tokens": 134,
+          "prompt_tokens": 270,
+          "requests": 58,
+          "seed": 20261301
+        }
+      },
+      "snapshot_id": "292798b6febea537091db89c9a777aa4a2c46db2f600f68e1af2d6fba4925601"
+    },
+    {
+      "baseline_revision": {
+        "fused_kernels": 0,
+        "kind": "model",
+        "kv_cache_retention": 0.705,
+        "revision": "base-heldout-model-05",
+        "speculative_tokens": 2,
+        "weight_bits": 16
+      },
+      "candidate_revision": {
+        "fused_kernels": 1,
+        "kind": "model",
+        "kv_cache_retention": 0.705,
+        "revision": "cand-heldout-model-05",
+        "speculative_tokens": 2,
+        "weight_bits": 16
+      },
+      "comparison_id": "heldout-model-05",
+      "kind": "model",
+      "snapshot": {
+        "hardware": {
+          "hardware_id": "hw-heldout-model-02",
+          "kind": "model",
+          "mem_bandwidth_gbps": 66.0,
+          "npu_tops": 14.4,
+          "power_limit_w": 83.8,
+          "sram_mb": 64
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 0.99695
+          }
+        },
+        "workload": {
+          "batch_size": 5,
+          "cache_reuse": 0.155,
+          "context_len": 1031,
+          "kind": "model",
+          "output_tokens": 70,
+          "prompt_tokens": 150,
+          "requests": 60,
+          "seed": 20261302
+        }
+      },
+      "snapshot_id": "51ca6ca0a94e02aea9ccf2f2a896db4fb65dedd42eaf6cfb9a5b6b68952552d6"
+    },
+    {
+      "baseline_revision": {
+        "fused_kernels": 1,
+        "kind": "model",
+        "kv_cache_retention": 0.818,
+        "revision": "base-heldout-model-06",
+        "speculative_tokens": 0,
+        "weight_bits": 8
+      },
+      "candidate_revision": {
+        "fused_kernels": 1,
+        "kind": "model",
+        "kv_cache_retention": 0.818,
+        "revision": "cand-heldout-model-06",
+        "speculative_tokens": 1,
+        "weight_bits": 8
+      },
+      "comparison_id": "heldout-model-06",
+      "kind": "model",
+      "snapshot": {
+        "hardware": {
+          "hardware_id": "hw-heldout-model-03",
+          "kind": "model",
+          "mem_bandwidth_gbps": 80.6,
+          "npu_tops": 46.4,
+          "power_limit_w": 23.9,
+          "sram_mb": 12
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 0.99959
+          }
+        },
+        "workload": {
+          "batch_size": 4,
+          "cache_reuse": 0.538,
+          "context_len": 3033,
+          "kind": "model",
+          "output_tokens": 131,
+          "prompt_tokens": 307,
+          "requests": 43,
+          "seed": 20261303
+        }
+      },
+      "snapshot_id": "99fbd8c083702b93ce08d918502177b5c517c4735957cb49f06a0a17f84240b9"
+    },
+    {
+      "baseline_revision": {
+        "fused_kernels": 1,
+        "kind": "model",
+        "kv_cache_retention": 0.561,
+        "revision": "base-heldout-model-07",
+        "speculative_tokens": 1,
+        "weight_bits": 16
+      },
+      "candidate_revision": {
+        "fused_kernels": 0,
+        "kind": "model",
+        "kv_cache_retention": 0.429,
+        "revision": "cand-heldout-model-07",
+        "speculative_tokens": 1,
+        "weight_bits": 16
+      },
+      "comparison_id": "heldout-model-07",
+      "kind": "model",
+      "snapshot": {
+        "hardware": {
+          "hardware_id": "hw-heldout-model-01",
+          "kind": "model",
+          "mem_bandwidth_gbps": 110.9,
+          "npu_tops": 23.7,
+          "power_limit_w": 30.5,
+          "sram_mb": 8
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 0.99983
+          }
+        },
+        "workload": {
+          "batch_size": 1,
+          "cache_reuse": 0.492,
+          "context_len": 1131,
+          "kind": "model",
+          "output_tokens": 147,
+          "prompt_tokens": 248,
+          "requests": 42,
+          "seed": 20261304
+        }
+      },
+      "snapshot_id": "d42506ff99f44e3005cc35c25efeac6e4ce01ba4f7d09d97715f459e7ca058a7"
+    },
+    {
+      "baseline_revision": {
+        "animation_scale": 0.45,
+        "damage_tracking": 0,
+        "direct_scanout": 0,
+        "kind": "desktop",
+        "present_lag_ms": 5.15,
+        "revision": "base-heldout-desktop-01"
+      },
+      "candidate_revision": {
+        "animation_scale": 0.45,
+        "damage_tracking": 0,
+        "direct_scanout": 0,
+        "kind": "desktop",
+        "present_lag_ms": 5.916,
+        "revision": "cand-heldout-desktop-01"
+      },
+      "comparison_id": "heldout-desktop-01",
+      "kind": "desktop",
+      "snapshot": {
+        "hardware": {
+          "compositor_cache_mb": 48,
+          "cpu_ghz": 2.61,
+          "gpu_fill_units": 79.3,
+          "hardware_id": "hw-heldout-desktop-03",
+          "kind": "desktop",
+          "refresh_hz": 90
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 0.99872
+          }
+        },
+        "workload": {
+          "anim_complexity": 0.726,
+          "damage_ratio": 0.47,
+          "frames": 177,
+          "kind": "desktop",
+          "layers": 23,
+          "seed": 20261305,
+          "windows": 3
+        }
+      },
+      "snapshot_id": "df5f773710ae38b2e621a13482206791fa6e39c9d7b8245f734400677b399181"
+    },
+    {
+      "baseline_revision": {
+        "animation_scale": 0.89,
+        "damage_tracking": 0,
+        "direct_scanout": 1,
+        "kind": "desktop",
+        "present_lag_ms": 5.33,
+        "revision": "base-heldout-desktop-02"
+      },
+      "candidate_revision": {
+        "animation_scale": 0.642,
+        "damage_tracking": 1,
+        "direct_scanout": 1,
+        "kind": "desktop",
+        "present_lag_ms": 5.33,
+        "revision": "cand-heldout-desktop-02"
+      },
+      "comparison_id": "heldout-desktop-02",
+      "kind": "desktop",
+      "snapshot": {
+        "hardware": {
+          "compositor_cache_mb": 48,
+          "cpu_ghz": 3.95,
+          "gpu_fill_units": 24.0,
+          "hardware_id": "hw-heldout-desktop-01",
+          "kind": "desktop",
+          "refresh_hz": 144
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 0.99699
+          }
+        },
+        "workload": {
+          "anim_complexity": 0.782,
+          "damage_ratio": 0.218,
+          "frames": 164,
+          "kind": "desktop",
+          "layers": 32,
+          "seed": 20261306,
+          "windows": 3
+        }
+      },
+      "snapshot_id": "1d0700191cef96cc046b66111c8369ce6eb648114a54e1223f9d7a330e824abb"
+    },
+    {
+      "baseline_revision": {
+        "animation_scale": 0.45,
+        "damage_tracking": 0,
+        "direct_scanout": 1,
+        "kind": "desktop",
+        "present_lag_ms": 3.7,
+        "revision": "base-heldout-desktop-03"
+      },
+      "candidate_revision": {
+        "animation_scale": 0.567,
+        "damage_tracking": 1,
+        "direct_scanout": 1,
+        "kind": "desktop",
+        "present_lag_ms": 3.7,
+        "revision": "cand-heldout-desktop-03"
+      },
+      "comparison_id": "heldout-desktop-03",
+      "kind": "desktop",
+      "snapshot": {
+        "hardware": {
+          "compositor_cache_mb": 48,
+          "cpu_ghz": 3.95,
+          "gpu_fill_units": 24.0,
+          "hardware_id": "hw-heldout-desktop-01",
+          "kind": "desktop",
+          "refresh_hz": 144
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 0.99777
+          }
+        },
+        "workload": {
+          "anim_complexity": 0.545,
+          "damage_ratio": 0.422,
+          "frames": 186,
+          "kind": "desktop",
+          "layers": 33,
+          "seed": 20261307,
+          "windows": 4
+        }
+      },
+      "snapshot_id": "c00151254bd6fceffbacd56cf98cbf9c987a23789c51b94237f1687f54328c8c"
+    },
+    {
+      "baseline_revision": {
+        "animation_scale": 0.45,
+        "damage_tracking": 0,
+        "direct_scanout": 1,
+        "kind": "desktop",
+        "present_lag_ms": 5.86,
+        "revision": "base-heldout-desktop-04"
+      },
+      "candidate_revision": {
+        "animation_scale": 0.45,
+        "damage_tracking": 1,
+        "direct_scanout": 1,
+        "kind": "desktop",
+        "present_lag_ms": 5.06,
+        "revision": "cand-heldout-desktop-04"
+      },
+      "comparison_id": "heldout-desktop-04",
+      "kind": "desktop",
+      "snapshot": {
+        "hardware": {
+          "compositor_cache_mb": 64,
+          "cpu_ghz": 3.54,
+          "gpu_fill_units": 71.8,
+          "hardware_id": "hw-heldout-desktop-02",
+          "kind": "desktop",
+          "refresh_hz": 144
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 1.00345
+          }
+        },
+        "workload": {
+          "anim_complexity": 0.632,
+          "damage_ratio": 0.273,
+          "frames": 224,
+          "kind": "desktop",
+          "layers": 14,
+          "seed": 20261308,
+          "windows": 2
+        }
+      },
+      "snapshot_id": "744711ffedf1a131c08573b6930c08af8da1ed23ccc7978b06d8a8e963dc5410"
+    },
+    {
+      "baseline_revision": {
+        "animation_scale": 0.91,
+        "damage_tracking": 1,
+        "direct_scanout": 0,
+        "kind": "desktop",
+        "present_lag_ms": 3.71,
+        "revision": "base-heldout-desktop-05"
+      },
+      "candidate_revision": {
+        "animation_scale": 0.91,
+        "damage_tracking": 1,
+        "direct_scanout": 1,
+        "kind": "desktop",
+        "present_lag_ms": 3.71,
+        "revision": "cand-heldout-desktop-05"
+      },
+      "comparison_id": "heldout-desktop-05",
+      "kind": "desktop",
+      "snapshot": {
+        "hardware": {
+          "compositor_cache_mb": 48,
+          "cpu_ghz": 3.65,
+          "gpu_fill_units": 29.1,
+          "hardware_id": "hw-heldout-desktop-00",
+          "kind": "desktop",
+          "refresh_hz": 60
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 1.00315
+          }
+        },
+        "workload": {
+          "anim_complexity": 0.461,
+          "damage_ratio": 0.208,
+          "frames": 127,
+          "kind": "desktop",
+          "layers": 15,
+          "seed": 20261309,
+          "windows": 5
+        }
+      },
+      "snapshot_id": "8a9bb7dce4dd491616c4cbf7ecfb707045ac1b7ac888bd8901bac3fc58dbc76c"
+    },
+    {
+      "baseline_revision": {
+        "animation_scale": 0.84,
+        "damage_tracking": 1,
+        "direct_scanout": 0,
+        "kind": "desktop",
+        "present_lag_ms": 6.08,
+        "revision": "base-heldout-desktop-06"
+      },
+      "candidate_revision": {
+        "animation_scale": 0.84,
+        "damage_tracking": 1,
+        "direct_scanout": 0,
+        "kind": "desktop",
+        "present_lag_ms": 8.402,
+        "revision": "cand-heldout-desktop-06"
+      },
+      "comparison_id": "heldout-desktop-06",
+      "kind": "desktop",
+      "snapshot": {
+        "hardware": {
+          "compositor_cache_mb": 48,
+          "cpu_ghz": 3.95,
+          "gpu_fill_units": 24.0,
+          "hardware_id": "hw-heldout-desktop-01",
+          "kind": "desktop",
+          "refresh_hz": 144
+        },
+        "recorded_external": {
+          "runtime.calibration": {
+            "factor": 1.00064
+          }
+        },
+        "workload": {
+          "anim_complexity": 0.651,
+          "damage_ratio": 0.232,
+          "frames": 136,
+          "kind": "desktop",
+          "layers": 8,
+          "seed": 20261310,
+          "windows": 6
+        }
+      },
+      "snapshot_id": "89f4dc352349bf2eb801f2ff31753e313819b608867741d3db9db619dfbfeb01"
+    }
+  ],
+  "prediction_scope": "simulated_benchmark",
+  "protocol": "fork-drill-v1",
+  "split": "heldout"
+}
