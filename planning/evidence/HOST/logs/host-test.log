@@ -1,0 +1,27 @@
+$ cargo +stable test --manifest-path /private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-host-clean/Cargo.toml -p auxos-host --offline --locked --target-dir /var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-host-verify-gskgymnp/target -- --nocapture
+exit_code=0
+--- stdout ---
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 2 tests
+HOST_DRILL status=pass process_pipes=1 threads=1 file_sandbox=1 vm_pages=1 build_isolation=1 clean_checkout_multiprocess_fixture=1 env_secret_blocked=1 timeout_kill=1 deterministic_fixture=1
+test threads_vm_pages_and_jobs_are_bounded_and_deterministic ... ok
+test sandbox_fs_confines_paths_and_process_api_handles_pipes_timeout_and_env ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.29s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+--- stderr ---
+   Compiling auxos-host v0.1.0 (/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-host-clean/toolchain/host)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.73s
+     Running unittests src/lib.rs (/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-host-verify-gskgymnp/target/debug/deps/auxos_host-28920aee1fa548ad)
+     Running tests/host_contract.rs (/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-host-verify-gskgymnp/target/debug/deps/host_contract-9cb3607be192d07c)
+   Doc-tests auxos_host

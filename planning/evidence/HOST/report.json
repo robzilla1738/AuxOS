@@ -1,0 +1,79 @@
+{
+  "artifacts": {
+    "drill_marker": "HOST_DRILL status=pass",
+    "fixture_source_sha256": "2a7ecd341886fae757d635966e7512a5d2e32d629d9ba8996445d6115a2f797a",
+    "platform_gaps": "PLATFORM_GAPS.md",
+    "platform_gaps_sha256": "6cfdfde76d34bf893c3aad6a867cb41f6a41c7e8eb283fabae005ba6bf38f583",
+    "runtime_scope": "host-side process/pipes/threads/files/pages/build-isolation surface; native AuxOS std port gaps reported",
+    "test_log": "logs/host-test.log",
+    "test_log_sha256": "d1810a54322cf6313b8be1dcac216dda3796c3c95655abc159c6322bb6de165d"
+  },
+  "clean_inputs": true,
+  "command": [
+    "/opt/homebrew/opt/python@3.14/bin/python3.14",
+    "/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-host-clean/build/verify.py",
+    "verify-host",
+    "--out-dir",
+    "/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-host-clean/out-host"
+  ],
+  "dirty_inputs": [],
+  "pins": {
+    "cargo_dependencies": {
+      "external_package_count": 0,
+      "lockfile_sha256": "ff702c418f96c18ba7fa1a58c6bdf329fa042e12dafb9520a21e81f3c714c995",
+      "package_count": 18
+    },
+    "darwin_linker": {
+      "cc_version": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+      "ld_project": "ld-27106.1",
+      "sdk_build_version": "26B118",
+      "sdk_version": "27.2"
+    },
+    "firmware_sha256": {
+      "edk2_i386_vars": "5d2ac383371b408398accee7ec27c8c09ea5b74a0de0ceea6513388b15be5d1e",
+      "edk2_x86_64_code": "33090cc07675baa5190d9f1e84bf5176b33bcbfa9bacac522961150cdb6dbb2a"
+    },
+    "handoff_sha256": {
+      "graph": "2bd548987a4bcdeac68cde117d3650c2da16a1d62aa03c3e46f47b87acd5248b",
+      "roadmap": "cc022a25f98047c03b00b5640622f03da71aeadfda2b5412c81925acfa282c7b"
+    },
+    "pins_manifest_sha256": "39a72634f07e968a3e3773f0a7e10aa053b7b359c501e43986468cce5afd9dc1",
+    "python": "3.14",
+    "qemu_version": "10.2.1",
+    "rust_host": {
+      "commit_hash": "58cf8f9c35b355199727627d07ae34a4e2846d67",
+      "host": "aarch64-apple-darwin",
+      "llvm_version": "23.1.1",
+      "release": "1.99.1",
+      "toolchain": "stable"
+    },
+    "rust_kernel_nightly": {
+      "commit_hash": "4d56d8a174171b8c8cdb218d8c633e3aa280b647",
+      "host": "aarch64-apple-darwin",
+      "llvm_version": "23.1.7",
+      "release": "1.102.0-nightly",
+      "toolchain": "nightly"
+    },
+    "source_date_epoch": 1760313600
+  },
+  "revision": "7f68bdfb47715331406396f4fd5df3a4fe007e10",
+  "status": "passed",
+  "steps": [
+    {
+      "log_file": "host-fmt.log",
+      "log_sha256": "502a6363ca842c753cc9c965a5e02a82cfb24685c3625acf64e3d805c2059113",
+      "name": "host_fmt"
+    },
+    {
+      "log_file": "host-clippy.log",
+      "log_sha256": "a8e351a8fe5780f245bbc3e02fadc2be2bd675c71d20b16272695f930a8ed17e",
+      "name": "host_clippy"
+    },
+    {
+      "log_file": "host-test.log",
+      "log_sha256": "d1810a54322cf6313b8be1dcac216dda3796c3c95655abc159c6322bb6de165d",
+      "name": "host_test"
+    }
+  ],
+  "task": "HOST"
+}

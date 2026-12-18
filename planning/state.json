@@ -65,6 +65,14 @@
       "revision": "73b15c1ff6d49f3bf6984d9e6c01218f00ed04c6",
       "sha256": "a09becc4a9cf82cfce9a42e98540d224df40524cbd51123e7c2860b04a3d7fa0"
     },
+    "HOST": {
+      "artifact": "evidence/HOST/report.json",
+      "command": "python3 -B build/verify.py verify-host --out-dir <clean-clone>/out-host (recorded command in evidence/HOST/report.json)",
+      "environment": "macOS aarch64-apple-darwin; rustc stable 1.99.1; Python 3.14.6; offline --locked; 0 external crates; host-side runtime surface with explicit PLATFORM_GAPS.md",
+      "review": "Independent clean-clone verification on 7f68bdfb47715331406396f4fd5df3a4fe007e10 (fresh git clone, clean_inputs=true): protected build/verify.py verify-host passed fmt, clippy -D warnings, 2 host contract tests and marker HOST_DRILL status=pass process_pipes=1 threads=1 file_sandbox=1 vm_pages=1 build_isolation=1 clean_checkout_multiprocess_fixture=1 env_secret_blocked=1 timeout_kill=1 deterministic_fixture=1. Evidence covers canonical-root file sandbox path/symlink escape rejection, real compiled native multi-process fixture from a clean sandbox checkout spawning 2 worker subprocesses over pipes with threads and deterministic identical stdout/digest across two clean checkouts, artifacts/merge/worker-pid files, host secret env blocking, build-script timeout kill, bounded parallel cancellation, and zeroed page-bounded anonymous regions. PLATFORM_GAPS.md records remaining native AuxOS std/process/thread/fs/mmap/sandbox gaps honestly.",
+      "revision": "7f68bdfb47715331406396f4fd5df3a4fe007e10",
+      "sha256": "ff93fa496f58564c20ab77358b2bcebe64b0fdbcfc11ba7a32b3a83f4ca00eae"
+    },
     "IPC": {
       "artifact": "evidence/IPC/report.json",
       "command": "python3 -B build/verify.py verify-ipc --out-dir <clean-clone>/out-ipc (recorded command in evidence/IPC/report.json)",
