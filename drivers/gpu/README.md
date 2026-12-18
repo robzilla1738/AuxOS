@@ -62,7 +62,7 @@ not be recorded as a physical GPU pass.
 | `reconcile` | Verifies per-account `reserved == sum(queued job costs for principal)`, limits, total charged/reserved, exclusive owner consistency, and state/queue invariants. |
 | `account_snapshot` / `stats` | Per-principal limits/reserved/charged view and driver counters (submitted, completed, canceled, resets, quarantines, cleared bytes, clock). |
 | `simulated_device_memory` | Read-only diagnostic view of the simulated memory arena (development/test only). |
-| `ReferenceReport::from_execution` | Independently recomputes the workload and exact reference costs, compares output and every measured counter, computes absolute errors and checks published bounds. |
+| `ReferenceReport::from_execution` | Validates that receipt counter provenance matches the profile, independently recomputes the workload and exact reference costs, compares output and every measured counter, computes absolute errors and checks published bounds plus cleared-bytes and measured-counter consistency. |
 | `report.render` | Renders the versioned deterministic `GPU_REFERENCE_REPORT` key=value format into a caller buffer. |
 
 ## Invariants
@@ -121,7 +121,9 @@ status=<pass_simulated|fail_simulated> physical_qualification=blocked
 ```
 
 `max_report_bytes = 2048`. `status=pass_simulated` requires exact result match, all error
-bounds satisfied, and no unavailable counter source. Qualification lines are always
+bounds satisfied, `memory_cleared_bytes == output_len`, internally consistent measured
+`residency = engine + transfer_in + transfer_out`, receipt counters matching the device
+profile counter sources, and no unavailable counter source. Qualification lines are always
 `qualification=simulated_fixture` and `physical_qualification=blocked`.
 
 ## Verification commands

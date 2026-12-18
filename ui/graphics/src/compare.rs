@@ -1,8 +1,8 @@
 //! Semantic, text and image tolerance comparison between CPU and accelerated renders.
 
 use crate::protected::ProtectedSurface;
-use crate::raster::{RenderArtifact, TextRun, render_protected_reference};
-use crate::{FRAME_BYTES, PIXEL_COUNT};
+use crate::raster::{RenderArtifact, TextRun, rect_bounds, render_protected_reference};
+use crate::{FRAME_BYTES, PIXEL_COUNT, RASTER_WIDTH};
 
 /// Tolerance policy for comparing a candidate render against the CPU reference render.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -35,6 +35,8 @@ impl Default for TolerancePolicy {
 /// Deterministic comparison report across every acceptance dimension.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ToleranceReport {
+    /// True only when frame identity, pixel geometry and mask lengths match and every pixel outside
+    /// the declared text/image layers and the protected band matches the CPU reference exactly.
     pub frames_compatible: bool,
     pub semantic_exact: bool,
     pub text_runs_match: bool,
@@ -55,15 +57,16 @@ struct LayerDelta {
     mismatch_permille: u32,
 }
 
-/// Compare candidate rendering against the CPU reference rendering. Protected pixels and
-/// semantic output must be exact; text and image layers use the supplied tolerance policy.
+/// Compare candidate rendering against the CPU reference rendering. Protected pixels,
+/// uncovered non-layer pixels and semantic output must be exact; text and image layers use the
+/// supplied tolerance policy.
 pub fn compare_rendering(
     cpu: &RenderArtifact,
     candidate: &RenderArtifact,
     protected: &ProtectedSurface,
     policy: TolerancePolicy,
 ) -> ToleranceReport {
-    let frames_compatible = cpu.frame_id == candidate.frame_id
+    let geometry_compatible = cpu.frame_id == candidate.frame_id
         && cpu.pixels.is_canonical_size()
         && candidate.pixels.is_canonical_size()
         && cpu.pixels.byte_len() == FRAME_BYTES
@@ -72,7 +75,7 @@ pub fn compare_rendering(
         && candidate.text_mask.len() == PIXEL_COUNT
         && cpu.image_mask.len() == PIXEL_COUNT
         && candidate.image_mask.len() == PIXEL_COUNT;
-    if !frames_compatible {
+    if !geometry_compatible {
         return ToleranceReport {
             frames_compatible: false,
             semantic_exact: false,
@@ -88,6 +91,7 @@ pub fn compare_rendering(
             passed: false,
         };
     }
+    let frames_compatible = uncovered_pixels_exact(cpu, candidate, protected);
     let semantic_exact = cpu.semantics == candidate.semantics;
     let text_runs_match = compare_text_runs(&cpu.text_runs, &candidate.text_runs, policy);
     let coverage_delta =
@@ -122,6 +126,46 @@ pub fn compare_rendering(
         protected_exact,
         passed,
     }
+}
+
+/// Pixels outside both declared text/image layers and the system protected band have no
+/// tolerance layer; they must match the CPU reference exactly.
+fn uncovered_pixels_exact(
+    cpu: &RenderArtifact,
+    candidate: &RenderArtifact,
+    protected: &ProtectedSurface,
+) -> bool {
+    let protected_bounds = rect_bounds(protected.rect());
+    let cpu_bytes = cpu.pixels.pixels();
+    let candidate_bytes = candidate.pixels.pixels();
+    let width = RASTER_WIDTH as usize;
+    let mut index = 0usize;
+    while index < PIXEL_COUNT {
+        let in_layer = cpu.text_mask[index] != 0
+            || candidate.text_mask[index] != 0
+            || cpu.image_mask[index] != 0
+            || candidate.image_mask[index] != 0;
+        if !in_layer {
+            let x = (index % width) as i32;
+            let y = (index / width) as i32;
+            let in_protected = match protected_bounds {
+                Some((x0, y0, x1, y1)) => x >= x0 && x < x1 && y >= y0 && y < y1,
+                None => false,
+            };
+            if !in_protected {
+                let base = index * 4;
+                let mut channel = 0usize;
+                while channel < 4 {
+                    if cpu_bytes[base + channel] != candidate_bytes[base + channel] {
+                        return false;
+                    }
+                    channel += 1;
+                }
+            }
+        }
+        index += 1;
+    }
+    true
 }
 
 fn compare_text_runs(cpu: &[TextRun], candidate: &[TextRun], policy: TolerancePolicy) -> bool {

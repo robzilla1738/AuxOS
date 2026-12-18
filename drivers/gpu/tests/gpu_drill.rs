@@ -262,6 +262,11 @@ fn check_reset_and_quarantine() {
     assert_eq!(gpu.bind_owner(alice), Err(DriverError::DeviceResetting));
     assert_eq!(gpu.release_owner(alice), Err(DriverError::DeviceResetting));
     assert_eq!(gpu.begin_reset(), Err(DriverError::AlreadyResetting));
+    let mut reset_out = [0u8; MAX_JOB_BYTES];
+    assert_eq!(
+        gpu.execute_next(&mut reset_out),
+        Err(DriverError::DeviceResetting)
+    );
     let snapshot = gpu.account_snapshot(alice).expect("account during reset");
     assert_eq!(snapshot.reserved, Usage::ZERO);
     assert_eq!(snapshot.charged, Usage::ZERO);
@@ -676,6 +681,217 @@ fn check_reference_and_error_bounds() {
         )
         .expect_err("length mismatch"),
         DriverError::ReportMismatch
+    );
+}
+
+#[test]
+fn cumulative_budgets_queue_wait_and_weak_profiles_are_enforced() {
+    let alice = identity(b"alice");
+    let bob = identity(b"bob");
+    let mut gpu =
+        SimulatedGpu::open(DeviceProfile::simulated_shared_fixture()).expect("shared open");
+    gpu.register_principal(alice, BudgetLimits::new(39, 1_000, 1_000, 1_000))
+        .expect("register budgeted");
+    assert_eq!(
+        gpu.submit(alice, b"abcd", 1).expect("first within budget"),
+        1
+    );
+    let reserved_first = gpu.account_snapshot(alice).expect("snapshot").reserved;
+    assert_eq!(
+        gpu.submit(alice, b"abcd", 1),
+        Err(DriverError::BudgetExceeded)
+    );
+    assert_eq!(gpu.queue_len(), 1);
+    assert_eq!(
+        gpu.account_snapshot(alice)
+            .expect("snapshot after reject")
+            .reserved,
+        reserved_first
+    );
+    assert_eq!(
+        gpu.reconcile()
+            .expect("reconcile after reject")
+            .total_reserved,
+        reserved_first
+    );
+    let mut out = [0u8; MAX_JOB_BYTES];
+    let receipt = gpu
+        .execute_next(&mut out)
+        .expect("execute first")
+        .expect("first receipt");
+    assert_eq!(receipt.job_id, 1);
+    let after_charge = gpu.account_snapshot(alice).expect("charged snapshot");
+    assert_eq!(after_charge.reserved, Usage::ZERO);
+    assert_eq!(after_charge.charged.engine_cycles, receipt.engine_cycles);
+    assert_eq!(after_charge.charged.queue_wait_cycles, 0);
+    // Charged usage counts against the cumulative limit, and rejected work did not consume an id.
+    assert_eq!(
+        gpu.submit(alice, b"a", 1)
+            .expect("small job fits remaining budget"),
+        2
+    );
+    let _ = gpu.begin_reset().expect("reset budgeted device");
+
+    let mut wait_gpu =
+        SimulatedGpu::open(DeviceProfile::simulated_shared_fixture()).expect("shared open");
+    wait_gpu
+        .register_principal(alice, BudgetLimits::new(1_000, 27, 1_000, 1_000))
+        .expect("register queue-wait budget");
+    let _ = wait_gpu
+        .submit(alice, b"abcd", 1)
+        .expect("first with zero wait");
+    assert_eq!(
+        wait_gpu.submit(alice, b"x", 1),
+        Err(DriverError::BudgetExceeded)
+    );
+    assert_eq!(wait_gpu.queue_len(), 1);
+
+    let mut weak_dma = DeviceProfile::simulated_shared_fixture();
+    weak_dma.dma_isolation = false;
+    let mut weak_preemption = DeviceProfile::simulated_shared_fixture();
+    weak_preemption.preemption_supported = false;
+    for profile in [weak_dma, weak_preemption] {
+        let mut weak = open_with_owner(profile, alice);
+        assert_eq!(weak.safety_class(), SafetyClass::Exclusive);
+        weak.register_principal(bob, generous_limits())
+            .expect("register bob on weak profile");
+        assert_eq!(weak.bind_owner(bob), Err(DriverError::DeviceExclusive));
+        assert_eq!(
+            weak.submit(bob, b"bob-work", 1),
+            Err(DriverError::DeviceExclusive)
+        );
+        assert_eq!(weak.release_owner(bob), Err(DriverError::DeviceExclusive));
+    }
+
+    let max_identity = identity(&[b'a'; 32]);
+    assert_eq!(max_identity.as_bytes().len(), 32);
+    assert_eq!(
+        Identity::new(&[b'a'; 33]).expect_err("oversized identity"),
+        DriverError::InvalidIdentity
+    );
+    assert_eq!(
+        Identity::new(b"bad\x7f").expect_err("non-printable identity"),
+        DriverError::InvalidIdentity
+    );
+    assert_eq!(
+        Identity::new(&[0x80]).expect_err("non-ascii identity"),
+        DriverError::InvalidIdentity
+    );
+}
+
+#[test]
+fn reference_report_rejects_tampered_measurements_and_counter_provenance() {
+    let alice = identity(b"alice");
+    let mut gpu = open_with_owner(DeviceProfile::simulated_exclusive_fixture(), alice);
+    let input = b"negative report workload";
+    assert_eq!(input.len(), 24);
+    let rounds = 2u16;
+    let _ = gpu.submit(alice, input, rounds).expect("submit report job");
+    let mut out = [0u8; MAX_JOB_BYTES];
+    let receipt = gpu
+        .execute_next(&mut out)
+        .expect("execute report job")
+        .expect("report receipt");
+    let output = &out[..input.len()];
+    let profile = gpu.profile();
+    let base = ReferenceReport::from_execution(&profile, &receipt, input, rounds, output)
+        .expect("valid report");
+    assert!(base.simulated_ok());
+    assert_eq!(base.status(), "pass_simulated");
+
+    let mut bad_engine = receipt;
+    bad_engine.engine_cycles += 8;
+    let engine_report =
+        ReferenceReport::from_execution(&profile, &bad_engine, input, rounds, output)
+            .expect("engine report");
+    assert!(!engine_report.engine_bound_ok);
+    assert!(!engine_report.simulated_ok());
+    assert_eq!(engine_report.status(), "fail_simulated");
+    assert!(!engine_report.physical_qualified());
+
+    let mut bad_in = receipt;
+    bad_in.transfer_bytes_in += 1;
+    let in_report = ReferenceReport::from_execution(&profile, &bad_in, input, rounds, output)
+        .expect("transfer-in report");
+    assert!(!in_report.transfer_in_bound_ok);
+    assert!(!in_report.simulated_ok());
+    assert_eq!(in_report.status(), "fail_simulated");
+
+    let mut bad_out = receipt;
+    bad_out.transfer_bytes_out -= 1;
+    let out_report = ReferenceReport::from_execution(&profile, &bad_out, input, rounds, output)
+        .expect("transfer-out report");
+    assert!(!out_report.transfer_out_bound_ok);
+    assert!(!out_report.simulated_ok());
+    assert_eq!(out_report.status(), "fail_simulated");
+
+    let mut bad_residency = receipt;
+    bad_residency.residency_cycles += 8;
+    let residency_report =
+        ReferenceReport::from_execution(&profile, &bad_residency, input, rounds, output)
+            .expect("residency report");
+    assert!(!residency_report.residency_bound_ok);
+    assert!(!residency_report.simulated_ok());
+    assert_eq!(residency_report.status(), "fail_simulated");
+
+    let mut inconsistent = receipt;
+    inconsistent.residency_cycles += 1;
+    let inconsistent_report =
+        ReferenceReport::from_execution(&profile, &inconsistent, input, rounds, output)
+            .expect("inconsistent report");
+    assert!(inconsistent_report.residency_bound_ok);
+    assert!(!inconsistent_report.simulated_ok());
+    assert_eq!(inconsistent_report.status(), "fail_simulated");
+
+    let mut bad_clear = receipt;
+    bad_clear.memory_cleared_bytes = 0;
+    let clear_report = ReferenceReport::from_execution(&profile, &bad_clear, input, rounds, output)
+        .expect("cleared-bytes report");
+    assert!(clear_report.result_match);
+    assert!(clear_report.engine_bound_ok);
+    assert!(!clear_report.simulated_ok());
+    assert_eq!(clear_report.status(), "fail_simulated");
+    let mut rendered = [0u8; MAX_REPORT_BYTES];
+    let rendered_len = clear_report
+        .render(&mut rendered)
+        .expect("render failed report");
+    let rendered_text = core::str::from_utf8(&rendered[..rendered_len]).expect("utf8 report");
+    assert!(rendered_text.contains("memory_cleared_bytes=0"));
+    assert!(rendered_text.contains("status=fail_simulated physical_qualification=blocked"));
+
+    let mut bad_digest = receipt;
+    bad_digest.output_digest ^= 1;
+    let digest_report =
+        ReferenceReport::from_execution(&profile, &bad_digest, input, rounds, output)
+            .expect("digest report");
+    assert!(!digest_report.result_match);
+    assert!(!digest_report.simulated_ok());
+    assert_eq!(digest_report.status(), "fail_simulated");
+
+    let mut unavailable_profile = profile;
+    unavailable_profile.counters = CounterSources::uniform(CounterSource::Unavailable);
+    let mut unavailable_receipt = receipt;
+    unavailable_receipt.counters = unavailable_profile.counters;
+    let unavailable_report = ReferenceReport::from_execution(
+        &unavailable_profile,
+        &unavailable_receipt,
+        input,
+        rounds,
+        output,
+    )
+    .expect("unavailable report");
+    assert!(!unavailable_report.simulated_ok());
+    assert_eq!(unavailable_report.status(), "fail_simulated");
+
+    let mut mismatched_counters = receipt;
+    mismatched_counters.counters = CounterSources::uniform(CounterSource::Estimated);
+    assert_eq!(
+        ReferenceReport::from_execution(&profile, &mismatched_counters, input, rounds, output),
+        Err(DriverError::ReportMismatch)
+    );
+    assert_eq!(
+        ReferenceReport::from_execution(&profile, &receipt, input, rounds + 1, output),
+        Err(DriverError::ReportMismatch)
     );
 }
 

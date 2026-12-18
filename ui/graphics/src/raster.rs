@@ -353,7 +353,7 @@ fn clamp_ceil(value: f32, max: u32) -> i32 {
     }
 }
 
-fn rect_bounds(rect: [f32; 4]) -> Option<(i32, i32, i32, i32)> {
+pub(crate) fn rect_bounds(rect: [f32; 4]) -> Option<(i32, i32, i32, i32)> {
     if !rect[0].is_finite()
         || !rect[1].is_finite()
         || !rect[2].is_finite()
@@ -495,9 +495,10 @@ fn draw_text(
 ) -> u32 {
     let origin_x = clamp_signed(origin[0]);
     let origin_y = clamp_signed(origin[1]);
-    let width = pixels.width as i32;
-    let height = pixels.height as i32;
-    let mut cursor_x = origin_x;
+    let pixel_width = pixels.width as i32;
+    let width = i64::from(pixel_width);
+    let height = i64::from(pixels.height);
+    let mut cursor_x = i64::from(origin_x);
     let mut coverage = 0u32;
     let mut glyph_count = 0i32;
     for ch in text.chars() {
@@ -509,15 +510,17 @@ fn draw_text(
             while column < 3 {
                 let bit = (row >> (2 - column)) & 1;
                 if bit != 0 {
-                    let x = cursor_x + column as i32;
-                    let y = origin_y + row_index as i32;
+                    let x = cursor_x + column as i64;
+                    let y = i64::from(origin_y) + row_index as i64;
                     if x >= 0
                         && x < width
                         && y >= 0
                         && y < height
-                        && (allow_protected || !in_rect(x, y, protected_bounds))
+                        && (allow_protected || !in_rect(x as i32, y as i32, protected_bounds))
                     {
-                        write_pixel(pixels, x, y, width, color);
+                        let x = x as i32;
+                        let y = y as i32;
+                        write_pixel(pixels, x, y, pixel_width, color);
                         if let Some((mask, _)) = output.as_mut() {
                             let index = y as usize * pixels.width as usize + x as usize;
                             if let Some(slot) = (*mask).get_mut(index) {

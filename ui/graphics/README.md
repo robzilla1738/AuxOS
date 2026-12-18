@@ -71,19 +71,22 @@ the reference for semantic, text and image tolerance comparison.
   accelerated backend again while retaining rendered edits and canonical protected pixels.
 - **Protected surface never damaged**: untrusted paint operations are clipped away from the
   system protected band and the canonical protected surface is painted last. `RuneFrame::validate`
-  rejects untrusted semantic nodes overlapping the band and tampered/missing protected
-  region/title/detail nodes. `RunePresenter` verifies every presented frame's protected bytes
-  against the canonical reference rendering (`ProtectedSurfaceDamaged` on mismatch).
+  rejects untrusted semantic nodes overlapping the band (including non-finite or non-positive
+  rectangles) and tampered, duplicated, out-of-band, or missing protected region/title/detail
+  nodes.
+  `RunePresenter` verifies every presented frame's protected bytes against the canonical reference
+  rendering (`ProtectedSurfaceDamaged` on mismatch).
 - **Durable user edits**: `EditField::InspectorNote` and `EditField::DocumentSnippet` live in the
   session `EditStore` outside the renderer backend, are bounded to 64 bytes, render as semantic
   nodes and text runs, and survive device loss, CPU fallback and renderer restart.
 - **CPU parity and tolerances**: CPU and simulated accelerated artifacts must have compatible
-  frames, exact semantic output (including the platform snapshot projection), exact canonical
+  frames with every pixel outside the declared text/image layers and protected band matching
+  exactly, exact semantic output (including the platform snapshot projection), exact canonical
   protected band, text runs matching labels/origins/coverage within policy, and bounded text/image
   channel deltas and mismatch fractions. The default policy permits text channel delta 2 and
-  mismatch 10 permille / coverage delta 20 permille, image channel delta 4 and mismatch 20
-  permille; boundary tests verify accepted perturbations and reject channel, coverage, semantic,
-  protected and frame-identity corruption.
+  mismatch 10 permille / coverage delta 20 permille / origin delta 1 px, image channel delta 4 and
+  mismatch 20 permille; boundary tests verify accepted perturbations and reject channel, coverage,
+  semantic, protected, uncovered-pixel and frame-identity corruption.
 - **No unsafe, no external crates, no production panic paths**: only `core`/`alloc` and the
   internal `auxos-surface-platform` contract crate are used; production code has no
   `unwrap`/`expect`/`panic` and all public types implement `Debug`.

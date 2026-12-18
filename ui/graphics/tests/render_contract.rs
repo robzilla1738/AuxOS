@@ -5,8 +5,8 @@ use auxos_graphics::{
     BackendInfo, BackendKind, Color, CpuFallbackBackend, DeviceLossPoint, DeviceLossReason,
     DeviceStatus, EditField, EditStore, FenceRole, FrameBuffer, GraphicsError, PaintOp,
     PresentationBackend, ProtectedSurface, RenderArtifact, RendererMode, RuneFrame, RunePresenter,
-    SimulatedAcceleratedBackend, TolerancePolicy, compare_rendering, present_frame_with_backend,
-    render_protected_reference,
+    SemanticNode, SimulatedAcceleratedBackend, TolerancePolicy, compare_rendering,
+    present_frame_with_backend, render_protected_reference,
 };
 use auxos_surface_platform::inspector::{InspectorState, PROTECTED_APPROVAL_RECT};
 use auxos_surface_platform::semantic::{TinyText, write_snapshot_projection};
@@ -585,6 +585,7 @@ fn cpu_and_simulated_accelerated_renders_compare_within_semantic_text_image_tole
     bump_channel(&mut protected_bad.pixels, protected_pixel, 12);
     let protected_bad_report = compare_rendering(&cpu_artifact, &protected_bad, &protected, policy);
     assert!(!protected_bad_report.protected_exact);
+    assert!(protected_bad_report.frames_compatible);
     assert!(!protected_bad_report.passed);
 
     let mut wrong_frame = sim_artifact.clone();
@@ -644,6 +645,313 @@ fn untrusted_ops_cannot_damage_protected_surface_and_edit_store_is_bounded() {
     );
     must_ok(edits.set(EditField::InspectorNote, "within limit"));
     assert_eq!(edits.as_str(EditField::InspectorNote), "within limit");
+}
+
+#[test]
+fn extreme_text_origins_do_not_overflow_or_damage_protected_surface() {
+    let state = InspectorState::new();
+    let edits = EditStore::new();
+    let protected = ProtectedSurface::system();
+    let reference_band = render_protected_reference(&protected).crop_bgra(protected.rect());
+    let origins = [
+        [f32::MAX, f32::MAX],
+        [f32::MIN, f32::MIN],
+        [f32::INFINITY, f32::NEG_INFINITY],
+        [f32::NAN, f32::NAN],
+    ];
+    for origin in origins {
+        let mut frame = must_ok(RuneFrame::from_inspector(3, &state, &edits, 48));
+        must_ok(frame.push_op(PaintOp::Text {
+            origin,
+            text: tiny("A"),
+            color: Color::rgb(255, 255, 255),
+        }));
+        let mut backend = CpuFallbackBackend::new();
+        let mut front = FrameBuffer::new();
+        let (_, artifact) = must_ok(present_frame_with_backend(&mut backend, &frame, &mut front));
+        assert_eq!(artifact.pixels.crop_bgra(protected.rect()), reference_band);
+        assert_eq!(front.crop_bgra(protected.rect()), reference_band);
+        let mut run_index = usize::MAX;
+        let mut index = 0usize;
+        while index < artifact.text_runs.len() {
+            if artifact.text_runs[index].text == "A" {
+                run_index = index;
+            }
+            index += 1;
+        }
+        assert!(run_index < artifact.text_runs.len());
+        if origin[0].is_finite() && origin[1].is_finite() {
+            assert_eq!(artifact.text_runs[run_index].coverage_pixels, 0);
+        }
+    }
+}
+
+#[test]
+fn compare_enforces_uncovered_pixels_origin_bounds_and_exact_tolerance_edges() {
+    let state = InspectorState::new();
+    let edits = edited_store();
+    let frame = must_ok(RuneFrame::from_inspector(7, &state, &edits, 7 * 16));
+    let protected = ProtectedSurface::system();
+    let mut cpu = CpuFallbackBackend::new();
+    let mut sim = SimulatedAcceleratedBackend::new();
+    let mut cpu_front = FrameBuffer::new();
+    let mut sim_front = FrameBuffer::new();
+    let (_, cpu_artifact) = must_ok(present_frame_with_backend(&mut cpu, &frame, &mut cpu_front));
+    let (_, sim_artifact) = must_ok(present_frame_with_backend(&mut sim, &frame, &mut sim_front));
+    let policy = TolerancePolicy::default();
+
+    // Background/fill pixels outside declared text/image layers and outside the protected band
+    // have no tolerance allowance and must match exactly.
+    let mut background_bad = sim_artifact.clone();
+    let background_index = 5 * auxos_graphics::RASTER_WIDTH as usize + 5;
+    assert_eq!(background_bad.text_mask[background_index], 0);
+    assert_eq!(background_bad.image_mask[background_index], 0);
+    bump_channel(&mut background_bad.pixels, background_index, 40);
+    let background_report = compare_rendering(&cpu_artifact, &background_bad, &protected, policy);
+    assert!(!background_report.frames_compatible);
+    assert!(background_report.semantic_exact);
+    assert!(background_report.text_ok);
+    assert!(background_report.image_ok);
+    assert!(background_report.protected_exact);
+    assert!(!background_report.passed);
+
+    // Image channel tolerance is inclusive at exactly 4 and fails at 5.
+    let mut image_four = sim_artifact.clone();
+    let image_four_index = first_mask_index(&image_four.image_mask);
+    bump_channel(&mut image_four.pixels, image_four_index, 4);
+    let image_four_report = compare_rendering(&cpu_artifact, &image_four, &protected, policy);
+    assert_eq!(image_four_report.image_max_channel_delta, 4);
+    assert!(image_four_report.image_ok);
+    assert!(image_four_report.passed);
+
+    let mut image_five = sim_artifact.clone();
+    let image_five_index = first_mask_index(&image_five.image_mask);
+    bump_channel(&mut image_five.pixels, image_five_index, 5);
+    let image_five_report = compare_rendering(&cpu_artifact, &image_five, &protected, policy);
+    assert_eq!(image_five_report.image_max_channel_delta, 5);
+    assert!(!image_five_report.image_ok);
+    assert!(!image_five_report.passed);
+
+    // Text channel tolerance is inclusive at exactly 2 and fails at 3.
+    let mut text_two = sim_artifact.clone();
+    let text_two_index = first_mask_index(&text_two.text_mask);
+    bump_channel(&mut text_two.pixels, text_two_index, 2);
+    let text_two_report = compare_rendering(&cpu_artifact, &text_two, &protected, policy);
+    assert_eq!(text_two_report.text_max_channel_delta, 2);
+    assert!(text_two_report.text_ok);
+    assert!(text_two_report.passed);
+
+    let mut text_three = sim_artifact.clone();
+    let text_three_index = first_mask_index(&text_three.text_mask);
+    bump_channel(&mut text_three.pixels, text_three_index, 3);
+    let text_three_report = compare_rendering(&cpu_artifact, &text_three, &protected, policy);
+    assert_eq!(text_three_report.text_max_channel_delta, 3);
+    assert!(!text_three_report.text_ok);
+    assert!(!text_three_report.passed);
+
+    // Text run origin tolerance is inclusive at 1 px and fails at 2 px.
+    let mut origin_one = sim_artifact.clone();
+    origin_one.text_runs[0].origin[0] += 1;
+    let origin_one_report = compare_rendering(&cpu_artifact, &origin_one, &protected, policy);
+    assert!(origin_one_report.text_runs_match);
+    assert!(origin_one_report.text_ok);
+    assert!(origin_one_report.passed);
+
+    let mut origin_two = sim_artifact.clone();
+    origin_two.text_runs[0].origin[1] += 2;
+    let origin_two_report = compare_rendering(&cpu_artifact, &origin_two, &protected, policy);
+    assert!(!origin_two_report.text_runs_match);
+    assert!(!origin_two_report.text_ok);
+    assert!(!origin_two_report.passed);
+
+    // Text run content and count must match exactly.
+    let mut label_bad = sim_artifact.clone();
+    label_bad.text_runs[0].text.push('X');
+    let label_bad_report = compare_rendering(&cpu_artifact, &label_bad, &protected, policy);
+    assert!(!label_bad_report.text_runs_match);
+    assert!(!label_bad_report.passed);
+
+    let mut extra_run = sim_artifact.clone();
+    let mut extra = extra_run.text_runs[0].clone();
+    extra.text = String::from("EXTRA RUN");
+    extra_run.text_runs.push(extra);
+    let extra_run_report = compare_rendering(&cpu_artifact, &extra_run, &protected, policy);
+    assert!(!extra_run_report.text_runs_match);
+    assert!(!extra_run_report.passed);
+
+    // Malformed mask geometry fails closed as incompatible frames.
+    let mut short_mask = sim_artifact.clone();
+    let _ = short_mask.image_mask.pop();
+    let short_mask_report = compare_rendering(&cpu_artifact, &short_mask, &protected, policy);
+    assert!(!short_mask_report.frames_compatible);
+    assert!(!short_mask_report.semantic_exact);
+    assert_eq!(short_mask_report.text_max_channel_delta, u8::MAX);
+    assert!(!short_mask_report.passed);
+}
+
+fn node_index(nodes: &[SemanticNode], key: &str) -> usize {
+    let mut index = 0usize;
+    while index < nodes.len() {
+        if nodes[index].key == key {
+            return index;
+        }
+        index += 1;
+    }
+    unreachable!()
+}
+
+#[test]
+fn protected_semantic_validation_rejects_malformed_geometry_and_tampering() {
+    let protected = ProtectedSurface::system();
+    let frame = sample_frame(3);
+    let nodes = frame.semantics().nodes.clone();
+    must_ok(protected.validate_semantics(&nodes));
+
+    // Untrusted geometry that cannot be proven disjoint (NaN or non-positive size) fails closed.
+    let mut bad_untrusted = nodes.clone();
+    let title_index = node_index(&bad_untrusted, "inspector-title");
+    bad_untrusted[title_index].rect = [f32::NAN, 10.0, 50.0, 10.0];
+    assert_eq!(
+        must_err(protected.validate_semantics(&bad_untrusted)),
+        GraphicsError::ProtectedRegionOverlap
+    );
+
+    let mut negative_extent = nodes.clone();
+    let title_index = node_index(&negative_extent, "inspector-title");
+    negative_extent[title_index].rect = [10.0, 10.0, -5.0, 10.0];
+    assert_eq!(
+        must_err(protected.validate_semantics(&negative_extent)),
+        GraphicsError::ProtectedRegionOverlap
+    );
+
+    let mut overlap = nodes.clone();
+    let title_index = node_index(&overlap, "inspector-title");
+    overlap[title_index].rect = [0.0, 320.0, 640.0, 80.0];
+    assert_eq!(
+        must_err(protected.validate_semantics(&overlap)),
+        GraphicsError::ProtectedRegionOverlap
+    );
+
+    // Protected region geometry must be finite and canonical.
+    let mut region_nan = nodes.clone();
+    let region_index = node_index(&region_nan, "protected-approval-region");
+    region_nan[region_index].rect = [f32::NAN, 320.0, 640.0, 80.0];
+    assert_eq!(
+        must_err(protected.validate_semantics(&region_nan)),
+        GraphicsError::ProtectedSurfaceDamaged
+    );
+
+    // Protected title moved outside the protected band with intact text is still damage.
+    let mut title_moved = nodes.clone();
+    let title_index = node_index(&title_moved, "protected-approval-title");
+    title_moved[title_index].rect = [500.0, 10.0, 100.0, 10.0];
+    assert_eq!(
+        must_err(protected.validate_semantics(&title_moved)),
+        GraphicsError::ProtectedSurfaceDamaged
+    );
+
+    // Protected title accessible name tampering is rejected.
+    let mut title_accessible = nodes.clone();
+    let title_index = node_index(&title_accessible, "protected-approval-title");
+    title_accessible[title_index].accessible_name = tiny("TAMPERED");
+    assert_eq!(
+        must_err(protected.validate_semantics(&title_accessible)),
+        GraphicsError::ProtectedSurfaceDamaged
+    );
+
+    // Duplicate protected or root nodes cannot hide untrusted overlap.
+    let mut duplicate_region = nodes.clone();
+    let region_index = node_index(&duplicate_region, "protected-approval-region");
+    let duplicate = duplicate_region[region_index];
+    duplicate_region.push(duplicate);
+    assert_eq!(
+        must_err(protected.validate_semantics(&duplicate_region)),
+        GraphicsError::ProtectedSurfaceDamaged
+    );
+
+    let mut duplicate_root = nodes.clone();
+    let root_index = node_index(&duplicate_root, "grant-inspector-root");
+    let duplicate = duplicate_root[root_index];
+    duplicate_root.push(duplicate);
+    assert_eq!(
+        must_err(protected.validate_semantics(&duplicate_root)),
+        GraphicsError::ProtectedSurfaceDamaged
+    );
+
+    // Root geometry is validated instead of being blindly skipped.
+    let mut moved_root = nodes.clone();
+    let root_index = node_index(&moved_root, "grant-inspector-root");
+    moved_root[root_index].rect = [0.0, 0.0, 320.0, 400.0];
+    assert_eq!(
+        must_err(protected.validate_semantics(&moved_root)),
+        GraphicsError::ProtectedSurfaceDamaged
+    );
+}
+
+#[test]
+fn fence_tokens_are_single_use_and_reset_recovers_after_device_loss() {
+    let frame = sample_frame(4);
+    let mut sim = SimulatedAcceleratedBackend::new();
+    let mut front = FrameBuffer::new();
+    assert_eq!(must_err(sim.begin_frame(0)), GraphicsError::InvalidFrameId);
+    let target = must_ok(sim.begin_frame(4));
+    assert_eq!(must_err(sim.begin_frame(4)), GraphicsError::FrameBusy);
+    must_ok(sim.wait_fence(target.acquire_fence()));
+    let submission = must_ok(sim.submit_render(target, &frame));
+    assert_eq!(
+        must_err(sim.submit_render(target, &frame)),
+        GraphicsError::StaleFrameTarget
+    );
+    assert_eq!(
+        must_err(sim.prepare_present(submission)),
+        GraphicsError::FenceNotSignaled
+    );
+    must_ok(sim.wait_fence(submission.complete_fence()));
+    let request = must_ok(sim.prepare_present(submission));
+    assert_eq!(
+        must_err(sim.prepare_present(submission)),
+        GraphicsError::StaleFrameTarget
+    );
+    assert_eq!(
+        must_err(sim.commit_present(request, &mut front)),
+        GraphicsError::FenceNotSignaled
+    );
+    assert!(front.pixels().iter().all(|&byte| byte == 0));
+    must_ok(sim.wait_fence(request.release_fence()));
+    let _ = must_ok(sim.commit_present(request, &mut front));
+    assert_eq!(
+        must_err(sim.commit_present(request, &mut front)),
+        GraphicsError::StaleFrameTarget
+    );
+
+    // A commit-point loss leaves the front buffer byte-for-byte untouched.
+    let target_frame = sample_frame(5);
+    let mut front_before = FrameBuffer::new();
+    front_before.clear(Color::rgb(1, 2, 3));
+    let expected_front = front_before.clone();
+    let mut lost = SimulatedAcceleratedBackend::new();
+    lost.arm_device_loss(DeviceLossPoint::Commit, DeviceLossReason::DeviceHang);
+    assert_eq!(
+        must_err(present_frame_with_backend(
+            &mut lost,
+            &target_frame,
+            &mut front_before
+        )),
+        GraphicsError::DeviceLost(DeviceLossReason::DeviceHang)
+    );
+    assert_eq!(front_before, expected_front);
+    assert_eq!(
+        lost.status(),
+        DeviceStatus::Lost(DeviceLossReason::DeviceHang)
+    );
+    assert_eq!(
+        must_err(lost.begin_frame(6)),
+        GraphicsError::DeviceLost(DeviceLossReason::DeviceHang)
+    );
+    must_ok(lost.reset());
+    assert_eq!(lost.status(), DeviceStatus::Ready);
+    assert_eq!(lost.epoch(), 2);
+    assert_eq!(must_ok(lost.begin_frame(6)).acquire_fence().epoch(), 2);
 }
 
 #[test]

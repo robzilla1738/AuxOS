@@ -59,6 +59,9 @@ pub struct ReferenceReport {
 
 impl ReferenceReport {
     /// Computes and compares an independent reference measurement with one receipt.
+    ///
+    /// Rejects receipts whose lengths/rounds disagree with the supplied workload or whose counter
+    /// provenance does not match the device profile.
     pub fn from_execution(
         profile: &DeviceProfile,
         receipt: &JobReceipt,
@@ -74,6 +77,7 @@ impl ReferenceReport {
             || receipt.input_len != input_len
             || receipt.output_len != input_len
             || receipt.rounds != rounds
+            || receipt.counters != profile.counters
             || output.len() != input_len
         {
             return Err(DriverError::ReportMismatch);
@@ -145,13 +149,24 @@ impl ReferenceReport {
         })
     }
 
-    /// True only when output and every published error bound matched under simulation.
+    /// True only when output and every published error bound matched under simulation, the
+    /// reported cleared bytes equal the job length, measured engine/transfer/residency counters
+    /// are internally consistent, and no counter source is unavailable.
     pub fn simulated_ok(&self) -> bool {
+        let memory_cleared_ok =
+            u64::try_from(self.output_len).ok() == Some(self.memory_cleared_bytes);
+        let residency_consistent = self
+            .engine_measured_cycles
+            .checked_add(self.transfer_in_measured_bytes)
+            .and_then(|total| total.checked_add(self.transfer_out_measured_bytes))
+            == Some(self.residency_measured_cycles);
         self.result_match
             && self.engine_bound_ok
             && self.transfer_in_bound_ok
             && self.transfer_out_bound_ok
             && self.residency_bound_ok
+            && memory_cleared_ok
+            && residency_consistent
             && !self.counters.any_unavailable()
     }
 
