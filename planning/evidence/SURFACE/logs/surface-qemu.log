@@ -1,0 +1,17 @@
+$ /opt/homebrew/opt/python@3.14/bin/python3.14 -B -O /private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-surface-clean/boot/qemu/run_surface_test.py --target-dir /var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-surface-verify-gqm8mqxt/qemu --host-fixture-dir /var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-surface-verify-gqm8mqxt/host-export --report /private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-surface-clean/out-surface/surface-report.json
+exit_code=0
+--- stdout ---
+[1/5] Building pinned Rune SURFACE userspace ELF offline...
+      SURFACE ELF sha256: 0f7a64bc436e4b747dfdb89565b6d984293b5f57781782ebd0296b35717ead88 (Rune rev 4c14c01bdb1f54414f6956e2702d1a62677fbc49)
+[2/5] Auditing linked runtime symbols and host drawing-service exclusion...
+      PASS (2570 defined symbols, 0 undefined, 0 forbidden host drawing symbols)
+      BOOTX64.EFI sha256: 325eb1d21e2ab99cba7dd4e2e7615a5572933aae0d4360af5075750fe04fabd7
+      KERNEL.ELF  sha256: 357fffbc509346a3ea49a21939c071f6c9a8509a207fee1ed63b758d90cebcd5 (loaded 1fac09dedaffb5ff...)
+[3/5] Running cold QEMU boot #1 (native grant inspector + peer)...
+      PASS (exit=33, 33 SURFACE records, 9 peer records, 3.75s, granted=6dde891fa890 revoked=b0f82c285373)
+[4/5] Running cold QEMU boot #2 (determinism + host comparison)...
+      PASS (33 SURFACE records identical across 2 cold boots, 3.86s)
+[5/5] Writing structured verification report...
+Wrote verification report to /private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-surface-clean/out-surface/surface-report.json
+ALL AUXOS SURFACE VERIFICATION CHECKS PASSED.
+--- stderr ---

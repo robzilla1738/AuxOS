@@ -1,0 +1,651 @@
+$ cargo +nightly clippy --no-deps -Z build-std=core,alloc -Z build-std-features=compiler-builtins-mem --target x86_64-auxos-user --offline --target-dir /var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-surface-verify-gqm8mqxt/runtime-clippy -p auxos-port-runtime -p auxos-surface-platform --bin auxos-surface-inspector -- -D warnings
+exit_code=0
+--- stdout ---
+--- stderr ---
+warning: unused workspace dependency `rune-alloc`
+  --> Cargo.toml:60:25
+   |
+60 | [workspace.dependencies.rune-alloc]
+   |                         ^^^^^^^^^^
+   |
+   = note: `cargo::unused_workspace_dependencies` is set to `warn` by default
+help: consider removing the workspace dependency `rune-alloc`
+warning: unused workspace dependency `rune-cpu-boot`
+   --> Cargo.toml:112:25
+    |
+112 | [workspace.dependencies.rune-cpu-boot]
+    |                         ^^^^^^^^^^^^^
+    |
+help: consider removing the workspace dependency `rune-cpu-boot`
+warning: unused workspace dependency `rune-layout`
+   --> Cargo.toml:118:25
+    |
+118 | [workspace.dependencies.rune-layout]
+    |                         ^^^^^^^^^^^
+    |
+help: consider removing the workspace dependency `rune-layout`
+warning: unused workspace dependency `rune-libm`
+   --> Cargo.toml:128:25
+    |
+128 | [workspace.dependencies.rune-libm]
+    |                         ^^^^^^^^^
+    |
+help: consider removing the workspace dependency `rune-libm`
+warning: unused workspace dependency `rune-objc`
+   --> Cargo.toml:131:25
+    |
+131 | [workspace.dependencies.rune-objc]
+    |                         ^^^^^^^^^
+    |
+help: consider removing the workspace dependency `rune-objc`
+warning: unused workspace dependency `rune-sha`
+   --> Cargo.toml:121:25
+    |
+121 | [workspace.dependencies.rune-sha]
+    |                         ^^^^^^^^
+    |
+help: consider removing the workspace dependency `rune-sha`
+warning: unused workspace dependency `rune-win32`
+   --> Cargo.toml:134:25
+    |
+134 | [workspace.dependencies.rune-win32]
+    |                         ^^^^^^^^^^
+    |
+help: consider removing the workspace dependency `rune-win32`
+warning: unused field `version` in `workspace.package`
+  --> Cargo.toml:49:1
+   |
+49 | version = "0.0.1"
+   | ^^^^^^^
+   |
+   = note: `cargo::unused_workspace_package_fields` is set to `warn` by default
+help: consider removing the field `workspace.package.version`
+warning: unused field `publish` in `workspace.package`
+  --> Cargo.toml:52:1
+   |
+52 | publish = false
+   | ^^^^^^^
+   |
+help: consider removing the field `workspace.package.publish`
+warning: workspace (manifest) generated 9 warnings
+warning: missing `[lints]` to inherit `[workspace.lints]`
+  --> deps/dummies/serde/Cargo.toml
+   = note: `cargo::missing_lints_inheritance` is set to `warn` by default
+help: to inherit `workspace.lints, add:
+   |
+10 ~ derive = []
+11 + [lints]
+12 + workspace = true
+   |
+help: to clarify your intent to not inherit, add:
+   |
+10 ~ derive = []
+11 + [lints]
+   |
+warning: `serde` (manifest) generated 1 warning
+warning: missing `[lints]` to inherit `[workspace.lints]`
+ --> deps/dummies/libc/Cargo.toml
+  = note: `cargo::missing_lints_inheritance` is set to `warn` by default
+help: to inherit `workspace.lints, add:
+  |
+7 ~ path = "src/lib.rs"
+8 + [lints]
+9 + workspace = true
+  |
+help: to clarify your intent to not inherit, add:
+  |
+7 ~ path = "src/lib.rs"
+8 + [lints]
+  |
+warning: `libc` (manifest) generated 1 warning
+warning: missing `[lints]` to inherit `[workspace.lints]`
+ --> deps/dummies/rune-exr/Cargo.toml
+  = note: `cargo::missing_lints_inheritance` is set to `warn` by default
+help: to inherit `workspace.lints, add:
+  |
+7 ~ path = "src/lib.rs"
+8 + [lints]
+9 + workspace = true
+  |
+help: to clarify your intent to not inherit, add:
+  |
+7 ~ path = "src/lib.rs"
+8 + [lints]
+  |
+warning: `rune-exr` (manifest) generated 1 warning
+warning: missing `[lints]` to inherit `[workspace.lints]`
+ --> deps/dummies/rune-brotli/Cargo.toml
+  = note: `cargo::missing_lints_inheritance` is set to `warn` by default
+help: to inherit `workspace.lints, add:
+  |
+7 ~ path = "src/lib.rs"
+8 + [lints]
+9 + workspace = true
+  |
+help: to clarify your intent to not inherit, add:
+  |
+7 ~ path = "src/lib.rs"
+8 + [lints]
+  |
+warning: `rune-brotli` (manifest) generated 1 warning
+warning: missing `[lints]` to inherit `[workspace.lints]`
+ --> deps/dummies/jxl-oxide/Cargo.toml
+  = note: `cargo::missing_lints_inheritance` is set to `warn` by default
+help: to inherit `workspace.lints, add:
+  |
+7 ~ path = "src/lib.rs"
+8 + [lints]
+9 + workspace = true
+  |
+help: to clarify your intent to not inherit, add:
+  |
+7 ~ path = "src/lib.rs"
+8 + [lints]
+  |
+warning: `jxl-oxide` (manifest) generated 1 warning
+warning: missing `[lints]` to inherit `[workspace.lints]`
+  --> vendor/rune-libm/Cargo.toml
+   = note: `cargo::missing_lints_inheritance` is set to `warn` by default
+help: to inherit `workspace.lints, add:
+   |
+ 9 ~ [dependencies]
+10 + [lints]
+11 + workspace = true
+   |
+help: to clarify your intent to not inherit, add:
+   |
+ 9 ~ [dependencies]
+10 + [lints]
+   |
+warning: `rune-libm` (manifest) generated 1 warning
+warning: missing `[lints]` to inherit `[workspace.lints]`
+ --> deps/dummies/rune-codecs/Cargo.toml
+  = note: `cargo::missing_lints_inheritance` is set to `warn` by default
+help: to inherit `workspace.lints, add:
+  |
+7 ~ path = "src/lib.rs"
+8 + [lints]
+9 + workspace = true
+  |
+help: to clarify your intent to not inherit, add:
+  |
+7 ~ path = "src/lib.rs"
+8 + [lints]
+  |
+warning: `rune-codecs` (manifest) generated 1 warning
+warning: missing `[lints]` to inherit `[workspace.lints]`
+ --> deps/dummies/rune-webp/Cargo.toml
+  = note: `cargo::missing_lints_inheritance` is set to `warn` by default
+help: to inherit `workspace.lints, add:
+  |
+7 ~ path = "src/lib.rs"
+8 + [lints]
+9 + workspace = true
+  |
+help: to clarify your intent to not inherit, add:
+  |
+7 ~ path = "src/lib.rs"
+8 + [lints]
+  |
+warning: `rune-webp` (manifest) generated 1 warning
+warning: missing `[lints]` to inherit `[workspace.lints]`
+ --> deps/dummies/rune-avif-parse/Cargo.toml
+  = note: `cargo::missing_lints_inheritance` is set to `warn` by default
+help: to inherit `workspace.lints, add:
+  |
+7 ~ path = "src/lib.rs"
+8 + [lints]
+9 + workspace = true
+  |
+help: to clarify your intent to not inherit, add:
+  |
+7 ~ path = "src/lib.rs"
+8 + [lints]
+  |
+warning: `rune-avif-parse` (manifest) generated 1 warning
+warning: missing `[lints]` to inherit `[workspace.lints]`
+ --> deps/dummies/rune-jpeg/Cargo.toml
+  = note: `cargo::missing_lints_inheritance` is set to `warn` by default
+help: to inherit `workspace.lints, add:
+  |
+7 ~ path = "src/lib.rs"
+8 + [lints]
+9 + workspace = true
+  |
+help: to clarify your intent to not inherit, add:
+  |
+7 ~ path = "src/lib.rs"
+8 + [lints]
+  |
+warning: `rune-jpeg` (manifest) generated 1 warning
+   Compiling compiler_builtins v0.1.160 (/Users/robert/.rustup/toolchains/nightly-aarch64-apple-darwin/lib/rustlib/src/rust/library/compiler-builtins/compiler-builtins)
+   Compiling core v0.0.0 (/Users/robert/.rustup/toolchains/nightly-aarch64-apple-darwin/lib/rustlib/src/rust/library/core)
+   Compiling alloc v0.0.0 (/Users/robert/.rustup/toolchains/nightly-aarch64-apple-darwin/lib/rustlib/src/rust/library/alloc)
+    Checking rune-libm v0.1.0 (/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-surface-verify-gqm8mqxt/qemu/stage/auxos/vendor/rune-libm)
+    Checking procwatch v0.1.0 (/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-surface-verify-gqm8mqxt/qemu/stage/auxos/procwatch)
+    Checking bytemuck v1.25.2 (/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-surface-verify-gqm8mqxt/qemu/stage/auxos/deps/crates/bytemuck)
+    Checking auxos-surface-platform v0.1.0 (/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-surface-verify-gqm8mqxt/qemu/stage/auxos/surface-platform)
+warning: use of deprecated associated function `core::num::<impl usize>::max_value`: replaced by the `MAX` associated constant on this type
+   --> deps/crates/bytemuck/src/contiguous.rs:205:39
+    |
+205 |   NonZeroUsize as usize in [1, usize::max_value()];
+    |                                       ^^^^^^^^^
+    |
+    = note: `#[warn(deprecated)]` on by default
+
+warning: use of deprecated associated function `core::num::<impl u128>::max_value`: replaced by the `MAX` associated constant on this type
+   --> deps/crates/bytemuck/src/contiguous.rs:204:36
+    |
+204 |   NonZeroU128 as u128 in [1, u128::max_value()];
+    |                                    ^^^^^^^^^
+
+warning: use of deprecated associated function `core::num::<impl u64>::max_value`: replaced by the `MAX` associated constant on this type
+   --> deps/crates/bytemuck/src/contiguous.rs:203:33
+    |
+203 |   NonZeroU64 as u64 in [1, u64::max_value()];
+    |                                 ^^^^^^^^^
+
+warning: use of deprecated associated function `core::num::<impl u32>::max_value`: replaced by the `MAX` associated constant on this type
+   --> deps/crates/bytemuck/src/contiguous.rs:202:33
+    |
+202 |   NonZeroU32 as u32 in [1, u32::max_value()];
+    |                                 ^^^^^^^^^
+
+warning: use of deprecated associated function `core::num::<impl u16>::max_value`: replaced by the `MAX` associated constant on this type
+   --> deps/crates/bytemuck/src/contiguous.rs:201:33
+    |
+201 |   NonZeroU16 as u16 in [1, u16::max_value()];
+    |                                 ^^^^^^^^^
+
+warning: use of deprecated associated function `core::num::<impl u8>::max_value`: replaced by the `MAX` associated constant on this type
+   --> deps/crates/bytemuck/src/contiguous.rs:200:30
+    |
+200 |   NonZeroU8 as u8 in [1, u8::max_value()];
+    |                              ^^^^^^^^^
+
+warning: use of deprecated associated function `core::num::<impl isize>::max_value`: replaced by the `MAX` associated constant on this type
+   --> deps/crates/bytemuck/src/contiguous.rs:198:49
+    |
+198 |   isize as isize in [isize::min_value(), isize::max_value()];
+    |                                                 ^^^^^^^^^
+
+warning: use of deprecated associated function `core::num::<impl isize>::min_value`: replaced by the `MIN` associated constant on this type
+   --> deps/crates/bytemuck/src/contiguous.rs:198:29
+    |
+198 |   isize as isize in [isize::min_value(), isize::max_value()];
+    |                             ^^^^^^^^^
+
+warning: use of deprecated associated function `core::num::<impl i128>::max_value`: replaced by the `MAX` associated constant on this type
+   --> deps/crates/bytemuck/src/contiguous.rs:197:45
+    |
+197 |   i128 as i128 in [i128::min_value(), i128::max_value()];
+    |                                             ^^^^^^^^^
+
+warning: use of deprecated associated function `core::num::<impl i128>::min_value`: replaced by the `MIN` associated constant on this type
+   --> deps/crates/bytemuck/src/contiguous.rs:197:26
+    |
+197 |   i128 as i128 in [i128::min_value(), i128::max_value()];
+    |                          ^^^^^^^^^
+
+warning: use of deprecated associated function `core::num::<impl i64>::max_value`: replaced by the `MAX` associated constant on this type
+   --> deps/crates/bytemuck/src/contiguous.rs:196:41
+    |
+196 |   i64 as i64 in [i64::min_value(), i64::max_value()];
+    |                                         ^^^^^^^^^
+
+warning: use of deprecated associated function `core::num::<impl i64>::min_value`: replaced by the `MIN` associated constant on this type
+   --> deps/crates/bytemuck/src/contiguous.rs:196:23
+    |
+196 |   i64 as i64 in [i64::min_value(), i64::max_value()];
+    |                       ^^^^^^^^^
+
+warning: use of deprecated associated function `core::num::<impl i32>::max_value`: replaced by the `MAX` associated constant on this type
+   --> deps/crates/bytemuck/src/contiguous.rs:195:41
+    |
+195 |   i32 as i32 in [i32::min_value(), i32::max_value()];
+    |                                         ^^^^^^^^^
+
+warning: use of deprecated associated function `core::num::<impl i32>::min_value`: replaced by the `MIN` associated constant on this type
+   --> deps/crates/bytemuck/src/contiguous.rs:195:23
+    |
+195 |   i32 as i32 in [i32::min_value(), i32::max_value()];
+    |                       ^^^^^^^^^
+
+warning: use of deprecated associated function `core::num::<impl i16>::max_value`: replaced by the `MAX` associated constant on this type
+   --> deps/crates/bytemuck/src/contiguous.rs:194:41
+    |
+194 |   i16 as i16 in [i16::min_value(), i16::max_value()];
+    |                                         ^^^^^^^^^
+
+warning: use of deprecated associated function `core::num::<impl i16>::min_value`: replaced by the `MIN` associated constant on this type
+   --> deps/crates/bytemuck/src/contiguous.rs:194:23
+    |
+194 |   i16 as i16 in [i16::min_value(), i16::max_value()];
+    |                       ^^^^^^^^^
+
+warning: use of deprecated associated function `core::num::<impl i8>::max_value`: replaced by the `MAX` associated constant on this type
+   --> deps/crates/bytemuck/src/contiguous.rs:193:37
+    |
+193 |   i8 as i8 in [i8::min_value(), i8::max_value()];
+    |                                     ^^^^^^^^^
+
+warning: use of deprecated associated function `core::num::<impl i8>::min_value`: replaced by the `MIN` associated constant on this type
+   --> deps/crates/bytemuck/src/contiguous.rs:193:20
+    |
+193 |   i8 as i8 in [i8::min_value(), i8::max_value()];
+    |                    ^^^^^^^^^
+
+warning: use of deprecated associated function `core::num::<impl usize>::max_value`: replaced by the `MAX` associated constant on this type
+   --> deps/crates/bytemuck/src/contiguous.rs:191:32
+    |
+191 |   usize as usize in [0, usize::max_value()];
+    |                                ^^^^^^^^^
+
+warning: use of deprecated associated function `core::num::<impl u128>::max_value`: replaced by the `MAX` associated constant on this type
+   --> deps/crates/bytemuck/src/contiguous.rs:190:29
+    |
+190 |   u128 as u128 in [0, u128::max_value()];
+    |                             ^^^^^^^^^
+
+warning: use of deprecated associated function `core::num::<impl u64>::max_value`: replaced by the `MAX` associated constant on this type
+   --> deps/crates/bytemuck/src/contiguous.rs:189:26
+    |
+189 |   u64 as u64 in [0, u64::max_value()];
+    |                          ^^^^^^^^^
+
+warning: use of deprecated associated function `core::num::<impl u32>::max_value`: replaced by the `MAX` associated constant on this type
+   --> deps/crates/bytemuck/src/contiguous.rs:188:26
+    |
+188 |   u32 as u32 in [0, u32::max_value()];
+    |                          ^^^^^^^^^
+
+warning: use of deprecated associated function `core::num::<impl u8>::max_value`: replaced by the `MAX` associated constant on this type
+   --> deps/crates/bytemuck/src/contiguous.rs:186:23
+    |
+186 |   u8 as u8 in [0, u8::max_value()];
+    |                       ^^^^^^^^^
+
+warning: use of deprecated associated function `core::num::<impl u16>::max_value`: replaced by the `MAX` associated constant on this type
+   --> deps/crates/bytemuck/src/contiguous.rs:187:26
+    |
+187 |   u16 as u16 in [0, u16::max_value()];
+    |                          ^^^^^^^^^
+
+    Checking auxos-user-std v0.1.0 (/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-surface-verify-gqm8mqxt/qemu/stage/auxos/std-shim)
+warning: `bytemuck` (lib) generated 24 warnings
+    Checking rune-motion v0.1.0 (/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-surface-verify-gqm8mqxt/qemu/stage/auxos/deps/crates/rune-motion)
+    Checking rune-unicode v0.1.0 (/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-surface-verify-gqm8mqxt/qemu/stage/auxos/deps/crates/rune-unicode)
+    Checking rune-deflate v0.1.0 (/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-surface-verify-gqm8mqxt/qemu/stage/auxos/deps/crates/rune-deflate)
+    Checking rune-justify v0.1.0 (/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-surface-verify-gqm8mqxt/qemu/stage/auxos/deps/crates/rune-justify)
+    Checking rune-sha v0.1.0 (/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-surface-verify-gqm8mqxt/qemu/stage/auxos/deps/crates/rune-sha)
+    Checking rune-json v0.1.0 (/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-surface-verify-gqm8mqxt/qemu/stage/auxos/deps/crates/rune-json)
+warning: unused `#[macro_use]` import
+  --> deps/crates/rune-sha/src/lib.rs:29:1
+   |
+29 | #[macro_use]
+   | ^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused `#[macro_use]` import
+  --> deps/crates/rune-sha/src/lib.rs:36:1
+   |
+36 | #[macro_use]
+   | ^^^^^^^^^^^^
+
+warning: unused `#[macro_use]` import
+  --> deps/crates/rune-justify/src/lib.rs:21:1
+   |
+21 | #[macro_use]
+   | ^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused `#[macro_use]` import
+  --> deps/crates/rune-justify/src/lib.rs:23:1
+   |
+23 | #[macro_use]
+   | ^^^^^^^^^^^^
+
+warning: unused `#[macro_use]` import
+  --> deps/crates/rune-deflate/src/lib.rs:20:1
+   |
+20 | #[macro_use]
+   | ^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused `#[macro_use]` import
+  --> deps/crates/rune-json/src/lib.rs:24:1
+   |
+24 | #[macro_use]
+   | ^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused `#[macro_use]` import
+  --> deps/crates/rune-json/src/lib.rs:30:1
+   |
+30 | #[macro_use]
+   | ^^^^^^^^^^^^
+
+warning: unused `#[macro_use]` import
+  --> deps/crates/rune-unicode/src/lib.rs:17:1
+   |
+17 | #[macro_use]
+   | ^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused `#[macro_use]` import
+  --> deps/crates/rune-unicode/src/lib.rs:23:1
+   |
+23 | #[macro_use]
+   | ^^^^^^^^^^^^
+
+warning: `rune-sha` (lib) generated 2 warnings
+warning: unused `#[macro_use]` import
+  --> deps/crates/rune-motion/src/lib.rs:34:1
+   |
+34 | #[macro_use]
+   | ^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused `#[macro_use]` import
+  --> deps/crates/rune-motion/src/lib.rs:36:1
+   |
+36 | #[macro_use]
+   | ^^^^^^^^^^^^
+
+warning: `rune-justify` (lib) generated 2 warnings
+warning: `rune-deflate` (lib) generated 1 warning
+warning: `rune-json` (lib) generated 2 warnings
+warning: `rune-unicode` (lib) generated 2 warnings
+    Checking rune-font v0.1.0 (/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-surface-verify-gqm8mqxt/qemu/stage/auxos/deps/crates/rune-font)
+warning: unused `#[macro_use]` import
+  --> deps/crates/rune-font/src/lib.rs:32:1
+   |
+32 | #[macro_use]
+   | ^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused `#[macro_use]` import
+  --> deps/crates/rune-font/src/lib.rs:38:1
+   |
+38 | #[macro_use]
+   | ^^^^^^^^^^^^
+
+warning: `rune-motion` (lib) generated 2 warnings
+    Checking rune-core v0.0.1 (/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-surface-verify-gqm8mqxt/qemu/stage/auxos/deps/crates/rune-core)
+warning: unused `#[macro_use]` import
+  --> deps/crates/rune-core/src/lib.rs:10:1
+   |
+10 | #[macro_use]
+   | ^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unnecessary `unsafe` block
+   --> deps/crates/rune-core/src/handoff.rs:329:5
+    |
+329 |     unsafe { std::env::remove_var(key) };
+    |     ^^^^^^ unnecessary `unsafe` block
+    |
+    = note: `#[warn(unused_unsafe)]` (part of `#[warn(unused)]`) on by default
+
+warning: calls to `core::mem::drop` with a value that implements `Copy` does nothing
+   --> deps/crates/rune-core/src/fs.rs:111:9
+    |
+111 |         drop(file);
+    |         ^^^^^----^
+    |              |
+    |              argument has type `std::fs::File`
+    |
+    = note: `#[warn(dropping_copy_types)]` on by default
+help: use `let _ = ...` to ignore the expression or result
+    |
+111 -         drop(file);
+111 +         let _ = file;
+    |
+
+warning: `rune-core` (lib) generated 3 warnings
+    Checking rune-shape v0.0.1 (/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-surface-verify-gqm8mqxt/qemu/stage/auxos/deps/crates/rune-shape)
+    Checking rune-text-types v0.0.1 (/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-surface-verify-gqm8mqxt/qemu/stage/auxos/deps/crates/rune-text-types)
+    Checking rune-svg v0.0.1 (/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-surface-verify-gqm8mqxt/qemu/stage/auxos/deps/crates/rune-svg)
+    Checking rune-paint v0.0.1 (/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-surface-verify-gqm8mqxt/qemu/stage/auxos/deps/crates/rune-paint)
+warning: unused `#[macro_use]` import
+  --> deps/crates/rune-paint/src/lib.rs:18:1
+   |
+18 | #[macro_use]
+   | ^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused `#[macro_use]` import
+  --> deps/crates/rune-svg/src/lib.rs:12:1
+   |
+12 | #[macro_use]
+   | ^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused `#[macro_use]` import
+  --> deps/crates/rune-svg/src/lib.rs:14:1
+   |
+14 | #[macro_use]
+   | ^^^^^^^^^^^^
+
+warning: unused `#[macro_use]` import
+  --> deps/crates/rune-shape/src/lib.rs:19:1
+   |
+19 | #[macro_use]
+   | ^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused `#[macro_use]` import
+  --> deps/crates/rune-text-types/src/lib.rs:13:1
+   |
+13 | #[macro_use]
+   | ^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `rune-font` (lib) generated 2 warnings
+warning: `rune-paint` (lib) generated 1 warning
+warning: `rune-svg` (lib) generated 2 warnings
+warning: `rune-shape` (lib) generated 1 warning
+    Checking rune-vector v0.0.1 (/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-surface-verify-gqm8mqxt/qemu/stage/auxos/deps/crates/rune-vector)
+warning: `rune-text-types` (lib) generated 1 warning
+    Checking rune-text-fonts v0.0.1 (/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-surface-verify-gqm8mqxt/qemu/stage/auxos/deps/crates/rune-text-fonts)
+warning: unused `#[macro_use]` import
+  --> deps/crates/rune-vector/src/lib.rs:22:1
+   |
+22 | #[macro_use]
+   | ^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused `#[macro_use]` import
+  --> deps/crates/rune-vector/src/lib.rs:24:1
+   |
+24 | #[macro_use]
+   | ^^^^^^^^^^^^
+
+warning: unused `#[macro_use]` import
+ --> deps/crates/rune-text-fonts/src/lib.rs:8:1
+  |
+8 | #[macro_use]
+  | ^^^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `rune-vector` (lib) generated 2 warnings
+    Checking rune-image v0.0.1 (/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-surface-verify-gqm8mqxt/qemu/stage/auxos/deps/crates/rune-image)
+warning: unused `#[macro_use]` import
+  --> deps/crates/rune-image/src/lib.rs:11:1
+   |
+11 | #[macro_use]
+   | ^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `primary_mono_file` is never used
+  --> deps/crates/rune-text-fonts/src/fonts/system_fonts.rs:95:12
+   |
+95 |     pub fn primary_mono_file(_: &[&str]) -> Option<std::path::PathBuf> { None }
+   |            ^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `rune-text-fonts` (lib) generated 2 warnings
+warning: calls to `core::mem::drop` with a value that implements `Copy` does nothing
+   --> deps/crates/rune-image/src/ktx2/mod.rs:626:9
+    |
+626 |         drop(file);
+    |         ^^^^^----^
+    |              |
+    |              argument has type `std::fs::File`
+    |
+    = note: `#[warn(dropping_copy_types)]` on by default
+help: use `let _ = ...` to ignore the expression or result
+    |
+626 -         drop(file);
+626 +         let _ = file;
+    |
+
+warning: `rune-image` (lib) generated 2 warnings
+    Checking rune-text-raster v0.0.1 (/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-surface-verify-gqm8mqxt/qemu/stage/auxos/deps/crates/rune-text-raster)
+warning: unused `#[macro_use]` import
+ --> deps/crates/rune-text-raster/src/lib.rs:8:1
+  |
+8 | #[macro_use]
+  | ^^^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `rune-text-raster` (lib) generated 1 warning
+    Checking rune-text v0.0.1 (/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-surface-verify-gqm8mqxt/qemu/stage/auxos/deps/crates/rune-text)
+warning: unused `#[macro_use]` import
+  --> deps/crates/rune-text/src/lib.rs:16:1
+   |
+16 | #[macro_use]
+   | ^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `rune-text` (lib) generated 1 warning
+    Checking rune-cpu-boot v0.0.1 (/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-surface-verify-gqm8mqxt/qemu/stage/auxos/deps/crates/rune-cpu-boot)
+warning: unused `#[macro_use]` import
+  --> deps/crates/rune-cpu-boot/src/lib.rs:29:1
+   |
+29 | #[macro_use]
+   | ^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `rune-cpu-boot` (lib) generated 1 warning
+    Checking auxos-port-runtime v0.1.0 (/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-surface-verify-gqm8mqxt/qemu/stage/auxos)
+    Finished `dev` profile [unoptimized + partial debuginfo] target(s) in 15.85s

@@ -1,0 +1,155 @@
+{
+  "binaries": {
+    "prod_loader_sha256": "325eb1d21e2ab99cba7dd4e2e7615a5572933aae0d4360af5075750fe04fabd7",
+    "surface_kernel_loaded_sha256": "1fac09dedaffb5ff9af743ac23510f6218da23fa42ff27c27d131c924f63959f",
+    "surface_kernel_sha256": "357fffbc509346a3ea49a21939c071f6c9a8509a207fee1ed63b758d90cebcd5",
+    "surface_kernel_text_span": [
+      33554432,
+      33640448
+    ],
+    "surface_user_elf_sha256": "0f7a64bc436e4b747dfdb89565b6d984293b5f57781782ebd0296b35717ead88"
+  },
+  "boot_elapsed_seconds": [
+    3.746,
+    3.86
+  ],
+  "cold_boots": 2,
+  "deterministic_surface_records": true,
+  "deterministic_vm_records": true,
+  "environment": "qemu-emulated-x86_64",
+  "frame_hashes": [
+    "4bbf4708fae62cd7f9a3b0daa7aff65f0c7cab690cd567857c95e12bd4e3de42",
+    "7a3ab72e674595595224846f59908a4c705d2ff6f85c287d7fb76066e1947d19",
+    "6dde891fa890d049d8196d38515718df10f1183da1a9dce14d5f464deb546391",
+    "c9f4c5b3694bc0da07c92b0baecc04eb40bda3d5fa57a714e82a42f0cd9e8064",
+    "cfa65bde09ca294bb1a13fe90c6865e4d25d6af99faa933a899d5ee90e9a4249",
+    "e25696401dc82cea590aafe105b9ff7e4783f3d7805c868910ebe443ddb4838b",
+    "30cc07e9bc80c6f0cf98cf87de34cba5e5877cfa83a2d472450cb6af5e1bc746",
+    "b0f82c28537306391527de4085d1b937067cfd6b067d5ddba1092aec40388217",
+    "49c518b27afa92b03d097dab02f433a702fa3b8b736ae1150efee41cd946ad6f",
+    "9dad9741146c453f0cb62c33f13336292b71c35820a2179bd753329825d0e83e"
+  ],
+  "granted_frame_sha256": "6dde891fa890d049d8196d38515718df10f1183da1a9dce14d5f464deb546391",
+  "host_drawing_service_required": false,
+  "host_semantic_fixture": {
+    "all_projection_hashes_matched": true,
+    "keyboard_script_sha256": "69200fe49a3084f3d31ec70208beb53686f9060e9da557b7b70abc4bcf352f64",
+    "semantic_tree_sha256": "5408a0025309fe11178fc13ed5304281c284d8d0466e45adc4809bef8e98476c",
+    "snapshots_matched": 5,
+    "steps_matched": 9
+  },
+  "kernel_line": "AUXOS_SURFACE_KERNEL status=pass inspector_pid=4 peer_pid=5 entry=0x40000000 stack_pages=512 peer_exit=0 inspector_exit=0 preemptions=observed frame_leak=0",
+  "machine": "auxos-qemu-x86_64-q35-v1",
+  "peer_lines": [
+    "AUXOS_SURFACE_PEER status=start",
+    "AUXOS_SURFACE_PEER status=progress",
+    "AUXOS_SURFACE_PEER status=progress",
+    "AUXOS_SURFACE_PEER status=progress",
+    "AUXOS_SURFACE_PEER status=progress",
+    "AUXOS_SURFACE_PEER status=progress",
+    "AUXOS_SURFACE_PEER status=progress",
+    "AUXOS_SURFACE_PEER status=progress",
+    "AUXOS_SURFACE_PEER status=done"
+  ],
+  "peer_lines_after_revoke": [
+    "AUXOS_SURFACE_PEER status=done"
+  ],
+  "provenance": {
+    "bytemuck_tree_sha256": "acaed5f414ea237b5473886422898dba1962b115b422cbe15fb6adb1c3ce3801",
+    "bytemuck_version": "1.25.2",
+    "offline_build": true,
+    "root_external_crates": 0,
+    "rune_revision": "4c14c01bdb1f54414f6956e2702d1a62677fbc49",
+    "rune_tree_sha256": "4217aaaa410bca2d776e1353005f956b71b27c7e216f16dc7430a67ff436a0cb"
+  },
+  "qemu_version": "10.2.1",
+  "revoked_frame_sha256": "b0f82c28537306391527de4085d1b937067cfd6b067d5ddba1092aec40388217",
+  "status": "PASS",
+  "surface_lines": [
+    "AUXOS_SURFACE_RUNTIME status=start",
+    "AUXOS_SURFACE_FRAME step=0 time_ms=0 acquire_fence=1 release_fence=1 frame_seq=1 generation=1 instances=192 glyphs=184 protected_untrusted_overlap=0 sha256=4bbf4708fae62cd7f9a3b0daa7aff65f0c7cab690cd567857c95e12bd4e3de42",
+    "AUXOS_SURFACE_SNAPSHOT checkpoint=initial time_ms=0 grant=GRANTED counter=0 outcome=Idle focus=none nodes=18 sha256=5280e66b485bc33a211abe93be6c13178bdd3e868485a591b4b13c8f9102c75c",
+    "AUXOS_SURFACE_FRAME step=1 time_ms=16 acquire_fence=1 release_fence=1 frame_seq=2 generation=2 instances=193 glyphs=184 protected_untrusted_overlap=0 sha256=7a3ab72e674595595224846f59908a4c705d2ff6f85c287d7fb76066e1947d19",
+    "AUXOS_SURFACE_SCRIPT step=1 time_ms=16 event=key_tab provenance=synthetic_scripted sha256=7bb56efe2b1eaf04382f0b15f41d31f682b2c34f7c3c674baef2f7036d14e402",
+    "AUXOS_SURFACE_FRAME step=2 time_ms=32 acquire_fence=1 release_fence=1 frame_seq=3 generation=3 instances=203 glyphs=194 protected_untrusted_overlap=0 sha256=6dde891fa890d049d8196d38515718df10f1183da1a9dce14d5f464deb546391",
+    "AUXOS_SURFACE_SCRIPT step=2 time_ms=32 event=key_return provenance=synthetic_scripted sha256=7cd4a266243f0488639ffec58116d197bbfcabdb0135e47e726a3f75364ed5fd",
+    "AUXOS_SURFACE_SNAPSHOT checkpoint=post_read_granted time_ms=32 grant=GRANTED counter=0 outcome=DocumentReadOk focus=read-document nodes=18 sha256=5a16c324b475f5cd687cf15a4be8df73da65c939fc7fa65c0b295a07d953cf60",
+    "AUXOS_SURFACE_FRAME step=3 time_ms=48 acquire_fence=1 release_fence=1 frame_seq=4 generation=4 instances=203 glyphs=194 protected_untrusted_overlap=0 sha256=c9f4c5b3694bc0da07c92b0baecc04eb40bda3d5fa57a714e82a42f0cd9e8064",
+    "AUXOS_SURFACE_SCRIPT step=3 time_ms=48 event=key_tab provenance=synthetic_scripted sha256=8530ae4c427cf827fd0ab573a54000533a112656f51eb5641e287c509889eb17",
+    "AUXOS_SURFACE_FRAME step=4 time_ms=64 acquire_fence=1 release_fence=1 frame_seq=5 generation=5 instances=207 glyphs=198 protected_untrusted_overlap=0 sha256=cfa65bde09ca294bb1a13fe90c6865e4d25d6af99faa933a899d5ee90e9a4249",
+    "AUXOS_SURFACE_SCRIPT step=4 time_ms=64 event=key_return provenance=synthetic_scripted sha256=dab943e23600a9de07e380fe1e51a35e4ab64b9d3108d9a4a04847854569f8c8",
+    "AUXOS_SURFACE_SNAPSHOT checkpoint=post_increment time_ms=64 grant=GRANTED counter=1 outcome=CounterIncremented focus=increment-counter nodes=18 sha256=39c3145b52fd937db9ebe830a9be0686b2f40e104f879abe199c2e0125ee1efd",
+    "AUXOS_SURFACE_FRAME step=5 time_ms=80 acquire_fence=1 release_fence=1 frame_seq=6 generation=6 instances=207 glyphs=198 protected_untrusted_overlap=0 sha256=e25696401dc82cea590aafe105b9ff7e4783f3d7805c868910ebe443ddb4838b",
+    "AUXOS_SURFACE_SCRIPT step=5 time_ms=80 event=supervisor_revoke_document_grant provenance=hardware_trusted sha256=0565b1ae8ae42c865c78ba9fe0fd6fdd51fbd40ab2997c896a0cdfff12772160",
+    "AUXOS_SURFACE_FRAME step=6 time_ms=96 acquire_fence=1 release_fence=1 frame_seq=7 generation=7 instances=207 glyphs=198 protected_untrusted_overlap=0 sha256=30cc07e9bc80c6f0cf98cf87de34cba5e5877cfa83a2d472450cb6af5e1bc746",
+    "AUXOS_SURFACE_SCRIPT step=6 time_ms=96 event=key_tab provenance=synthetic_scripted sha256=82dcaba6a671c7a22d948a44a4e5a1be31ca8cf51be5cf7ed0d669c191651d88",
+    "AUXOS_SURFACE_FRAME step=7 time_ms=112 acquire_fence=1 release_fence=1 frame_seq=8 generation=8 instances=201 glyphs=192 protected_untrusted_overlap=0 sha256=b0f82c28537306391527de4085d1b937067cfd6b067d5ddba1092aec40388217",
+    "AUXOS_SURFACE_SCRIPT step=7 time_ms=112 event=key_return provenance=synthetic_scripted sha256=bbd8ed990dd6f3fe6bc3e2171fba8e343b5bf92d4c650a919e0cc666374eeb08",
+    "AUXOS_SURFACE_SNAPSHOT checkpoint=post_revoke_denied time_ms=112 grant=REVOKED counter=1 outcome=AccessDenied focus=read-document nodes=18 sha256=15934c707ce2e15e45201cbdef86299596510440feeab280065e9efffa89d21e",
+    "AUXOS_SURFACE_FRAME step=8 time_ms=128 acquire_fence=1 release_fence=1 frame_seq=9 generation=9 instances=201 glyphs=192 protected_untrusted_overlap=0 sha256=49c518b27afa92b03d097dab02f433a702fa3b8b736ae1150efee41cd946ad6f",
+    "AUXOS_SURFACE_SCRIPT step=8 time_ms=128 event=key_tab provenance=synthetic_scripted sha256=9fc6412de4641ed8f48d21586d3b9be1f4ba83d18e1ef0387b1ac39399e24e03",
+    "AUXOS_SURFACE_FRAME step=9 time_ms=144 acquire_fence=1 release_fence=1 frame_seq=10 generation=10 instances=207 glyphs=198 protected_untrusted_overlap=0 sha256=9dad9741146c453f0cb62c33f13336292b71c35820a2179bd753329825d0e83e",
+    "AUXOS_SURFACE_SCRIPT step=9 time_ms=144 event=key_return provenance=synthetic_scripted sha256=a272d4025625c496dc07cf08455887e6f5de5c7a2a45249c003cfd5608868989",
+    "AUXOS_SURFACE_SNAPSHOT checkpoint=post_revoke_counter_responsive time_ms=144 grant=REVOKED counter=2 outcome=CounterIncremented focus=increment-counter nodes=18 sha256=0b5bf0e521072af25f0e8133e9478fa1a828d45558eeaceae2601deab50ebd02",
+    "AUXOS_SURFACE_FIXTURE status=pass schema=1 fixture=auxos_release0_grant_inspector viewport=640.0,400.0 scale=1.0 clock_step_ms=16 header_sha256=dba15eda26e008d7f94fc170fb11a823fa98a5d4b8c9da560258c5758286cca1",
+    "AUXOS_SURFACE_SEMANTIC status=pass font_policy=bundled_inter_only_no_system_fonts font_smoothing=Windfoil snapshots=5 steps=9 nodes=18",
+    "AUXOS_SURFACE_DISPLAY status=pass width=640 height=400 bgra8=1 handoff=1 acquire_fence=1 release_fence=1 frames=10 changes=9 generations=10 double_buffer=1",
+    "AUXOS_SURFACE_INPUT status=pass endpoint=1 events=9 tab=4 enter=4 revoke=1 hardware=1 synthetic=8 queued=0",
+    "AUXOS_SURFACE_POLICY status=pass protected_region=0.0,320.0,640.0,80.0 protected_untrusted_overlap=0 synthetic_approval=rejected undeclared_action=rejected",
+    "AUXOS_SURFACE_REVOKE status=pass document_grant=REVOKED reads_ok=1 reads_denied=1 outcome=AccessDenied counter=2 unrelated_counter_responsive=1",
+    "AUXOS_SURFACE_RUNTIME status=pass unprivileged=1 host_drawing_service=0 native_rune_cpu=1 monotonic_ok=1",
+    "AUXOS_SURFACE_KERNEL status=pass inspector_pid=4 peer_pid=5 entry=0x40000000 stack_pages=512 peer_exit=0 inspector_exit=0 preemptions=observed frame_leak=0"
+  ],
+  "symbol_audit": {
+    "defined_symbol_count": 2570,
+    "dynamic_dependencies": [],
+    "elf_entry": "0x40000000",
+    "forbidden_host_symbol_matches": [],
+    "host_drawing_service_linked": false,
+    "linked_symbols_by_crate": {
+      "auxos_surface_main": 1,
+      "auxos_surface_platform": 19,
+      "auxos_sys": 1,
+      "rune_core": 102,
+      "rune_cpu_boot": 233,
+      "rune_paint": 39,
+      "rune_sha": 8,
+      "rune_text": 1175,
+      "rune_text_fonts": 340,
+      "rune_text_raster": 246
+    },
+    "pt_load_segments": [
+      {
+        "flags": 5,
+        "memsz": 2977792,
+        "vaddr": "0x40000000"
+      },
+      {
+        "flags": 4,
+        "memsz": 851968,
+        "vaddr": "0x402d7000"
+      },
+      {
+        "flags": 6,
+        "memsz": 24576,
+        "vaddr": "0x403a7000"
+      }
+    ],
+    "static_binary": true,
+    "undefined_symbol_count": 0,
+    "undefined_symbols": []
+  },
+  "task": "SURFACE",
+  "vm_lines": [
+    "AUXOS_VM_PAGING status=pass kernel_wx=1 stack_guard_unmapped=1 user_isolation=1 nx=1 smep=1 smap=1",
+    "AUXOS_VM_FRAMES status=pass zeroed_reuse=pass double_free=rejected unusable_free=rejected leak=0",
+    "AUXOS_VM_USER pid=1 msg=supervisor_start",
+    "AUXOS_VM_USER pid=1 msg=supervisor_verified",
+    "AUXOS_VM_FAULT pid=2 vec=14 err=0x5 cr2=0x2000000 action=terminated",
+    "AUXOS_VM_USER pid=3 msg=worker_b_spawn_denied",
+    "AUXOS_VM_USER pid=3 msg=worker_b_done",
+    "AUXOS_VM_RECLAIM status=pass process_zero_checks=3 leak=0",
+    "AUXOS_VM_SCHED status=pass timer_preemption=observed thread_states=pass",
+    "AUXOS_VM_SUMMARY status=pass supervisor=user_mode processes=3 fault_contained=1 spawn_denied=1 reclamation=complete"
+  ]
+}

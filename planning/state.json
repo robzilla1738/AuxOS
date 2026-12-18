@@ -105,6 +105,14 @@
       "revision": "5b518d5be56739aa04d59ed5adbd18a04ca5d19c",
       "sha256": "28cea398c3cc2970f40ea765d7a6145fc888bb567b0243bbca94b658e1e4b58a"
     },
+    "SURFACE": {
+      "artifact": "evidence/SURFACE/report.json",
+      "command": "python3 -B build/verify.py verify-surface --out-dir <clean-clone>/out-surface (recorded command in evidence/SURFACE/report.json)",
+      "environment": "macOS aarch64-apple-darwin; rustc stable 1.99.1 + pinned nightly; Python 3.14.6; QEMU; offline --locked; pinned Rune rev 4c14c01bdb1f54414f6956e2702d1a62677fbc49 + bytemuck 1.25.2 staged outside root workspace; 0 root external crates",
+      "review": "Independent clean-clone verification on dc6ad901414914d8d477a55a10855ae48322f53c (fresh git clone, clean_inputs=true): protected build/verify.py verify-surface passed host semantic fixture export from ui/host, auxos-surface-platform fmt/clippy/4 tests emitting SURFACE_DRILL status=pass, boot fmt, surface QEMU harness (two cold boots, deterministic records), boot kernel clippy with surface-runtime, and staged runtime clippy. Evidence: display double-buffer handoff with acquire/release completion fences for 10 frames and 9/9 keyboard/supervisor frame changes; scoped input endpoint replaying 4 Tab + 4 Enter + 1 hardware-trusted revoke with provenance; protected approval region [0,320,640,80] with zero untrusted overlap and synthetic approval/revoke plus undeclared action rejections; revoked read denial reads_denied=1 while counter responds to 2; unrelated peer process logs progress after revocation and exits 0 with observed preemption and zero frame leak; all 5 semantic-tree snapshots and 9 keyboard-script step canonical projections match the pinned ui/host fixture; static SURFACE ELF 2570 defined/0 undefined/0 forbidden host symbols; granted frame 6dde891f... vs revoked b0f82c28...; frame_leak=0.",
+      "revision": "dc6ad901414914d8d477a55a10855ae48322f53c",
+      "sha256": "0123b1ae79a35362dc702308070375259e3a7d5b38189ff57a28d26e9d8f80e7"
+    },
     "TASK": {
       "artifact": "evidence/TASK/report.json",
       "command": "python3 -B build/verify.py verify-task --out-dir /tmp/final-vspec-out/TASK",

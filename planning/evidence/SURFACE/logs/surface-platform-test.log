@@ -1,0 +1,29 @@
+$ cargo +stable test --manifest-path /private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-surface-clean/Cargo.toml -p auxos-surface-platform --offline --locked --target-dir /var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-surface-verify-gqm8mqxt/target -- --nocapture
+exit_code=0
+--- stdout ---
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 4 tests
+test input_endpoint_scopes_keyboard_and_supervisor_events_with_provenance ... ok
+test inspector_script_changes_focus_grant_outcome_and_counter_matching_host_contract ... ok
+SURFACE_DRILL status=pass display_handoff=1 completion_fences=1 input_endpoint=1 script_steps=9 revoked_read_denied=1 unrelated_counter_responsive=1 semantic_nodes=18 protected_region=1 layout_checks=1
+test semantic_snapshots_match_host_layout_and_validate_protected_region ... ok
+test display_handoff_requires_acquire_and_release_completion_fences ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+--- stderr ---
+   Compiling auxos-surface-platform v0.1.0 (/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-surface-clean/ui/platform)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.45s
+     Running unittests src/lib.rs (/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-surface-verify-gqm8mqxt/target/debug/deps/auxos_surface_platform-a2ddd4cdd62bde81)
+     Running tests/surface_contract.rs (/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-surface-verify-gqm8mqxt/target/debug/deps/surface_contract-b99cdf278082016e)
+   Doc-tests auxos_surface_platform

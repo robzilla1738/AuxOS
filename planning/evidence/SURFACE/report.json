@@ -1,0 +1,149 @@
+{
+  "artifacts": {
+    "drill_marker": "SURFACE_DRILL status=pass",
+    "granted_frame_sha256": "6dde891fa890d049d8196d38515718df10f1183da1a9dce14d5f464deb546391",
+    "host_keyboard_script_sha256": "69200fe49a3084f3d31ec70208beb53686f9060e9da557b7b70abc4bcf352f64",
+    "host_semantic_tree_sha256": "5408a0025309fe11178fc13ed5304281c284d8d0466e45adc4809bef8e98476c",
+    "host_snapshots_matched": 5,
+    "host_steps_matched": 9,
+    "kernel_line": "AUXOS_SURFACE_KERNEL status=pass inspector_pid=4 peer_pid=5 entry=0x40000000 stack_pages=512 peer_exit=0 inspector_exit=0 preemptions=observed frame_leak=0",
+    "peer_lines_after_revoke": 1,
+    "revoked_frame_sha256": "b0f82c28537306391527de4085d1b937067cfd6b067d5ddba1092aec40388217",
+    "surface_report": "surface-report.json",
+    "surface_report_sha256": "fa91f67593adbf72fc6c6ec61b680701f9275a45d35ad8b853b01a59f4e22c94",
+    "symbol_audit": {
+      "defined_symbol_count": 2570,
+      "dynamic_dependencies": [],
+      "elf_entry": "0x40000000",
+      "forbidden_host_symbol_matches": [],
+      "host_drawing_service_linked": false,
+      "linked_symbols_by_crate": {
+        "auxos_surface_main": 1,
+        "auxos_surface_platform": 19,
+        "auxos_sys": 1,
+        "rune_core": 102,
+        "rune_cpu_boot": 233,
+        "rune_paint": 39,
+        "rune_sha": 8,
+        "rune_text": 1175,
+        "rune_text_fonts": 340,
+        "rune_text_raster": 246
+      },
+      "pt_load_segments": [
+        {
+          "flags": 5,
+          "memsz": 2977792,
+          "vaddr": "0x40000000"
+        },
+        {
+          "flags": 4,
+          "memsz": 851968,
+          "vaddr": "0x402d7000"
+        },
+        {
+          "flags": 6,
+          "memsz": 24576,
+          "vaddr": "0x403a7000"
+        }
+      ],
+      "static_binary": true,
+      "undefined_symbol_count": 0,
+      "undefined_symbols": []
+    }
+  },
+  "clean_inputs": true,
+  "command": [
+    "/opt/homebrew/opt/python@3.14/bin/python3.14",
+    "/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-surface-clean/build/verify.py",
+    "verify-surface",
+    "--out-dir",
+    "/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-surface-clean/out-surface"
+  ],
+  "dependency_isolation": "host_cargo_home_cache_transitional",
+  "dirty_inputs": [],
+  "environment": "qemu-emulated-x86_64",
+  "pins": {
+    "cargo_dependencies": {
+      "external_package_count": 0,
+      "lockfile_sha256": "25c8db75c5fcaf8d597f440001cf190680f359a635d92987e0c418e032a70a17",
+      "package_count": 13
+    },
+    "darwin_linker": {
+      "cc_version": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+      "ld_project": "ld-27106.1",
+      "sdk_build_version": "26B118",
+      "sdk_version": "27.2"
+    },
+    "firmware_sha256": {
+      "edk2_i386_vars": "5d2ac383371b408398accee7ec27c8c09ea5b74a0de0ceea6513388b15be5d1e",
+      "edk2_x86_64_code": "33090cc07675baa5190d9f1e84bf5176b33bcbfa9bacac522961150cdb6dbb2a"
+    },
+    "handoff_sha256": {
+      "graph": "2bd548987a4bcdeac68cde117d3650c2da16a1d62aa03c3e46f47b87acd5248b",
+      "roadmap": "cc022a25f98047c03b00b5640622f03da71aeadfda2b5412c81925acfa282c7b"
+    },
+    "pins_manifest_sha256": "7f865606d3d892f08751b5d4548facab10e0c750a857b4b0b49a3c99bc0453ca",
+    "python": "3.14",
+    "qemu_version": "10.2.1",
+    "rust_host": {
+      "commit_hash": "58cf8f9c35b355199727627d07ae34a4e2846d67",
+      "host": "aarch64-apple-darwin",
+      "llvm_version": "23.1.1",
+      "release": "1.99.1",
+      "toolchain": "stable"
+    },
+    "rust_kernel_nightly": {
+      "commit_hash": "4d56d8a174171b8c8cdb218d8c633e3aa280b647",
+      "host": "aarch64-apple-darwin",
+      "llvm_version": "23.1.7",
+      "release": "1.102.0-nightly",
+      "toolchain": "nightly"
+    },
+    "source_date_epoch": 1760313600
+  },
+  "revision": "dc6ad901414914d8d477a55a10855ae48322f53c",
+  "status": "passed",
+  "steps": [
+    {
+      "log_file": "surface-host-export.log",
+      "log_sha256": "67a097477ee73e6dc2c19c0d744b99004e85034c2accc9924e8894bbc7725c44",
+      "name": "surface_host_export"
+    },
+    {
+      "log_file": "surface-platform-fmt.log",
+      "log_sha256": "9c8ba7ff16f43f5bf37fb8774ed6493b7dc01a4d97c4d6060f362435c527a462",
+      "name": "surface_platform_fmt"
+    },
+    {
+      "log_file": "surface-platform-clippy.log",
+      "log_sha256": "8704ba90c4d718eabb8afa9403b41438725449b83ad764ba5a9d0f0612dbeec8",
+      "name": "surface_platform_clippy"
+    },
+    {
+      "log_file": "surface-platform-test.log",
+      "log_sha256": "7242ed308337bd1f0a4ecb3d7c7b2350c6d741919c892145657720eabd09439a",
+      "name": "surface_platform_test"
+    },
+    {
+      "log_file": "surface-boot-fmt.log",
+      "log_sha256": "613c4090faa5d5c95d6644836c7bf0faa94c4fb127f7d9639293b66afbf50e63",
+      "name": "surface_boot_fmt"
+    },
+    {
+      "log_file": "surface-qemu.log",
+      "log_sha256": "49caaf6510cbdab07cd1197377bb98c17abfd4a1ff406f8ea8bbaa47f467d958",
+      "name": "surface_qemu"
+    },
+    {
+      "log_file": "surface-clippy-kernel.log",
+      "log_sha256": "85fd8a036d48b44223df696ed7595be5e8ceb4a40a2a1af59171e1c09e4de5ae",
+      "name": "surface_clippy_kernel"
+    },
+    {
+      "log_file": "surface-clippy-runtime.log",
+      "log_sha256": "69f251f890eb5e30b515cb730953583e45b6b425243c8c02731984cf3089a0fe",
+      "name": "surface_clippy_runtime"
+    }
+  ],
+  "task": "SURFACE"
+}
