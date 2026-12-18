@@ -31,23 +31,41 @@ BASE_BUILD_INPUTS = (
     "Cargo.lock",
     "rust-toolchain.toml",
     "boot/handoff",
+    "drivers/gpu",
+    "drivers/npu",
     "kernel/caps",
     "kernel/ipc",
     "kernel/memory",
     "kernel/smp",
+    "platform/power",
+    "runtime/components",
+    "runtime/guests",
+    "runtime/models",
+    "sdk/registry",
     "services/accounting",
     "services/actions",
+    "services/agents",
     "services/block",
+    "services/collaboration",
+    "services/effects",
+    "services/evidence",
+    "services/evolution",
     "services/identity",
+    "services/intent",
+    "services/media",
     "services/memory",
+    "services/network",
+    "services/placement",
     "services/storage",
     "services/supervisor",
+    "services/update",
     "spec/authority",
     "spec/tasks",
-    "runtime/components",
-    "runtime/models",
     "toolchain/host",
+    "ui/accessibility",
     "ui/compositor",
+    "ui/generated",
+    "ui/graphics",
     "ui/platform",
     "ui/shell",
     "build/pins.lock.json",
@@ -85,6 +103,27 @@ TASK_INPUTS = {
     "BUDGET": BASE_BUILD_INPUTS + ("services/accounting",),
     "PROOF": BASE_BUILD_INPUTS + ("proofs/authority", "spec/authority"),
     "LOCAL": BASE_BUILD_INPUTS + ("runtime/models",),
+    "NET": BASE_BUILD_INPUTS + ("services/network",),
+    "UPDATE": BASE_BUILD_INPUTS + ("services/update",),
+    "RECOVER": BASE_BUILD_INPUTS + ("verify/recovery",),
+    "EFFECT": BASE_BUILD_INPUTS + ("services/effects",),
+    "AUDIT": BASE_BUILD_INPUTS + ("services/evidence",),
+    "AGENT": BASE_BUILD_INPUTS + ("services/agents",),
+    "VIEWS": BASE_BUILD_INPUTS + ("ui/generated",),
+    "PLAN": BASE_BUILD_INPUTS + ("services/intent",),
+    "SHARE": BASE_BUILD_INPUTS + ("services/collaboration",),
+    "GPU": BASE_BUILD_INPUTS + ("drivers/gpu",),
+    "NPROBE": BASE_BUILD_INPUTS + ("drivers/npu", "platform/boards"),
+    "NPU": BASE_BUILD_INPUTS + ("drivers/npu", "platform/boards"),
+    "RENDER": BASE_BUILD_INPUTS + ("ui/graphics",),
+    "PLACE": BASE_BUILD_INPUTS + ("services/placement",),
+    "POWER": BASE_BUILD_INPUTS + ("platform/power",),
+    "MEDIA": BASE_BUILD_INPUTS + ("services/media",),
+    "ACCESS": BASE_BUILD_INPUTS + ("ui/accessibility",),
+    "COMPAT": BASE_BUILD_INPUTS + ("runtime/guests",),
+    "REGISTRY": BASE_BUILD_INPUTS + ("sdk/registry",),
+    "PATCH": BASE_BUILD_INPUTS + ("services/evolution",),
+    "LIFE": BASE_BUILD_INPUTS + ("verify/workflows",),
 }
 
 
@@ -637,23 +676,41 @@ def check_graph(repo_root: Path, state_path: Path, out_dir: Path) -> dict:
 ROOT_WORKSPACE_MEMBER_DIRS = (
     "build/fixture",
     "boot/handoff",
+    "drivers/gpu",
+    "drivers/npu",
     "kernel/caps",
     "kernel/ipc",
     "kernel/memory",
     "kernel/smp",
+    "platform/power",
     "runtime/components",
+    "runtime/guests",
     "runtime/models",
+    "sdk/registry",
     "services/accounting",
     "services/actions",
+    "services/agents",
     "services/block",
+    "services/collaboration",
+    "services/effects",
+    "services/evidence",
+    "services/evolution",
     "services/identity",
+    "services/intent",
+    "services/media",
     "services/memory",
+    "services/network",
+    "services/placement",
     "services/storage",
     "services/supervisor",
+    "services/update",
     "spec/authority",
     "spec/tasks",
     "toolchain/host",
+    "ui/accessibility",
     "ui/compositor",
+    "ui/generated",
+    "ui/graphics",
     "ui/platform",
     "ui/shell",
 )
@@ -4766,6 +4823,715 @@ def execute_verify_host(
     return report
 
 
+WAVE1_RUST_TASK_SPECS = {
+    "NET": {
+        "dir": "services/network",
+        "package": "auxos-network-service",
+        "test": "tests/net_drill.rs",
+        "marker": (
+            "NET_DRILL status=pass authorized_exchange=pass "
+            "undeclared_destination_denial=pass bad_certificate_denial=pass "
+            "time_uncertainty_denial=pass monotonic_regression_denial=pass "
+            "missing_grant_denial=pass"
+        ),
+        "physical_status": "blocked",
+        "hardware_status": "blocked",
+        "qualification": "software_fixture_only",
+    },
+    "UPDATE": {
+        "dir": "services/update",
+        "package": "auxos-update-service",
+        "test": "tests/update_drill.rs",
+        "marker": (
+            "UPDATE_DRILL status=pass crash_plans=16 crash_cases=16 "
+            "activation_boundaries=4 stale_metadata=1 corrupt_payload=1 "
+            "offline_recovery=1 key_rotation=1 compatible_rollback=1 "
+            "rejected_rollback=1 rejected_version_never_active=1 "
+            "fixture=TEST_SIGNING_KEYS_ONLY_NOT_FOR_PRODUCTION"
+        ),
+        "fixture_check": (
+            "services/update/verify_fixtures.py",
+            "UPDATE_FIXTURE_CHECK status=pass "
+            "classification=TEST_SIGNING_KEYS_ONLY_NOT_FOR_PRODUCTION keys=3",
+        ),
+        "extra_paths": ("fixtures/test_update_keys.json",),
+        "physical_status": "blocked",
+        "hardware_status": "blocked",
+        "qualification": "software_host_model",
+    },
+    "EFFECT": {
+        "dir": "services/effects",
+        "package": "auxos-effects-service",
+        "test": "tests/effects_contract.rs",
+        "marker": (
+            "EFFECT_DRILL status=pass lost_reply_dedup_applied=1 "
+            "dedup_duplicate_suppressed=1 no_dedup_no_resend=1 "
+            "no_dedup_explicit_unknown=1 no_dedup_reconciled=1 "
+            "durable_restart_replayed=1 stale_source=1 stale_policy=1 "
+            "stale_expiry=1 stale_tampered_approval=1 labels_propagated=1 "
+            "restricted_release_blocked=1 flow_enforced=1 "
+            "credential_proof_verified=1 credential_confined=1 "
+            "credential_wrong_denied=1 credential_revoked_denied=1 "
+            "compensation_unknown=1 compensation_conditional_unknown=1 "
+            "compensation_reconciled=1"
+        ),
+        "physical_status": "blocked",
+        "hardware_status": "blocked",
+        "qualification": "software_fixture_only",
+    },
+    "AUDIT": {
+        "dir": "services/evidence",
+        "package": "auxos-evidence-service",
+        "test": "tests/evidence_contract.rs",
+        "marker": (
+            "AUDIT_DRILL status=pass traced_fixture=1 grant_operator=1 "
+            "fixture_records=9 anchored_records=9 checkpoints=3 "
+            "tamper_detected=1 missing_record_detected=1 "
+            "rehashed_delete_detected=1 reorder_detected=1 secret_redacted=1 "
+            "payload_redacted=1 scoped_export=8 scope_b_records=1 "
+            "export_mac_verified=1 retention_purged=1 purge_receipt_verified=1"
+        ),
+    },
+    "AGENT": {
+        "dir": "services/agents",
+        "package": "auxos-agents-service",
+        "test": "tests/agents_contract.rs",
+        "marker": (
+            "AGENT_DRILL status=pass parent_child_stop=1 "
+            "restart_no_revived_authority=1 duplicate_output_prevented=1 "
+            "allocation_charge_reconciled=1 flow_control_typed_handoffs=1 "
+            "reauthorization=1"
+        ),
+    },
+    "VIEWS": {
+        "dir": "ui/generated",
+        "package": "auxos-generated-ui",
+        "test": "tests/views_contract.rs",
+        "marker": (
+            "VIEWS_DRILL status=pass action_identity=1 actions_declared_only=1 "
+            "accessibility=1 invalid_layouts=1 node_bounds=1 action_bounds=1 "
+            "parser=1 model_refresh=1 edits_preserved=1 focus_order=1 "
+            "protected_approval=denied fallback_editor=1"
+        ),
+    },
+    "PLAN": {
+        "dir": "services/intent",
+        "package": "auxos-intent-service",
+        "test": "tests/plan_contract.rs",
+        "marker": (
+            "PLAN_DRILL status=pass alternate_plans=1 "
+            "approval_mismatch_invalidated=1 private_release_guarded=1 "
+            "standing_policy_bounded=1 success_no_authority_expansion=1 "
+            "versioned_views=1 manual_edits_preserved=1 "
+            "actions_separate_from_grants=1"
+        ),
+    },
+    "SHARE": {
+        "dir": "services/collaboration",
+        "package": "auxos-collaboration-service",
+        "test": "tests/collaboration_contract.rs",
+        "marker": (
+            "SHARE_DRILL status=pass reorder=1 duplicate=1 partition=1 "
+            "convergence=1 views=1 authorization=1 fresh_grants=1 "
+            "three_way_clean=1 three_way_conflict=1 commit_owner=1 "
+            "imported_approval_rejected=1 pending_effect_reconciled=1 "
+            "ownership_transfer=1"
+        ),
+    },
+    "GPU": {
+        "dir": "drivers/gpu",
+        "package": "auxos-gpu-driver",
+        "test": "tests/gpu_drill.rs",
+        "marker": (
+            "GPU_DRILL status=pass_simulated qualification=simulated_fixture "
+            "physical_qualification=blocked queue_bound=1 reset_quarantine=1 "
+            "charging_transfer_error_bounds=1 memory_clearing=1 "
+            "exclusive_device=1 reference_report=1"
+        ),
+        "physical_status": "blocked",
+        "hardware_status": "blocked",
+        "qualification": "simulated_fixture",
+    },
+    "NPROBE": {
+        "dir": "drivers/npu",
+        "package": "auxos-npu-probe",
+        "test": "tests/npu_contract.rs",
+        "marker": (
+            "NPU_DRILL status=pass_simulated mode=software_simulation_only "
+            "qualification=simulation_only physical_qualification=blocked "
+            "probe=1 unsupported=1 capability_matrix=1 model_ops=1 "
+            "memory_isolation=1 teardown=1 telemetry=1 reset=1 protocol_limits=1"
+        ),
+        "matrix_check": (
+            "drivers/npu/tools/check_capability_matrix.py",
+            "NPU_CAPABILITY_MATRIX status=ok candidates=3 "
+            "physical_qualification=blocked simulation_only=1",
+        ),
+        "extra_paths": ("capability-matrix.json",),
+        "physical_status": "blocked",
+        "hardware_status": "blocked",
+        "qualification": "simulation_only",
+    },
+    "NPU": {
+        "dir": "drivers/npu",
+        "package": "auxos-npu-probe",
+        "test": "tests/npu_contract.rs",
+        "marker": (
+            "NPU_DRILL status=pass_simulated mode=software_simulation_only "
+            "qualification=simulation_only physical_qualification=blocked "
+            "probe=1 unsupported=1 capability_matrix=1 model_ops=1 "
+            "memory_isolation=1 teardown=1 telemetry=1 reset=1 protocol_limits=1"
+        ),
+        "matrix_check": (
+            "drivers/npu/tools/check_capability_matrix.py",
+            "NPU_CAPABILITY_MATRIX status=ok candidates=3 "
+            "physical_qualification=blocked simulation_only=1",
+        ),
+        "extra_paths": ("capability-matrix.json",),
+        "physical_status": "blocked",
+        "hardware_status": "blocked",
+        "qualification": "simulation_only",
+    },
+    "RENDER": {
+        "dir": "ui/graphics",
+        "package": "auxos-graphics",
+        "test": "tests/render_contract.rs",
+        "marker": (
+            "RENDER_DRILL status=pass_software_fallback "
+            "backend=software_simulated_accelerated_fixture fences=ordered/3 "
+            "device_loss=fallback_ok loss_points=4 cpu_recovery=used "
+            "renderer_restart=preserved protected_surface=canonical "
+            "protected_checks=exact user_edits=preserved semantic_parity=1 "
+            "text_tolerance=pass image_tolerance=pass "
+            "physical_acceleration=blocked "
+            "blocker=no_qualified_gpu_driver_or_hardware"
+        ),
+        "physical_status": "blocked",
+        "hardware_status": "blocked",
+        "qualification": "software_simulated_accelerated_fixture",
+    },
+    "PLACE": {
+        "dir": "services/placement",
+        "package": "auxos-placement-service",
+        "test": "tests/placement_contract.rs",
+        "marker": (
+            "PLACE_DRILL status=pass_simulated interaction_p95_us=13050 "
+            "interaction_target_us=25000 compute_improvement_bps=3892 "
+            "quality_delta_bps=0 cold_loads=7 failed_attempts=1 "
+            "failed_attempt_energy_uj=5000 cloud_fallbacks=0 "
+            "cloud_withheld_denials=1 hardware_qualification=blocked"
+        ),
+        "physical_status": "blocked",
+        "hardware_status": "blocked",
+        "qualification": "simulated_fixture_model",
+    },
+    "POWER": {
+        "dir": "platform/power",
+        "package": "auxos-power-service",
+        "test": "tests/power_contract.rs",
+        "marker": (
+            "POWER_DRILL status=pass_simulated cycles=100 suspend_wakes=100 "
+            "edits_acknowledged=1200 edits_preserved=1200 mappings_restored=400 "
+            "input_restores=200 sessions_locked_on_resume=100 "
+            "locked_sessions_observed=2 revoked_grants_rejected=200 "
+            "revived_grants=0 lost_input_devices=0 corrupt_mounts=0 "
+            "injected_failures=8 idle_timeouts=10 physical_suspend=blocked "
+            "physical_hardware=absent"
+        ),
+        "physical_status": "blocked",
+        "hardware_status": "absent",
+        "qualification": "pass_simulated",
+    },
+    "MEDIA": {
+        "dir": "services/media",
+        "package": "auxos-media-service",
+        "test": "tests/media_drill.rs",
+        "marker": (
+            "MEDIA_DRILL status=pass_simulated physical_media=blocked "
+            "muted_input=1 capture_denial=1 visible_recording_state=1 "
+            "stop_on_revocation=1 audio_underrun_events=16 "
+            "audio_underrun_frames=64 audio_frames_mixed=544 "
+            "inference_load_ticks=16 camera_frames=9 screen_frames=5"
+        ),
+        "physical_status": "blocked",
+        "hardware_status": "blocked",
+        "qualification": "pass_simulated",
+    },
+    "ACCESS": {
+        "dir": "ui/accessibility",
+        "package": "auxos-accessibility",
+        "test": "tests/access_contract.rs",
+        "marker": (
+            "ACCESS_DRILL status=pass keyboard_spoken=1 "
+            "protected_confirmation=1 scale=1 rtl=1 reduced_motion=1 "
+            "screen_reader=1 live_announcements=1 magnification=1 contrast=1 "
+            "input_methods=1 alternative_controls=1 semantic_navigation=1 "
+            "tree_validation=1"
+        ),
+    },
+    "COMPAT": {
+        "dir": "runtime/guests",
+        "package": "auxos-guests-runtime",
+        "test": "tests/compat_contract.rs",
+        "marker": (
+            "COMPAT_DRILL status=pass web_workflow=1 legacy_tool=1 bridges=5 "
+            "revocations=5 revoke_fail_closed=1 restart_native_intact=1 "
+            "audit_events=38 isolated=1"
+        ),
+    },
+    "REGISTRY": {
+        "dir": "sdk/registry",
+        "package": "auxos-registry",
+        "test": "tests/registry_contract.rs",
+        "marker": (
+            "REGISTRY_DRILL status=pass consumers_installed=2 "
+            "consumers_updated=2 consumers_migrated=2 grants_required_denied=2 "
+            "cross_consumer_denied=2 revoked_publish_denied=1 "
+            "revoked_update_denied=1 marketplace_skill_before=1 "
+            "marketplace_skill_after=0 conformance_checks=8/8 "
+            "simulator_deterministic=1"
+        ),
+        "fixture_check": (
+            "sdk/registry/tools/verify_fixtures.py",
+            "REGISTRY_FIXTURE_CHECK status=pass "
+            "classification=TEST_KEYS_ONLY_NOT_FOR_PRODUCTION publishers=2 "
+            "consumers=2 "
+            "artifact_sha256=0c3985fe7552238644fd64567d51ff6922e48a67007fb781b0747534f3c291d6",
+        ),
+        "extra_paths": ("fixtures/test_keys.json",),
+    },
+    "PATCH": {
+        "dir": "services/evolution",
+        "package": "auxos-evolution-service",
+        "test": "tests/evolution_contract.rs",
+        "marker": (
+            "PATCH_DRILL status=pass dry_run=1 isolated_branch=1 "
+            "independent_tests=1 authority_diff=1 evaluator_denied=1 "
+            "self_approval_denied=1 owner_sign=1 reproducible_build=1 "
+            "staged_activation=1 rollback=1 data_preserved=1"
+        ),
+    },
+}
+
+
+def execute_verify_wave1_rust(
+    task_id: str,
+    pins: dict,
+    pin_report: dict,
+    repo_root: Path,
+    out_dir: Path,
+    invoked_command: list[str],
+) -> dict:
+    spec = WAVE1_RUST_TASK_SPECS[task_id]
+    task_dir = repo_root / spec["dir"]
+    manifest = task_dir / "Cargo.toml"
+    test_file = task_dir / spec["test"]
+    root_manifest = repo_root / "Cargo.toml"
+    require_task_path(manifest, task_id)
+    require_task_path(task_dir / "src" / "lib.rs", task_id)
+    require_task_path(test_file, task_id)
+    for extra_path in spec.get("extra_paths", ()):
+        require_task_path(task_dir / extra_path, task_id)
+    fixture_check = spec.get("fixture_check")
+    if fixture_check is not None:
+        fixture_script = repo_root / fixture_check[0]
+        require_task_path(fixture_script, task_id)
+    matrix_check = spec.get("matrix_check")
+    if matrix_check is not None:
+        matrix_script = repo_root / matrix_check[0]
+        require_task_path(matrix_script, task_id)
+
+    source_state = git_source_state(repo_root, TASK_INPUTS[task_id])
+    logs_dir = out_dir / "logs"
+    env = task_env(pins)
+    stable = pins["rust_host"]["toolchain"]
+    prefix = task_id.lower()
+    marker = spec["marker"]
+    steps: list[dict] = []
+    artifacts: dict[str, object] = {
+        "drill_marker": marker,
+        "software_only": True,
+    }
+
+    with tempfile.TemporaryDirectory(prefix=f"auxos-{prefix}-verify-") as tmp:
+        tmp_root = Path(tmp)
+        target_dir = tmp_root / "target"
+        clippy_dir = tmp_root / "clippy"
+
+        if fixture_check is not None:
+            fixture_script, fixture_marker = fixture_check
+            fixture_res = run_checked(
+                [sys.executable, "-B", str(repo_root / fixture_script)],
+                cwd=repo_root,
+                env=env,
+                log_path=logs_dir / f"{prefix}-fixture.log",
+                label=f"{task_id} fixture check",
+            )
+            fixture_log = (logs_dir / f"{prefix}-fixture.log").read_text(encoding="utf-8")
+            if fixture_marker not in fixture_log:
+                raise VerificationError(f"{task_id} fixture check marker missing from log")
+            steps.append(step_record(f"{prefix}_fixture_check", fixture_res))
+            artifacts["fixture_marker"] = fixture_marker
+            artifacts["fixture_log"] = f"logs/{prefix}-fixture.log"
+            artifacts["fixture_log_sha256"] = sha256_file(logs_dir / f"{prefix}-fixture.log")
+
+        if matrix_check is not None:
+            matrix_script, matrix_marker = matrix_check
+            matrix_res = run_checked(
+                [sys.executable, "-B", str(repo_root / matrix_script), "--check"],
+                cwd=repo_root,
+                env=env,
+                log_path=logs_dir / f"{prefix}-capability-matrix.log",
+                label=f"{task_id} capability matrix check",
+            )
+            matrix_log = (logs_dir / f"{prefix}-capability-matrix.log").read_text(
+                encoding="utf-8"
+            )
+            if matrix_marker not in matrix_log:
+                raise VerificationError(f"{task_id} capability matrix marker missing from log")
+            steps.append(step_record(f"{prefix}_capability_matrix", matrix_res))
+            artifacts["capability_matrix_marker"] = matrix_marker
+            artifacts["capability_matrix_log"] = f"logs/{prefix}-capability-matrix.log"
+            artifacts["capability_matrix_log_sha256"] = sha256_file(
+                logs_dir / f"{prefix}-capability-matrix.log"
+            )
+
+        fmt_res = run_checked(
+            [
+                "cargo",
+                f"+{stable}",
+                "fmt",
+                "--manifest-path",
+                str(root_manifest),
+                "-p",
+                spec["package"],
+                "--",
+                "--check",
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / f"{prefix}-fmt.log",
+            label=f"{task_id} cargo fmt",
+        )
+        clippy_res = run_checked(
+            [
+                "cargo",
+                f"+{stable}",
+                "clippy",
+                "--manifest-path",
+                str(root_manifest),
+                "-p",
+                spec["package"],
+                "--all-targets",
+                "--offline",
+                "--locked",
+                "--target-dir",
+                str(clippy_dir),
+                "--",
+                "-D",
+                "warnings",
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / f"{prefix}-clippy.log",
+            label=f"{task_id} cargo clippy",
+        )
+        test_res = run_checked(
+            [
+                "cargo",
+                f"+{stable}",
+                "test",
+                "--manifest-path",
+                str(root_manifest),
+                "-p",
+                spec["package"],
+                "--offline",
+                "--locked",
+                "--target-dir",
+                str(target_dir),
+                "--",
+                "--nocapture",
+            ],
+            cwd=repo_root,
+            env=env,
+            log_path=logs_dir / f"{prefix}-test.log",
+            label=f"{task_id} cargo test",
+        )
+        log_text = (logs_dir / f"{prefix}-test.log").read_text(encoding="utf-8")
+        if marker not in log_text:
+            raise VerificationError(f"{task_id} drill summary marker missing from test log")
+        steps.extend(
+            [
+                step_record(f"{prefix}_fmt", fmt_res),
+                step_record(f"{prefix}_clippy", clippy_res),
+                step_record(f"{prefix}_test", test_res),
+            ]
+        )
+        artifacts["test_log"] = f"logs/{prefix}-test.log"
+        artifacts["test_log_sha256"] = sha256_file(logs_dir / f"{prefix}-test.log")
+
+    report = task_report_header(task_id, source_state, invoked_command, pin_report)
+    report["software_only"] = True
+    if "physical_status" in spec:
+        report["physical_status"] = spec["physical_status"]
+        report["hardware_status"] = spec["hardware_status"]
+        report["qualification"] = spec["qualification"]
+        artifacts["physical_status"] = spec["physical_status"]
+        artifacts["hardware_status"] = spec["hardware_status"]
+        artifacts["qualification"] = spec["qualification"]
+    report["artifacts"] = artifacts
+    report["steps"] = steps
+    write_json(out_dir / "report.json", report)
+    return report
+
+
+def _make_wave1_rust_executor(task_id: str):
+    def executor(
+        pins: dict,
+        pin_report: dict,
+        repo_root: Path,
+        out_dir: Path,
+        invoked_command: list[str],
+    ) -> dict:
+        return execute_verify_wave1_rust(
+            task_id, pins, pin_report, repo_root, out_dir, invoked_command
+        )
+
+    executor.__name__ = f"execute_verify_{task_id.lower()}"
+    return executor
+
+
+RECOVER_PHYSICAL_MARKER = (
+    "RECOVER_PHYSICAL status=blocked physical_power_interruption=blocked "
+    "cases=8 passed=0 blocked=8 reason=no_physical_hardware"
+)
+RECOVER_DRILL_PREFIX = (
+    "RECOVER_DRILL status=pass_seeded_software scenarios=10000 "
+    "seed=5928218492531986993"
+)
+RECOVER_REGRESSION_MARKER = (
+    "RECOVER_RUST_REGRESSION status=pass tests=8 "
+    "block=pass storage=pass memory=pass update=absent"
+)
+LIFE_DRILL_MARKER = (
+    "LIFE_DRILL status=pass transitions=42 fault_seeds=84 "
+    "crash_before=42 crash_after=42 single_local_commit=1 "
+    "local_commit_dedup_recovered=6 reconciled_or_unknown=1 "
+    "no_blind_resend=1 duplicate_retry_deduped=1 partition=simulated_software "
+    "service_replacement=1 reboot=simulated_software "
+    "cancellation_propagated=1 history_redacted=1 "
+    "physical_power=simulated_software physical_network=simulated_software "
+    "failures=0"
+)
+
+
+def execute_verify_recover(
+    pins: dict,
+    pin_report: dict,
+    repo_root: Path,
+    out_dir: Path,
+    invoked_command: list[str],
+) -> dict:
+    recovery_dir = repo_root / "verify" / "recovery"
+    drill_py = recovery_dir / "drill.py"
+    tests_dir = recovery_dir / "tests"
+    require_task_path(drill_py, "RECOVER")
+    require_task_path(recovery_dir / "model.py", "RECOVER")
+    require_task_path(recovery_dir / "rust_drill.rs", "RECOVER")
+    require_task_path(tests_dir, "RECOVER")
+
+    source_state = git_source_state(repo_root, TASK_INPUTS["RECOVER"])
+    logs_dir = out_dir / "logs"
+    env = task_env(pins)
+    report_path = out_dir / "recovery-report.json"
+
+    unittest_res = run_checked(
+        [
+            sys.executable,
+            "-B",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            str(tests_dir),
+            "-v",
+        ],
+        cwd=repo_root,
+        env=env,
+        log_path=logs_dir / "recover-unittest.log",
+        label="RECOVER unittest suite",
+    )
+    drill_res = run_checked(
+        [sys.executable, "-B", str(drill_py), "--report", str(report_path)],
+        cwd=repo_root,
+        env=env,
+        log_path=logs_dir / "recover-drill.log",
+        label="RECOVER seeded drill",
+    )
+    if not report_path.is_file():
+        raise VerificationError("RECOVER drill did not write recovery-report.json")
+    drill_log = (logs_dir / "recover-drill.log").read_text(encoding="utf-8")
+    if RECOVER_PHYSICAL_MARKER not in drill_log:
+        raise VerificationError("RECOVER physical blocked marker missing from drill log")
+    if RECOVER_REGRESSION_MARKER not in drill_log:
+        raise VerificationError("RECOVER Rust regression marker missing from drill log")
+    if RECOVER_DRILL_PREFIX not in drill_log:
+        raise VerificationError("RECOVER seeded drill marker missing from drill log")
+    payload = json.loads(report_path.read_text(encoding="utf-8"))
+    if payload.get("status") != "pass_seeded_software":
+        raise VerificationError(f"RECOVER report did not pass software suite: {payload.get('status')!r}")
+    totals = payload.get("totals", {})
+    if totals.get("scenarios") != 10000:
+        raise VerificationError(f"RECOVER expected 10000 scenarios, got {totals.get('scenarios')!r}")
+    for key in ("lost_acknowledged_writes", "partial_roots", "unbootable_slot_pairs"):
+        if totals.get(key) != 0:
+            raise VerificationError(f"RECOVER {key} was not zero: {totals.get(key)!r}")
+    physical = payload.get("physical", {})
+    if (
+        physical.get("status") != "blocked"
+        or physical.get("physical_power_interruption") != "blocked"
+        or physical.get("cases_passed") != 0
+        or physical.get("cases_blocked") != 8
+    ):
+        raise VerificationError(f"RECOVER physical blocked report mismatch: {physical}")
+    if payload.get("update_model") != "software_only":
+        raise VerificationError("RECOVER update model must remain software_only")
+    drill_marker = next(
+        (line for line in drill_log.splitlines() if line.startswith("RECOVER_DRILL ")),
+        "",
+    )
+    if drill_marker != "" and RECOVER_DRILL_PREFIX not in drill_marker:
+        raise VerificationError("RECOVER drill marker mismatch")
+
+    report = task_report_header("RECOVER", source_state, invoked_command, pin_report)
+    report["software_only"] = True
+    report["physical_status"] = "blocked"
+    report["hardware_status"] = "blocked"
+    report["qualification"] = "pass_seeded_software"
+    report["artifacts"] = {
+        "drill_marker": drill_marker,
+        "physical_marker": RECOVER_PHYSICAL_MARKER,
+        "rust_regression_marker": RECOVER_REGRESSION_MARKER,
+        "recovery_report": report_path.name,
+        "recovery_report_sha256": sha256_file(report_path),
+        "software_only": True,
+        "physical_status": "blocked",
+        "hardware_status": "blocked",
+        "qualification": "pass_seeded_software",
+        "scenarios": totals["scenarios"],
+        "lost_acknowledged_writes": totals["lost_acknowledged_writes"],
+        "partial_roots": totals["partial_roots"],
+        "unbootable_slot_pairs": totals["unbootable_slot_pairs"],
+        "physical_power_interruption": physical["physical_power_interruption"],
+        "physical_cases_passed": physical["cases_passed"],
+        "physical_cases_blocked": physical["cases_blocked"],
+        "update_model": payload["update_model"],
+    }
+    report["steps"] = [
+        step_record("recover_unittest", unittest_res),
+        step_record("recover_drill", drill_res),
+    ]
+    write_json(out_dir / "report.json", report)
+    return report
+
+
+def execute_verify_life(
+    pins: dict,
+    pin_report: dict,
+    repo_root: Path,
+    out_dir: Path,
+    invoked_command: list[str],
+) -> dict:
+    workflows_dir = repo_root / "verify" / "workflows"
+    run_py = workflows_dir / "run_life_drill.py"
+    tests_dir = workflows_dir / "tests"
+    require_task_path(run_py, "LIFE")
+    require_task_path(workflows_dir / "drill.py", "LIFE")
+    require_task_path(workflows_dir / "life_engine.py", "LIFE")
+    require_task_path(tests_dir, "LIFE")
+
+    source_state = git_source_state(repo_root, TASK_INPUTS["LIFE"])
+    logs_dir = out_dir / "logs"
+    env = task_env(pins)
+    life_report_dir = out_dir / "life-drill"
+
+    unittest_res = run_checked(
+        [
+            sys.executable,
+            "-B",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            str(tests_dir),
+            "-v",
+        ],
+        cwd=repo_root,
+        env=env,
+        log_path=logs_dir / "life-unittest.log",
+        label="LIFE unittest suite",
+    )
+    drill_res = run_checked(
+        [sys.executable, "-B", str(run_py), "--out-dir", str(life_report_dir)],
+        cwd=repo_root,
+        env=env,
+        log_path=logs_dir / "life-drill.log",
+        label="LIFE fault-injection drill",
+    )
+    life_report_path = life_report_dir / "report.json"
+    if not life_report_path.is_file():
+        raise VerificationError("LIFE drill did not write life-drill/report.json")
+    drill_log = (logs_dir / "life-drill.log").read_text(encoding="utf-8")
+    if LIFE_DRILL_MARKER not in drill_log:
+        raise VerificationError("LIFE drill summary marker missing or mismatched")
+    payload = json.loads(life_report_path.read_text(encoding="utf-8"))
+    if payload.get("status") != "pass" or payload.get("failures"):
+        raise VerificationError(f"LIFE report did not pass: {payload.get('status')!r}")
+    if payload.get("transitions", {}).get("total") != 42:
+        raise VerificationError("LIFE expected 42 durable transitions")
+    fault_seeds = payload.get("fault_seeds", {})
+    if fault_seeds.get("total") != 84 or fault_seeds.get("before") != 42 or fault_seeds.get("after") != 42:
+        raise VerificationError(f"LIFE fault seed counts mismatch: {fault_seeds}")
+    checks = payload.get("checks", {})
+    for check_name in (
+        "single_local_commit",
+        "reconciled_or_unknown",
+        "no_blind_resend",
+        "duplicate_retry_deduped",
+        "service_replacement",
+        "cancellation_propagated",
+        "history_redacted",
+    ):
+        if not checks.get(check_name):
+            raise VerificationError(f"LIFE check failed or missing: {check_name}")
+
+    report = task_report_header("LIFE", source_state, invoked_command, pin_report)
+    report["software_only"] = True
+    report["physical_status"] = "blocked"
+    report["hardware_status"] = "simulated_software"
+    report["qualification"] = "simulated_software"
+    report["artifacts"] = {
+        "drill_marker": LIFE_DRILL_MARKER,
+        "life_report": "life-drill/report.json",
+        "life_report_sha256": sha256_file(life_report_path),
+        "software_only": True,
+        "physical_status": "blocked",
+        "hardware_status": "simulated_software",
+        "qualification": "simulated_software",
+        "physical_power": "simulated_software",
+        "physical_network": "simulated_software",
+        "transitions": payload["transitions"]["total"],
+        "fault_seeds": fault_seeds["total"],
+        "checks": checks,
+    }
+    report["steps"] = [
+        step_record("life_unittest", unittest_res),
+        step_record("life_drill", drill_res),
+    ]
+    write_json(out_dir / "report.json", report)
+    return report
+
+
 TASK_EXECUTORS = {
     "BASE": execute_verify_base,
     "BOARD": execute_verify_board,
@@ -4793,6 +5559,27 @@ TASK_EXECUTORS = {
     "KEYS": execute_verify_keys,
     "STORE": execute_verify_store,
     "MEM": execute_verify_mem,
+    "NET": _make_wave1_rust_executor("NET"),
+    "UPDATE": _make_wave1_rust_executor("UPDATE"),
+    "RECOVER": execute_verify_recover,
+    "EFFECT": _make_wave1_rust_executor("EFFECT"),
+    "AUDIT": _make_wave1_rust_executor("AUDIT"),
+    "AGENT": _make_wave1_rust_executor("AGENT"),
+    "VIEWS": _make_wave1_rust_executor("VIEWS"),
+    "PLAN": _make_wave1_rust_executor("PLAN"),
+    "SHARE": _make_wave1_rust_executor("SHARE"),
+    "GPU": _make_wave1_rust_executor("GPU"),
+    "NPROBE": _make_wave1_rust_executor("NPROBE"),
+    "NPU": _make_wave1_rust_executor("NPU"),
+    "RENDER": _make_wave1_rust_executor("RENDER"),
+    "PLACE": _make_wave1_rust_executor("PLACE"),
+    "POWER": _make_wave1_rust_executor("POWER"),
+    "MEDIA": _make_wave1_rust_executor("MEDIA"),
+    "ACCESS": _make_wave1_rust_executor("ACCESS"),
+    "COMPAT": _make_wave1_rust_executor("COMPAT"),
+    "REGISTRY": _make_wave1_rust_executor("REGISTRY"),
+    "PATCH": _make_wave1_rust_executor("PATCH"),
+    "LIFE": execute_verify_life,
 }
 
 R0_TASK_ORDER = (
@@ -4822,6 +5609,27 @@ R0_TASK_ORDER = (
     "TASK",
     "RUNE",
     "PORT",
+    "NET",
+    "UPDATE",
+    "RECOVER",
+    "EFFECT",
+    "AUDIT",
+    "AGENT",
+    "VIEWS",
+    "PLAN",
+    "SHARE",
+    "GPU",
+    "NPROBE",
+    "NPU",
+    "RENDER",
+    "PLACE",
+    "POWER",
+    "MEDIA",
+    "ACCESS",
+    "COMPAT",
+    "REGISTRY",
+    "PATCH",
+    "LIFE",
 )
 
 
@@ -4901,6 +5709,27 @@ def build_parser() -> argparse.ArgumentParser:
         ("verify-keys", "Run the pin-gated KEYS verification suite and write isolated report", "KEYS"),
         ("verify-store", "Run the pin-gated STORE verification suite and write isolated report", "STORE"),
         ("verify-mem", "Run the pin-gated MEM verification suite and write isolated report", "MEM"),
+        ("verify-net", "Run the pin-gated NET software network service verification suite", "NET"),
+        ("verify-update", "Run the pin-gated UPDATE A/B update and offline recovery verification suite", "UPDATE"),
+        ("verify-recover", "Run the pin-gated RECOVER seeded persistence and physical-blocker suite", "RECOVER"),
+        ("verify-effect", "Run the pin-gated EFFECT durable dispatch and reconciliation verification suite", "EFFECT"),
+        ("verify-audit", "Run the pin-gated AUDIT tamper-evident evidence verification suite", "AUDIT"),
+        ("verify-agent", "Run the pin-gated AGENT group lifecycle and stop-control verification suite", "AGENT"),
+        ("verify-views", "Run the pin-gated VIEWS generated UI verification suite", "VIEWS"),
+        ("verify-plan", "Run the pin-gated PLAN typed provider and effectful plan verification suite", "PLAN"),
+        ("verify-share", "Run the pin-gated SHARE collaboration and merge verification suite", "SHARE"),
+        ("verify-gpu", "Run the pin-gated GPU simulated protocol verification suite", "GPU"),
+        ("verify-nprobe", "Run the pin-gated NPROBE software NPU probe and capability matrix suite", "NPROBE"),
+        ("verify-npu", "Run the pin-gated NPU simulated protocol and capability matrix suite", "NPU"),
+        ("verify-render", "Run the pin-gated RENDER software fallback presentation verification suite", "RENDER"),
+        ("verify-place", "Run the pin-gated PLACE simulated placement suite verification", "PLACE"),
+        ("verify-power", "Run the pin-gated POWER simulated suspend/wake verification suite", "POWER"),
+        ("verify-media", "Run the pin-gated MEDIA simulated capture and mixing verification suite", "MEDIA"),
+        ("verify-access", "Run the pin-gated ACCESS accessibility state machine verification suite", "ACCESS"),
+        ("verify-compat", "Run the pin-gated COMPAT guest runtime bridge verification suite", "COMPAT"),
+        ("verify-registry", "Run the pin-gated REGISTRY package registry and fixture verification suite", "REGISTRY"),
+        ("verify-patch", "Run the pin-gated PATCH agent patch pipeline verification suite", "PATCH"),
+        ("verify-life", "Run the pin-gated LIFE persistent workflow fault-injection suite", "LIFE"),
         ("verify-r0", "Run all Release 0 task verifiers in dependency order", "R0"),
     )
     for name, help_text, default_task_dir in pin_subcommands:
@@ -4956,6 +5785,27 @@ VERIFY_SUBCOMMAND_TO_TASK = {
     "verify-keys": "KEYS",
     "verify-store": "STORE",
     "verify-mem": "MEM",
+    "verify-net": "NET",
+    "verify-update": "UPDATE",
+    "verify-recover": "RECOVER",
+    "verify-effect": "EFFECT",
+    "verify-audit": "AUDIT",
+    "verify-agent": "AGENT",
+    "verify-views": "VIEWS",
+    "verify-plan": "PLAN",
+    "verify-share": "SHARE",
+    "verify-gpu": "GPU",
+    "verify-nprobe": "NPROBE",
+    "verify-npu": "NPU",
+    "verify-render": "RENDER",
+    "verify-place": "PLACE",
+    "verify-power": "POWER",
+    "verify-media": "MEDIA",
+    "verify-access": "ACCESS",
+    "verify-compat": "COMPAT",
+    "verify-registry": "REGISTRY",
+    "verify-patch": "PATCH",
+    "verify-life": "LIFE",
 }
 
 

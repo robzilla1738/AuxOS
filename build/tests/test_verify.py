@@ -124,6 +124,27 @@ class BaseVerificationTests(unittest.TestCase):
             "verify-keys",
             "verify-store",
             "verify-mem",
+            "verify-net",
+            "verify-update",
+            "verify-recover",
+            "verify-effect",
+            "verify-audit",
+            "verify-agent",
+            "verify-views",
+            "verify-plan",
+            "verify-share",
+            "verify-gpu",
+            "verify-nprobe",
+            "verify-npu",
+            "verify-render",
+            "verify-place",
+            "verify-power",
+            "verify-media",
+            "verify-access",
+            "verify-compat",
+            "verify-registry",
+            "verify-patch",
+            "verify-life",
             "verify-r0",
         ):
             self.assert_fails_before_cargo(bad_path, "pins.rust_host.commit_hash", subcommand)
@@ -243,6 +264,27 @@ class BaseVerificationTests(unittest.TestCase):
             "STORE",
             "MEM",
             "PORT",
+            "NET",
+            "UPDATE",
+            "RECOVER",
+            "EFFECT",
+            "AUDIT",
+            "AGENT",
+            "VIEWS",
+            "PLAN",
+            "SHARE",
+            "GPU",
+            "NPROBE",
+            "NPU",
+            "RENDER",
+            "PLACE",
+            "POWER",
+            "MEDIA",
+            "ACCESS",
+            "COMPAT",
+            "REGISTRY",
+            "PATCH",
+            "LIFE",
         ):
             with self.assertRaises(verify.VerificationError) as ctx:
                 verify.TASK_EXECUTORS[task_id](
@@ -258,6 +300,66 @@ class BaseVerificationTests(unittest.TestCase):
         with self.assertRaises(verify.VerificationError):
             verify.run_verify_r0(PINS_FILE, empty_repo, r0_out, ["verify.py", "verify-r0"])
         self.assertFalse((r0_out / "report.json").exists())
+
+    def test_wave1_tasks_are_wired_for_tasks_workspace_and_subcommands(self) -> None:
+        wave1_tasks = (
+            "NET",
+            "UPDATE",
+            "RECOVER",
+            "EFFECT",
+            "AUDIT",
+            "AGENT",
+            "VIEWS",
+            "PLAN",
+            "SHARE",
+            "GPU",
+            "NPROBE",
+            "NPU",
+            "RENDER",
+            "PLACE",
+            "POWER",
+            "MEDIA",
+            "ACCESS",
+            "COMPAT",
+            "REGISTRY",
+            "PATCH",
+            "LIFE",
+        )
+        wave1_workspace_dirs = (
+            "drivers/gpu",
+            "drivers/npu",
+            "platform/power",
+            "runtime/guests",
+            "sdk/registry",
+            "services/agents",
+            "services/collaboration",
+            "services/effects",
+            "services/evidence",
+            "services/evolution",
+            "services/intent",
+            "services/media",
+            "services/network",
+            "services/placement",
+            "services/update",
+            "ui/accessibility",
+            "ui/generated",
+            "ui/graphics",
+        )
+        for task_id in wave1_tasks:
+            self.assertIn(task_id, verify.TASK_INPUTS)
+            self.assertIn(task_id, verify.TASK_EXECUTORS)
+            self.assertIn(task_id, verify.R0_TASK_ORDER)
+            subcommand = f"verify-{task_id.lower()}"
+            self.assertEqual(verify.VERIFY_SUBCOMMAND_TO_TASK[subcommand], task_id)
+        for rel_dir in wave1_workspace_dirs:
+            self.assertIn(rel_dir, verify.BASE_BUILD_INPUTS)
+            self.assertIn(rel_dir, verify.ROOT_WORKSPACE_MEMBER_DIRS)
+            self.assertTrue((REPO_ROOT / rel_dir / "Cargo.toml").is_file())
+
+        for task_id in ("GPU", "NPROBE", "NPU", "RENDER", "PLACE", "POWER", "MEDIA"):
+            spec = verify.WAVE1_RUST_TASK_SPECS[task_id]
+            self.assertEqual(spec["physical_status"], "blocked")
+            self.assertIn("blocked", spec["marker"])
 
     def test_rune_vendor_isolation_requires_config_and_isolates_cargo_home(self) -> None:
         fake_rune = self.work / "fake-rune"
