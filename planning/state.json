@@ -33,6 +33,14 @@
       "revision": "6cd168a19f48116178818d5ca1f8bfc30b049562",
       "sha256": "78823c9382b3f1edb7e69430e4f3977a1fef4a0b0e549a8900cf5047c31a68e6"
     },
+    "BUDGET": {
+      "artifact": "evidence/BUDGET/report.json",
+      "command": "python3 -B build/verify.py verify-budget --out-dir <clean-clone>/out-budget (recorded command in evidence/BUDGET/report.json)",
+      "environment": "macOS aarch64-apple-darwin; rustc stable 1.99.1; Python 3.14.6; offline --locked; 0 external crates; host-side fixed-capacity accounting service contract tests",
+      "review": "Independent clean-clone verification on 76fac7fb3e783a8009c4365be8bf9e1ecbd0e883 (fresh git clone, clean_inputs=true): protected build/verify.py verify-budget passed fmt, clippy -D warnings, and 6 accounting contract tests. Evidence covers task-tree atomic reservations and protected recovery reserve (10-unit recovery excluded from 100-unit root; sibling last-unit race allows exactly 50+40 work), 8-thread concurrent children race (exactly 4x20 successes, no parent overspend), CPU donations carrying Foreground priority and depth<=2 while charging the donor and returning unused ticks, priority selection/round-robin, pinned memory preservation under unsatisfiable pressure, cache victim ordering by (priority,last_used), background pause/resume under pressure, shared memory charged once across holders and transferred on owner failure then refunded on last unmap, and full process-failure reconciliation of reservations/donations/private/pinned/cache/shared charges plus non-recoverable CPU spend with zero reconciliation mismatch. Marker BUDGET_DRILL status=pass task_tree_charging=1 reservations_atomic=1 concurrent_children_no_overspend=1 cpu_donations=1 priorities=1 pinned_preserved=1 cache_reclaim=1 shared_charged_once=1 process_failure_reconciled=1 recovery_preserved=1.",
+      "revision": "76fac7fb3e783a8009c4365be8bf9e1ecbd0e883",
+      "sha256": "46860de865c2eff9ffc3e05d377652c688940c086c54a7cfdc72ff2f7f4b8a9f"
+    },
     "CAPS": {
       "artifact": "evidence/CAPS/report.json",
       "command": "python3 -B build/verify.py verify-caps --out-dir <clean-clone>/out-caps (recorded command in evidence/CAPS/report.json)",

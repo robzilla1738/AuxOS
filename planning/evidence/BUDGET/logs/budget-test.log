@@ -1,0 +1,31 @@
+$ cargo +stable test --manifest-path /private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-budget-clean/Cargo.toml -p auxos-accounting-service --offline --locked --target-dir /var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-budget-verify-m4u_ced3/target -- --nocapture
+exit_code=0
+--- stdout ---
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 6 tests
+BUDGET_DRILL status=pass task_tree_charging=1 reservations_atomic=1 concurrent_children_no_overspend=1 cpu_donations=1 priorities=1 pinned_preserved=1 cache_reclaim=1 shared_charged_once=1 process_failure_reconciled=1 recovery_preserved=1
+test process_failure_reconciles_reservations_donations_cache_pinned_and_cpu ... ok
+test cpu_donations_carry_priority_charge_donor_and_bound_depth ... ok
+test shared_pages_charged_once_survive_owner_failure_and_reconcile ... ok
+test pinned_cache_pressure_reclaim_and_recovery_preservation ... ok
+test task_tree_reservations_charge_ancestors_and_preserve_recovery ... ok
+test concurrent_children_cannot_overspend_parent ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+--- stderr ---
+   Compiling auxos-accounting-service v0.1.0 (/private/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/opencode/auxos-budget-clean/services/accounting)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.73s
+     Running unittests src/lib.rs (/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-budget-verify-m4u_ced3/target/debug/deps/auxos_accounting_service-cc89f45db7ebed76)
+     Running tests/accounting_contract.rs (/var/folders/f4/7r6qlts50lj6_rncg4jffq140000gn/T/auxos-budget-verify-m4u_ced3/target/debug/deps/accounting_contract-9d431bb0cde918b5)
+   Doc-tests auxos_accounting_service
