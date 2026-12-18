@@ -1,0 +1,113 @@
+{
+  "host": "aarch64-apple-darwin",
+  "policy_path": "toolchain/bootstrap/bootstrap_policy.json",
+  "policy_sha256": "afec926eab18cddb94cf77377ee10447e197c29590fb106999bdc869ecbdd37f",
+  "schema_version": 1,
+  "task": "COMPILER",
+  "tools": {
+    "cargo": {
+      "identity": {
+        "channel": "stable",
+        "pin": "rust_host",
+        "release": "1.99.1"
+      },
+      "path": "/Users/robert/.rustup/toolchains/stable-aarch64-apple-darwin/bin/cargo",
+      "sha256": "6d576d8058f8ca643e8fce55b64ee3c614ba64c9da2e536bae843e6a2e1f3951",
+      "size_bytes": 32182376,
+      "version": "cargo 1.99.1 (5f94df478 2026-08-27)"
+    },
+    "cargo.kernel": {
+      "identity": {
+        "channel": "nightly",
+        "pin": "rust_kernel_nightly",
+        "release": "1.102.0-nightly"
+      },
+      "path": "/Users/robert/.rustup/toolchains/nightly-aarch64-apple-darwin/bin/cargo",
+      "sha256": "11ebef88e7c39680b1a6b55d7a578733f9218f7ffbc83b9e4abba7eb9cb569fb",
+      "size_bytes": 31992312,
+      "version": "cargo 1.102.0-nightly (17f7fa48a 2026-12-05)"
+    },
+    "debugger.lldb": {
+      "identity": {
+        "version": "lldb-2103.0.34.407"
+      },
+      "path": "/usr/bin/lldb",
+      "sha256": "0c2d1a7dffa9727e074befbde948a8bf517dbbf877c1b4f5ff8c068fe5c0914e",
+      "size_bytes": 200560,
+      "version": "lldb-2103.0.34.407"
+    },
+    "linker.cc": {
+      "identity": {
+        "cc_version": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+        "sdk_build_version": "26B118",
+        "sdk_version": "27.2"
+      },
+      "path": "/usr/bin/cc",
+      "sha256": "0c2d1a7dffa9727e074befbde948a8bf517dbbf877c1b4f5ff8c068fe5c0914e",
+      "size_bytes": 200560,
+      "version": "Apple clang version 21.0.0 (clang-2100.4.1.1)"
+    },
+    "linker.ld": {
+      "identity": {
+        "ld_project": "ld-27106.1",
+        "sdk_build_version": "26B118",
+        "sdk_version": "27.2"
+      },
+      "path": "/usr/bin/ld",
+      "sha256": "0c2d1a7dffa9727e074befbde948a8bf517dbbf877c1b4f5ff8c068fe5c0914e",
+      "size_bytes": 200560,
+      "version": "ld-27106.1"
+    },
+    "python": {
+      "identity": {
+        "major_minor": "3.14",
+        "min_version": "3.10"
+      },
+      "path": "/opt/homebrew/Cellar/python@3.14/3.14.6/Frameworks/Python.framework/Versions/3.14/bin/python3.14",
+      "sha256": "4f00ea2ad53d62437a6a3946b73c73614a97e8accdc5b96dc095ea1a0d9c6a56",
+      "size_bytes": 34640,
+      "version": "Python 3.14.6"
+    },
+    "rustc": {
+      "identity": {
+        "channel": "stable",
+        "commit_date": "2026-10-13",
+        "commit_hash": "58cf8f9c35b355199727627d07ae34a4e2846d67",
+        "host": "aarch64-apple-darwin",
+        "llvm_version": "23.1.1",
+        "pin": "rust_host",
+        "release": "1.99.1",
+        "sysroot": "/Users/robert/.rustup/toolchains/stable-aarch64-apple-darwin"
+      },
+      "path": "/Users/robert/.rustup/toolchains/stable-aarch64-apple-darwin/bin/rustc",
+      "sha256": "1ba7bb8e273bd64125f4048d2ecce530e0a6470e565ab1b3aecf0b82b532f7b1",
+      "size_bytes": 413480,
+      "version": "rustc 1.99.1 (58cf8f9c3 2026-10-13)"
+    },
+    "rustc.kernel": {
+      "identity": {
+        "channel": "nightly",
+        "commit_date": "2026-12-09",
+        "commit_hash": "4d56d8a174171b8c8cdb218d8c633e3aa280b647",
+        "host": "aarch64-apple-darwin",
+        "llvm_version": "23.1.7",
+        "pin": "rust_kernel_nightly",
+        "release": "1.102.0-nightly",
+        "sysroot": "/Users/robert/.rustup/toolchains/nightly-aarch64-apple-darwin"
+      },
+      "path": "/Users/robert/.rustup/toolchains/nightly-aarch64-apple-darwin/bin/rustc",
+      "sha256": "623202e5d2cf81b3250825188795b1a38f4131299f099bc9114810c739c54bc2",
+      "size_bytes": 409960,
+      "version": "rustc 1.102.0-nightly (4d56d8a17 2026-12-09)"
+    },
+    "source_control.git": {
+      "identity": {
+        "version": "git version 2.53.0"
+      },
+      "path": "/opt/homebrew/Cellar/git/2.53.0/bin/git",
+      "sha256": "5e5a622e407fb7deb74173cab9e47ff214952cc6bfcd036449cf9edbaa305537",
+      "size_bytes": 3622896,
+      "version": "git version 2.53.0"
+    }
+  }
+}

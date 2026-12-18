@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "task": "COMPILER",
+  "pins_file": "build/pins.lock.json",
+  "trusted_host_file": "toolchain/bootstrap/trusted_host.json",
+  "required_roles": [
+    "rustc",
+    "cargo",
+    "rustc.kernel",
+    "cargo.kernel",
+    "linker.cc",
+    "linker.ld",
+    "debugger.lldb",
+    "source_control.git",
+    "python"
+  ],
+  "repo_inputs": [
+    "rust-toolchain.toml",
+    ".cargo/config.toml",
+    "Cargo.toml",
+    "Cargo.lock",
+    "build/pins.lock.json",
+    "build/verify.py",
+    "build/fixture/Cargo.toml",
+    "build/fixture/src/lib.rs",
+    "build/fixture/src/main.rs",
+    "toolchain/bootstrap/bootstrap_policy.json",
+    "toolchain/bootstrap/trust_chain.py",
+    "toolchain/bootstrap/artifacts.py",
+    "toolchain/bootstrap/successor.py",
+    "toolchain/bootstrap/drill.py",
+    "toolchain/bootstrap/examples/successor_program.succ"
+  ],
+  "environment": {
+    "ZERO_AR_DATE": "1",
+    "CARGO_INCREMENTAL": "0",
+    "CARGO_TERM_COLOR": "never",
+    "CARGO_NET_OFFLINE": "true",
+    "LANG": "C",
+    "LC_ALL": "C",
+    "TZ": "UTC"
+  },
+  "rustflags_template": [
+    "--remap-path-prefix={src}=/auxos-src",
+    "--remap-path-prefix={src_resolved}=/auxos-src",
+    "--remap-path-prefix={target}=/auxos-target",
+    "--remap-path-prefix={target_resolved}=/auxos-target",
+    "--remap-path-prefix={cargo_home}=/cargo-home",
+    "--remap-path-prefix={cargo_home_resolved}=/cargo-home",
+    "--remap-path-prefix={rustup_home}=/rustup-home",
+    "--remap-path-prefix={rustup_home_resolved}=/rustup-home",
+    "--remap-path-prefix={sysroot}=/rust-sysroot",
+    "--remap-path-prefix={home}=/user-home",
+    "--remap-path-prefix={home_resolved}=/user-home",
+    "-C",
+    "linker={cc_binary}",
+    "-C",
+    "link-arg=-Wl,-no_uuid",
+    "-C",
+    "link-arg=-Wl,-no_adhoc_codesign"
+  ]
+}
